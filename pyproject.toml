@@ -67,3 +67,6 @@ py-modules = []
 
 [tool.setuptools.packages.find]
 include = ["funkbox", "funkbox.*"]
+
+[tool.setuptools.package-data]
+"funkbox.loops" = ["rig.json"]
