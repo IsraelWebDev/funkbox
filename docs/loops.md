@@ -45,6 +45,11 @@ without a jump. A size or length you give is checked, never changed: `--size 192
 ([Spotify's Canvas guidelines](https://support.spotify.com/us/artists/article/canvas-guidelines/)). It works with
 `--audio ... --audio-loop` (the section is 3-8 s already) and refuses `--gif`/`--no-mp4`.
 
+**Square: `--target square`.** `funkbox loop render --preset lava-lamp --target square` renders a 1:1 MP4 at 1080x1080 for
+feeds and grids, loop check on. Unlike Canvas it has no length rule, so the length stays what you set (or the default).
+`--size 720` gives 720x720; a non-square `--width/--height` stops with "is not 1:1", and `--gif`/`--no-mp4` are refused
+as with Canvas.
+
 ## Presets
 
 The eight classic looks are recipes (`funkbox/loops/presets.py`): `acid-plasma`, `pop-moire`, `liquid-disco`,
