@@ -443,6 +443,7 @@ def save_recipe(
     outputs: dict | None = None,
     loop_check: dict | None = None,
     audio_section: dict | None = None,
+    preview: bool = False,
 ) -> Recipe2:
     r = resolve_recipe(recipe) if resolve else recipe
     d = r.to_dict()
@@ -452,6 +453,8 @@ def save_recipe(
         d["loop_check"] = loop_check
     if audio_section:  # informational too: where the audio loop was cut from (audioloop.Section)
         d["audio_section"] = audio_section
+    if preview:  # informational too: a moving preview, never the final render
+        d["preview"] = True
     for lay in d["layers"]:
         for k in ("shader", "path"):
             if isinstance(lay.get(k), str):

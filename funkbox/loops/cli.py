@@ -365,7 +365,20 @@ def cmd_render(args) -> int:
             )
         except ValueError as e:
             raise UsageError(str(e)) from None
+    if args.preview:
+        from funkbox.loops.preview import apply_preview
+
+        if args.audio_loop:
+            raise UsageError("--preview is silent and 2 s long; drop --audio-loop")
+        try:
+            apply_preview(rec)
+        except ValueError as e:
+            raise UsageError(str(e)) from None
     name = args.name or f"{label}-s{rec.settings.seed}"
+    if args.preview:
+        from funkbox.loops.preview import preview_name
+
+        name = preview_name(name)
     out_dir = Path(args.out_dir) if args.out_dir else _default_out()
     section = None
     if args.audio_loop:
@@ -382,7 +395,7 @@ def cmd_render(args) -> int:
         except ValueError as e:
             raise UsageError(str(e)) from None
         print(section.line())
-    if target:
+    if target and not args.preview:  # a preview is 2 s on purpose, shorter than the target allows
         from funkbox.loops.targets import check_seconds
 
         try:
@@ -413,6 +426,7 @@ def cmd_render(args) -> int:
         gif_width=args.gif_width,
         loop_check=loop_check_entry(rep, "audio" if skip_for_audio else "no_check"),
         audio_section=section.to_dict() if section else None,
+        preview=args.preview,
     )
     print(res.timing_line())
     for k, p in res.paths.items():
@@ -497,6 +511,12 @@ def add_cli(sub) -> None:
         choices=["canvas"],
         help="deliver for a place: canvas = Spotify Canvas (9:16, 720x1280 by default, 3-8 s, MP4); a size or length "
         "you give is checked against it",
+    )
+    r.add_argument(
+        "--preview",
+        action="store_true",
+        help="a moving preview, not the final render: 2 s, 448 px short side, 12 fps, name gets -preview; "
+        "the loop check still runs",
     )
     r.add_argument("--name")
     r.add_argument("--out-dir", help="default: $FUNK_OUT or <funkbox>/out")

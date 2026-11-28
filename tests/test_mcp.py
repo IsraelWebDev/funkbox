@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import shutil
 import sys
@@ -106,6 +107,12 @@ def test_every_tool(gl, tmp_path):
         assert kinds(r) == ["text", "image"] and "5 frames 64x64" in text(r)
         assert (out / "mcp-test.mp4").exists() and (out / "mcp-test.json").exists()
 
+        r = await call("loop_render", {"recipe": RECIPE, "name": "mcp-pv", "preview": True})
+        assert "24 frames 448x448" in text(r)
+        pv = json.loads((out / "mcp-pv-preview.json").read_text(encoding="utf-8"))
+        assert pv["preview"] is True and (pv["settings"]["seconds"], pv["settings"]["fps"]) == (2.0, 12)
+        assert (out / "mcp-pv-preview.mp4").exists() and not (out / "mcp-pv.mp4").exists()
+
         # limits and errors come back as readable strings, not exceptions / is_error
         big = {**RECIPE, "settings": {**RECIPE["settings"], "width": 4000}}
         r = await call("loop_render", {"recipe": big})
@@ -122,5 +129,14 @@ def test_every_tool(gl, tmp_path):
             "loop_render", {"recipe": {"layers": [{"type": "shader", "source": ITIME}], "settings": RECIPE["settings"]}}
         )
         assert "NOT RENDERED" in text(r)
+        r = await call(
+            "loop_render",
+            {
+                "recipe": {"layers": [{"type": "shader", "source": ITIME}], "settings": RECIPE["settings"]},
+                "preview": True,
+            },
+        )
+        assert "NOT RENDERED" in text(r)
+        assert not list(out.glob("funk-*-preview.mp4"))
 
     asyncio.run(_session(home, out, scenario))

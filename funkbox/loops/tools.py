@@ -334,7 +334,9 @@ def loop_sheet(recipe: Recipe | None = None, seeds: str = "1-6", look: LookName 
     return [f"saved {path}\nseeds: {seed_list}", _png(sheet, 900)]
 
 
-def _render_gl(rec: Recipe2, out_dir: Path, name: str, gif: bool = False, section: dict | None = None):
+def _render_gl(
+    rec: Recipe2, out_dir: Path, name: str, gif: bool = False, section: dict | None = None, preview: bool = False
+):
     eng = _engine(rec.settings.width, rec.settings.height)
     rep = None
     if not rec.settings.audio or rec.settings.audio_loop:  # a whole track does not loop; a cut audio loop does
@@ -342,7 +344,14 @@ def _render_gl(rec: Recipe2, out_dir: Path, name: str, gif: bool = False, sectio
         if not rep.ok:
             return None, rep
     res = render_recipe(
-        rec, out_dir, name, gif=gif, engine=eng, loop_check=loop_check_entry(rep), audio_section=section
+        rec,
+        out_dir,
+        name,
+        gif=gif,
+        engine=eng,
+        loop_check=loop_check_entry(rep),
+        audio_section=section,
+        preview=preview,
     )
     return res, rep
 
@@ -357,6 +366,7 @@ def loop_render(
     audio_start: float | None = None,
     audio_bars: int | None = None,
     audio_meter: int = 4,
+    preview: bool = False,
 ) -> list:
     """Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if
     gif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.
@@ -365,19 +375,30 @@ def loop_render(
     audio_loop=true makes a loop that reacts to the music and still loops: it cuts a 3-8 s section of whole bars
     from settings.audio (saved as <name>.loop.wav, crossfaded where it wraps), sets the loop's length to it and
     keeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its
-    length; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar."""
+    length; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.
+    preview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets "-preview" and the
+    JSON says "preview": true. The loop check still runs. It is never the final render, and needs no audio."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
     if not name:
         name = "funk-" + hashlib.sha1(json.dumps(rec.to_dict(), sort_keys=True).encode()).hexdigest()[:8]
     if not OUT_NAME_RE.match(name):
         raise ValueError("bad name: use 1-60 chars of A-Z a-z 0-9 _ -")
+    if preview:
+        from funkbox.loops.preview import apply_preview, preview_name
+
+        if audio_loop:
+            raise ValueError("preview is silent and 2 s long: drop audio_loop")
+        apply_preview(rec)
+        name = preview_name(name)
+        if not OUT_NAME_RE.match(name):
+            raise ValueError("name too long for a preview: the -preview suffix must fit in 60 chars")
     section = None
     if audio_loop:
         from funkbox.loops import audioloop
 
         section = audioloop.apply(rec, funk_out(), name, start=audio_start, bars=audio_bars, meter=audio_meter)
     _limits(rec)
-    res, rep = on_gl(_render_gl, rec, funk_out(), name, gif, section.to_dict() if section else None)
+    res, rep = on_gl(_render_gl, rec, funk_out(), name, gif, section.to_dict() if section else None, preview)
     if res is None:
         return [f"NOT RENDERED - the loop is not seamless.\n{_loop_line(rep)}"]
     lines = [res.timing_line(), *(f"{k}: {v}" for k, v in res.paths.items())]
