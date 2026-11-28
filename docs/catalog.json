@@ -475,7 +475,10 @@
                   "op-art",
                   "frozen-kaleido",
                   "party-poster",
-                  "liquid-metal"
+                  "liquid-metal",
+                  "neon-grid",
+                  "deep-sea",
+                  "sun-mandala"
                 ],
                 "type": "string"
               },
@@ -719,7 +722,10 @@
                   "op-art",
                   "frozen-kaleido",
                   "party-poster",
-                  "liquid-metal"
+                  "liquid-metal",
+                  "neon-grid",
+                  "deep-sea",
+                  "sun-mandala"
                 ],
                 "type": "string"
               },
@@ -919,7 +925,10 @@
                   "op-art",
                   "frozen-kaleido",
                   "party-poster",
-                  "liquid-metal"
+                  "liquid-metal",
+                  "neon-grid",
+                  "deep-sea",
+                  "sun-mandala"
                 ],
                 "type": "string"
               },
@@ -1119,7 +1128,10 @@
                   "op-art",
                   "frozen-kaleido",
                   "party-poster",
-                  "liquid-metal"
+                  "liquid-metal",
+                  "neon-grid",
+                  "deep-sea",
+                  "sun-mandala"
                 ],
                 "type": "string"
               },

@@ -30,7 +30,7 @@ def small(seed=1):
 def test_look_exists_in_looks_and_presets():
     assert presets.LOOKS["liquid-metal"] == dict(effect="metal", palette="chrome", cycles=1, vignette=0.3)
     assert "liquid-metal" in presets.PRESETS
-    assert EXISTING_LOOKS <= set(presets.LOOKS) and len(presets.LOOKS) == 9
+    assert EXISTING_LOOKS <= set(presets.LOOKS) and len(presets.LOOKS) == 12
     assert presets.DEFAULT_PRESET == "liquid-disco"
 
 
