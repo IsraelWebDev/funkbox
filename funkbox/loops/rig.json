@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "acid-plasma-1",
+      "look": "acid-plasma",
+      "seed": 1,
+      "note": "Grain and scanlines are busy: the seam must not flash when they wrap."
+    },
+    {
+      "id": "pop-moire-3",
+      "look": "pop-moire",
+      "seed": 3,
+      "note": "Halftone dots: look for shimmer or a jump at the wrap; the palette should stay candy."
+    },
+    {
+      "id": "liquid-disco-2",
+      "look": "liquid-disco",
+      "seed": 2,
+      "note": "Kaleido 6 with spin: rotation must be a clean whole turn at the seam."
+    },
+    {
+      "id": "hypno-tunnel-4",
+      "look": "hypno-tunnel",
+      "seed": 4,
+      "note": "Two cycles: speed should feel steady, with no stall at the loop point."
+    },
+    {
+      "id": "lava-lamp-5",
+      "look": "lava-lamp",
+      "seed": 5,
+      "note": "Posterized blobs: slow drift, bands should not pop or flicker between frames."
+    },
+    {
+      "id": "op-art-6",
+      "look": "op-art",
+      "seed": 6,
+      "note": "Mono rings: high contrast; chroma fringes should stay put, motion even."
+    },
+    {
+      "id": "frozen-kaleido-7",
+      "look": "frozen-kaleido",
+      "seed": 7,
+      "note": "Ice palette, kaleido 8: colour should stay cool and not clip to white."
+    },
+    {
+      "id": "party-poster-8",
+      "look": "party-poster",
+      "seed": 8,
+      "note": "Wobbling text over halftone: text stays readable at the seam."
+    },
+    {
+      "id": "liquid-metal-chrome-9",
+      "look": "liquid-metal",
+      "seed": 9,
+      "note": "Chrome highlights: reflections should glide, with no sparkle jumps at the wrap."
+    },
+    {
+      "id": "liquid-metal-gold-10",
+      "look": "liquid-metal",
+      "set": [
+        "palette=gold"
+      ],
+      "seed": 10,
+      "note": "Gold: check warmth and that dark areas keep detail (colour)."
+    },
+    {
+      "id": "random-look-11",
+      "random": true,
+      "seed": 11,
+      "note": "A whole random look from the seed: judge whether random looks are worth shipping."
+    },
+    {
+      "id": "disco-cat-recipe-7",
+      "recipe": "examples/disco_cat.json",
+      "seed": 7,
+      "note": "Layered recipe (image, echo, blobs): the cat stays crisp while the layers loop."
+    }
+  ]
+}

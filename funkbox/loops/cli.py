@@ -6,6 +6,7 @@
     funkbox loop still  --recipe r.json --t 0.25 -o out/x.png
     funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9
     funkbox loop check  shaders/plasma.frag
+    funkbox loop rig    --out rig-out                       (render the fixed quality-rig set; fill in rig-out/scores.csv)
     funkbox loop write-shader --ports                       (rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag)
 
 A loop comes from one of: ``--recipe r.json`` (v2 recipe, or a funk v1 sidecar), ``--shader x.frag``, or a
@@ -434,6 +435,12 @@ def cmd_render(args) -> int:
     return 0
 
 
+def cmd_rig(args) -> int:
+    from funkbox.loops.rig import run_rig
+
+    return run_rig(Path(args.out), size=args.size, seconds=args.seconds, fps=args.fps)
+
+
 def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False) -> None:
     p.add_argument("--preset", default="liquid-disco", help="a named look (see: loop list)")
     p.add_argument("--random", action="store_true", help="a whole random look from --seed")
@@ -463,7 +470,7 @@ def add_cli(sub) -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    lsub = ap.add_subparsers(dest="verb", required=True, metavar="{list,render,still,sheet,check,write-shader}")
+    lsub = ap.add_subparsers(dest="verb", required=True, metavar="{list,render,still,sheet,check,write-shader,rig}")
     lsub.add_parser("list", help="presets, shaders, palettes, blend modes").set_defaults(fn=cmd_list)
 
     c = lsub.add_parser("check", help="compile + loop-check shaders")
@@ -531,6 +538,13 @@ def add_cli(sub) -> None:
     r.add_argument("--no-check", action="store_true", help="skip the automatic loop check")
     r.add_argument("--gif-width", type=int, default=400)
     r.set_defaults(fn=cmd_render)
+
+    g = lsub.add_parser("rig", help="render the fixed quality-rig loops into a folder, with a scores.csv to fill in")
+    g.add_argument("--out", required=True, help="folder for the MP4/PNG/JSON files and scores.csv (not committed)")
+    g.add_argument("--size", type=int, help="longest side in px (default: each entry's own)")
+    g.add_argument("--seconds", type=float)
+    g.add_argument("--fps", type=int)
+    g.set_defaults(fn=cmd_rig)
 
     w = lsub.add_parser("write-shader", help="compile, loop-check and save shaders/NAME.frag (or --ports)")
     w.add_argument("name", nargs="?")

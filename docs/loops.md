@@ -232,6 +232,13 @@ the recipe loads. Per-layer `palette` and `cycles` (as `extra` keys of a layer) 
 Tools never raise: failures come back as a readable `ERROR: ...` string. Nothing is ever printed to stdout (it is the
 MCP protocol).
 
+## Quality rig
+
+`funkbox loop rig --out DIR` renders the fixed set in `funkbox/loops/rig.json` (about a dozen looks and one recipe, each with
+a seed and a note on what to look for) through the normal `loop render` path with the loop check on. DIR gets an MP4, PNG
+poster and JSON sidecar per entry and a `scores.csv` with empty `loop_seam`, `motion`, `colour` and `comment` columns for the
+team to fill in. `--size`, `--seconds` and `--fps` shrink it for a quick run. Outputs stay in DIR and are not committed.
+
 ## Tests
 
 ```
