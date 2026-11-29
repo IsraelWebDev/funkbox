@@ -665,7 +665,7 @@
     },
     {
       "area": "loop",
-      "description": "Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if\ngif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.\nLimits: <=1080px per side, <=20 s, <=60 fps. Runs the loop check first and refuses a broken loop.\nWith settings.audio (a whole track) the check is skipped and the result says \"loop check skipped\".\naudio_loop=true makes a loop that reacts to the music and still loops: it cuts a 3-8 s section of whole bars\nfrom settings.audio (saved as <name>.loop.wav, crossfaded where it wraps), sets the loop's length to it and\nkeeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its\nlength; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.",
+      "description": "Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if\ngif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.\nLimits: <=1080px per side, <=20 s, <=60 fps. Runs the loop check first and refuses a broken loop.\nWith settings.audio (a whole track) the check is skipped and the result says \"loop check skipped\".\naudio_loop=true makes a loop that reacts to the music and still loops: it cuts a 3-8 s section of whole bars\nfrom settings.audio (saved as <name>.loop.wav, crossfaded where it wraps), sets the loop's length to it and\nkeeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its\nlength; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.\npreview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets \"-preview\" and the\nJSON says \"preview\": true. The loop check still runs. It is never the final render, and needs no audio.",
       "input_schema": {
         "properties": {
           "audio_bars": {
@@ -734,6 +734,11 @@
             "default": "",
             "title": "Name",
             "type": "string"
+          },
+          "preview": {
+            "default": false,
+            "title": "Preview",
+            "type": "boolean"
           },
           "recipe": {
             "anyOf": [
