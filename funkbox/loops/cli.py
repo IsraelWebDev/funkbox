@@ -378,8 +378,8 @@ def cmd_render(args) -> int:
     if target:
         from funkbox.loops.targets import apply_target
 
-        if args.gif or args.no_mp4:
-            raise UsageError(f"--target {target} delivers an MP4; drop --gif / --no-mp4")
+        if args.gif or args.no_mp4 or args.webm or args.apng:
+            raise UsageError(f"--target {target} delivers an MP4; drop --gif / --webm / --apng / --no-mp4")
         if args.size and not (args.width or args.height):  # --size keeps the target's shape, not the look's
             from funkbox.loops.targets import TARGETS
 
@@ -456,6 +456,9 @@ def cmd_render(args) -> int:
         loop_check=loop_check_entry(rep, "audio" if skip_for_audio else "no_check"),
         audio_section=section.to_dict() if section else None,
         preview=args.preview,
+        webm=args.webm,
+        apng=args.apng,
+        blur=args.blur,
     )
     print(res.timing_line())
     for k, p in res.paths.items():
@@ -575,6 +578,15 @@ def add_cli(sub) -> None:
     r.add_argument("--no-png", action="store_true")
     r.add_argument("--no-check", action="store_true", help="skip the automatic loop check")
     r.add_argument("--gif-width", type=int, default=400)
+    r.add_argument("--webm", action="store_true", help="also write a VP9 .webm (made from the mp4)")
+    r.add_argument("--apng", action="store_true", help="also write a looping .apng (silent, made from the mp4)")
+    r.add_argument(
+        "--blur",
+        type=int,
+        default=1,
+        metavar="N",
+        help="motion blur: average N sub-frames per frame (1-16, default 1 = off; renders N times slower)",
+    )
     r.set_defaults(fn=cmd_render)
 
     g = lsub.add_parser("rig", help="render the fixed quality-rig loops into a folder, with a scores.csv to fill in")
