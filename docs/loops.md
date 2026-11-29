@@ -27,6 +27,7 @@ python -m funkbox loop render --random --seed 5 --text "FUNK WAS HERE"
 python -m funkbox loop render --preset lava-lamp --set palette=toxic kaleido=6 chroma=5
 python -m funkbox loop render --recipe out/hero-sun-mandala.json  # reproduce anything exactly
 python -m funkbox loop check  shaders/plasma.frag                  # compile + loop check, exit 1 on failure
+python -m funkbox loop fits   my-canvas.mp4 --target canvas        # a finished file vs a target + its seam, exit 1 on a FAIL
 python -m funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9 -o out/vp.png
 python -m funkbox loop still  --recipe examples/disco_cat.json --t 0.25 -o out/x.png
 python -m funkbox loop render --shader shaders/plasma.frag --palette vapor --post chroma=4 grain=0.03
@@ -49,6 +50,13 @@ without a jump. A size or length you give is checked, never changed: `--size 192
 feeds and grids, loop check on. Unlike Canvas it has no length rule, so the length stays what you set (or the default).
 `--size 720` gives 720x720; a non-square `--width/--height` stops with "is not 1:1", and `--gif`/`--no-mp4` are refused
 as with Canvas.
+
+**Check a finished file: `loop fits`.** `funkbox loop fits my-canvas.mp4 --target canvas` checks any video file, made
+with funkbox or not, before you upload it: shape (9:16), short side (720-1080 px), length (3-8 s), MP4 and H.264, one
+`ok`/`FAIL` line each, and the seam: it decodes the file and compares the step from the last frame to the first with the
+typical step between frames, with the loop check's thresholds, so a clip that jumps back at the wrap fails. An audio
+track is a `warn` for Canvas (the song plays, not the clip), and the file size is printed. `--target square` checks
+1:1, MP4, H.264 and the seam. `--json` prints the result as JSON; the exit code is 1 when any rule FAILs.
 
 ## Presets
 

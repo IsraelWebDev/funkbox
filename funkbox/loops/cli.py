@@ -6,6 +6,7 @@
     funkbox loop still  --recipe r.json --t 0.25 -o out/x.png
     funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9
     funkbox loop check  shaders/plasma.frag
+    funkbox loop fits   my-canvas.mp4 --target canvas       (check a finished file against a target, and its seam)
     funkbox loop rig    --out rig-out                       (render the fixed quality-rig set; fill in rig-out/scores.csv)
     funkbox loop write-shader --ports                       (rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag)
 
@@ -341,6 +342,33 @@ def cmd_sheet(args) -> int:
     return 0
 
 
+def cmd_fits(args) -> int:
+    import json
+
+    from funkbox.loops.fits import check, passed
+
+    path = Path(args.file)
+    if not path.is_file():
+        raise UsageError(f"{path}: no such file")
+    try:
+        rules = check(path, args.target)
+    except ValueError as e:
+        _err(str(e))
+        return 1
+    if args.json:
+        print(
+            json.dumps(
+                {"file": str(path), "target": args.target, "ok": passed(rules), "rules": [r.__dict__ for r in rules]},
+                indent=2,
+            )
+        )
+    else:
+        for r in rules:
+            print(r.line())
+        print(f"{path.name}: {'fits' if passed(rules) else 'does not fit'} --target {args.target}")
+    return 0 if passed(rules) else 1
+
+
 def cmd_render(args) -> int:
     from funkbox.gl.encode import render_recipe
     from funkbox.gl.loopcheck import loop_check_entry, validate_loop
@@ -470,7 +498,9 @@ def add_cli(sub) -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    lsub = ap.add_subparsers(dest="verb", required=True, metavar="{list,render,still,sheet,check,write-shader,rig}")
+    lsub = ap.add_subparsers(
+        dest="verb", required=True, metavar="{list,render,still,sheet,check,fits,write-shader,rig}"
+    )
     lsub.add_parser("list", help="presets, shaders, palettes, blend modes").set_defaults(fn=cmd_list)
 
     c = lsub.add_parser("check", help="compile + loop-check shaders")
@@ -480,6 +510,14 @@ def add_cli(sub) -> None:
     c.add_argument("--seconds", type=float, default=4.0)
     c.add_argument("--seed", type=int, default=1)
     c.set_defaults(fn=cmd_check)
+
+    ft = lsub.add_parser(
+        "fits", help="check a finished video file against a --target's rules and that it loops without a jump"
+    )
+    ft.add_argument("file", help="the video file (any MP4, made with funkbox or not)")
+    ft.add_argument("--target", required=True, choices=["canvas", "square"])
+    ft.add_argument("--json", action="store_true", help="print the result as JSON")
+    ft.set_defaults(fn=cmd_fits)
 
     s = lsub.add_parser("still", help="one frame to a PNG")
     _add_source_args(s, render=True)
