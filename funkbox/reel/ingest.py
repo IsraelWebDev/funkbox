@@ -143,13 +143,20 @@ GIMP_ADVICE = (
 )
 
 
-def build_product_png(source_im: Image.Image, dest: Path, tmp_dir: Path) -> dict:
-    """product.png from an image: keep real alpha, else the `funkbox reel cutout` logic. Returns the quality dict."""
+def build_product_png(source_im: Image.Image, dest: Path, tmp_dir: Path, neural: bool = False) -> dict:
+    """product.png from an image: keep real alpha, else the `funkbox reel cutout` logic (``neural=True``: the u2netp
+    model instead, which needs no plain background; see ``neural_cutout``). Returns the quality dict."""
     src_size = source_im.size
     if _real_alpha(source_im):
         rgba = source_im.convert("RGBA")
         touches = _ring(np.asarray(rgba.getchannel("A")) > 24)
         method = "alpha"
+    elif neural:
+        from . import neural_cutout
+
+        rgba = neural_cutout.cutout(source_im)
+        touches = _ring(np.asarray(rgba.getchannel("A")) > 24)
+        method = "neural"
     else:
         rgb = source_im.convert("RGB")
         arr = np.asarray(rgb, dtype=np.float32)

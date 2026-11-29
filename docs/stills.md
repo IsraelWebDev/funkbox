@@ -111,7 +111,7 @@ sharpen, posterize, halftone, duotone `[dark, light]`, pixelate, chroma, vignett
 counts up, nothing is overwritten) with the sidecar that re-renders it to the same pixels. Ops run in order and
 geometry ops (`crop` with `aspect` + `anchor` or `x,y,w,h`; `resize`; `rotate`; `flip`; `remove_background`;
 `inpaint`; `trim_even`) come first. Then `adjust`, `filter`, `vignette`, `overlay {path, x, y, scale, blend, opacity, depth, shadow}`,
-`text {copy_id|text}` and `border`. `remove_background` uses the reel's cut-out and reports its quality score.
+`text {copy_id|text}` and `border`. `remove_background` uses the reel's cut-out and reports its quality score. It needs a plain background by default; `{"op": "remove_background", "neural": true}` finds the subject with the small u2netp model instead (a photo on a table or a busy wall). That is opt-in and needs `funkbox reel setup-models --only u2netp` (4.5 MB, Apache-2.0, runs on the CPU with the `onnxruntime` already in `requirements-reel.txt`); the model sees a 320 px picture, so edges are soft on large photos, and the quality score still runs. Without the model it stops with a message that says what to run.
 
 `overlay` takes two optional keys, both off by default. `depth` (0 to 1) scales the overlay by how near its spot is,
 using the relative depth model: `scale * (1 + depth * (2 * d - 1))`; it needs the depth model and says so when it is

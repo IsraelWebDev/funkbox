@@ -7,7 +7,7 @@ Ops (each ``{"op": "<name>", ...}``, applied in order; ``{"crop": {...}}`` is ac
   resize {width?, height?}          keeps the aspect (both: fit inside the box)
   rotate {deg}                      clockwise, canvas grows to fit
   flip {axis: "h"|"v"}
-  remove_background                 reel's cut-out (cropped to the subject) with its quality score
+  remove_background {neural}        reel's cut-out (cropped to the subject) with its quality score; neural=true uses the u2netp model
   inpaint {mask | point, grow}      fill the white part of a mask PNG, or the object under point [x, y] (MobileSAM
                                     picks it), from its surroundings (LaMa; needs the models)
   adjust {brightness, contrast, saturation, hue, levels, temperature, invert}
@@ -68,7 +68,7 @@ OP_KEYS = {
     "resize": {"width", "height"},
     "rotate": {"deg"},
     "flip": {"axis"},
-    "remove_background": set(),
+    "remove_background": {"neural"},
     "inpaint": {"mask", "point", "grow"},
     "vignette": {"amount"},
     "border": {"px", "color"},
@@ -186,15 +186,21 @@ def _flip(im: Image.Image, op: dict) -> Image.Image:
     raise EditError("flip.axis must be h or v")
 
 
-def _remove_background(im: Image.Image, ctx: RCtx) -> Image.Image:
-    from funkbox.reel import ingest
+def _remove_background(im: Image.Image, op: dict, ctx: RCtx) -> Image.Image:
+    from funkbox.reel import ingest, neural_cutout
+
+    neural = op.get("neural", False)
+    if not isinstance(neural, bool):
+        raise EditError("remove_background.neural: use true or false")
 
     work = funk_out() / "edits" / f".work-{os.getpid()}"
     work.mkdir(parents=True, exist_ok=True)
     try:
-        q = ingest.build_product_png(im, work / "cutout.png", work)
+        q = ingest.build_product_png(im, work / "cutout.png", work, neural=neural)
         out = Image.open(work / "cutout.png")
         out.load()
+    except neural_cutout.NeuralCutoutUnavailable as e:
+        raise EditError(f"remove_background neural needs the u2netp model: {e}") from e
     finally:
         shutil.rmtree(work, ignore_errors=True)
     ctx.info["remove_background"] = {k: q.get(k) for k in ("score", "ok", "problems", "method", "coverage", "holes")}
@@ -267,7 +273,7 @@ def apply_pre(im: Image.Image, ops: list[dict], ctx: RCtx) -> Image.Image:
         elif k == "flip":
             im = _flip(im, op)
         elif k == "remove_background":
-            im = _remove_background(im, ctx)
+            im = _remove_background(im, op, ctx)
         elif k == "inpaint":
             im = _inpaint(im, op, ctx)
         elif k == "trim_even":

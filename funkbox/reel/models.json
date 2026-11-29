@@ -96,5 +96,21 @@
     "license": "MIT",
     "license_note": "The Acly/MobileSAM model card declares MIT. The upstream MobileSAM weights (ChaoningZhang/MobileSAM) have not yet been re-checked for these ONNX exports.",
     "license_url": "https://huggingface.co/Acly/MobileSAM"
+  },
+  "u2netp": {
+    "name": "U-2-Net-P (u2netp, ONNX, fp32): small salient-object model for the neural cut-out, 320x320 input",
+    "repo": "danielgatis/rembg (release v0.0.0) of xuebinqin/U-2-Net",
+    "revision": "v0.0.0",
+    "files": [
+      {
+        "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+        "dest": "u2netp.onnx",
+        "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+        "size": 4574861
+      }
+    ],
+    "license": "Apache-2.0",
+    "license_note": "U-2-Net code and the u2netp weights are Apache-2.0 (xuebinqin/U-2-Net). This ONNX copy is the one rembg distributes (MD5 8e83ca70e441ab06c318d82300c84806, the value rembg publishes); upstream weight provenance not re-verified here. Do NOT swap in rembg's default bria-rmbg model: it needs a paid commercial agreement.",
+    "license_url": "https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE"
   }
 }

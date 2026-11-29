@@ -230,7 +230,16 @@ def cmd_cutout(a) -> int:
 
     out = Path(a.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cutout(a.photo, a.tolerance, a.feather).save(out)
+    if a.neural:
+        from funkbox.reel import neural_cutout
+
+        try:
+            neural_cutout.cutout(a.photo).save(out)
+        except neural_cutout.NeuralCutoutUnavailable as e:
+            print(f"--neural needs the u2netp model: {e}", file=sys.stderr)
+            return 2
+    else:
+        cutout(a.photo, a.tolerance, a.feather).save(out)
     print(out)
     return 0
 
@@ -567,7 +576,7 @@ def add_cli(sub) -> None:
     p = rsub.add_parser(
         "setup-models", help="download + verify the depth, voice (Piper, Kokoro) and LaMa models (once)"
     )
-    p.add_argument("--only", nargs="*", choices=["depth", "voice", "kokoro", "lama", "mobilesam"])
+    p.add_argument("--only", nargs="*", choices=["depth", "voice", "kokoro", "lama", "mobilesam", "u2netp"])
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_setup_models)
     p = rsub.add_parser("cutout", help="alpha cut-out of a product photo on a plain background")
@@ -575,6 +584,11 @@ def add_cli(sub) -> None:
     p.add_argument("-o", "--output", required=True)
     p.add_argument("--tolerance", type=float, default=28.0)
     p.add_argument("--feather", type=float, default=22.0)
+    p.add_argument(
+        "--neural",
+        action="store_true",
+        help="find the subject with the u2netp model instead of a plain background (needs: setup-models --only u2netp)",
+    )
     p.set_defaults(fn=cmd_cutout)
     p = rsub.add_parser("beats", help="tempo and beat grid of a music file")
     p.add_argument("music")
