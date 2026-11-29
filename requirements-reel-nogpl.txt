@@ -1,0 +1,4 @@
+# opt-in voice without a GPL package (FUNK_PHONEMIZER=gruut), instead of kokoro-onnx and piper-tts in requirements-reel.txt
+# see docs/specs/voice-no-gpl-spike.md; the Kokoro model files still come from `funkbox reel setup-models`
+onnxruntime>=1.17   # runs the Kokoro-82M model directly (MIT)
+gruut>=2.4,<3       # English text-to-phoneme (MIT); its tree has no GPL package (num2words is LGPL-2.1)

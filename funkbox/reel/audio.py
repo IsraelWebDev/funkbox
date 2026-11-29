@@ -69,8 +69,20 @@ def _has(mod: str) -> bool:
     return importlib.util.find_spec(mod) is not None
 
 
+def phonemizer() -> str:
+    """Kokoro's text-to-phoneme step: "espeak" (default, kokoro-onnx, GPL-3.0 espeak-ng) or "gruut" (opt in with
+    FUNK_PHONEMIZER=gruut: onnxruntime + gruut, no GPL package; see docs/specs/voice-no-gpl-spike.md)."""
+    import os
+
+    want = (os.environ.get("FUNK_PHONEMIZER") or "espeak").strip().lower()
+    if want not in ("espeak", "gruut"):
+        raise RuntimeError(f"FUNK_PHONEMIZER={want!r}: use espeak (default) or gruut")
+    return want
+
+
 def _kokoro_ready() -> bool:
-    return _has("kokoro_onnx") and all(p.exists() for p in kokoro_files())
+    mods = ("gruut", "onnxruntime") if phonemizer() == "gruut" else ("kokoro_onnx",)
+    return all(_has(m) for m in mods) and all(p.exists() for p in kokoro_files())
 
 
 def _piper_ready() -> bool:
@@ -102,7 +114,9 @@ def tts_mode(voice: str | None = None) -> str:
 def tts_unavailable_reason(voice: str | None = None) -> str:
     v = resolve_voice(voice)
     if v.startswith("kokoro:"):
-        if not _has("kokoro_onnx"):
+        if phonemizer() == "gruut" and not (_has("gruut") and _has("onnxruntime")):
+            return "gruut and onnxruntime are not installed (pip install -r requirements-reel-nogpl.txt)"
+        if phonemizer() == "espeak" and not _has("kokoro_onnx"):
             return "kokoro-onnx is not installed (pip install -r requirements-reel.txt)"
         return f"no Kokoro model in {models_dir()} (run: funkbox reel setup-models)"
     if not _has("piper"):
@@ -122,12 +136,14 @@ def _voice():
 
 def _kokoro():
     global _KOKORO
-    if _KOKORO is None:
-        from kokoro_onnx import Kokoro
-
+    if _KOKORO is None or _KOKORO[0] != phonemizer():
         model, voices = kokoro_files()
-        _KOKORO = Kokoro(str(model), str(voices))
-    return _KOKORO
+        if phonemizer() == "gruut":
+            from .voice_nogpl import NoGplKokoro as Kokoro
+        else:
+            from kokoro_onnx import Kokoro
+        _KOKORO = (phonemizer(), Kokoro(str(model), str(voices)))
+    return _KOKORO[1]
 
 
 SENTENCE_PAUSE = 0.32  # seconds of silence after a sentence inside one line (". ", "! ", "? ")
@@ -216,7 +232,8 @@ def synthesize(deck: CopyDeck, copy_id: str, voice: str | None = None, speed: fl
     ident = {
         "piper": f"piper:{onnx.name}",
         "stub": "stub",
-        "kokoro": f"{resolve_voice(voice)}@{speed:g}:p{SENTENCE_PAUSE:g}:{kokoro_files()[0].name}",
+        "kokoro": f"{resolve_voice(voice)}@{speed:g}:p{SENTENCE_PAUSE:g}:{kokoro_files()[0].name}"
+        + (":gruut" if phonemizer() == "gruut" else ""),  # espeak keeps its old key, so cached wavs stay valid
     }[mode]
     key = hashlib.sha1((ident + "\n" + text).encode("utf-8")).hexdigest()
     out = funk_out() / "cache" / "tts" / f"{key}.wav"
