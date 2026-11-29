@@ -1,9 +1,10 @@
-"""funkbox.loops: the nine presets are v2 recipes; each renders, loops seamlessly and is deterministic."""
+"""funkbox.loops: the twelve presets are v2 recipes; each renders, loops seamlessly and is deterministic."""
 
 import numpy as np
 import pytest
 
 from funkbox.gl import Engine, validate_loop
+from funkbox.gl.loopcheck import BAD_FRAC_MAX
 from funkbox.gl.recipe import Recipe2, resample_params
 from funkbox.loops import presets
 
@@ -14,7 +15,7 @@ def small(name, seed=1, **kw):
     return presets.preset_recipe(name, seed, width=SZ, fps=10, seconds=1.0, **kw)
 
 
-def test_nine_presets_are_v2_recipes():
+def test_twelve_presets_are_v2_recipes():
     assert sorted(presets.LOOKS) == sorted(
         [
             "acid-plasma",
@@ -26,6 +27,9 @@ def test_nine_presets_are_v2_recipes():
             "frozen-kaleido",
             "party-poster",
             "liquid-metal",
+            "neon-grid",
+            "deep-sea",
+            "sun-mandala",
         ]
     )
     assert presets.DEFAULT_PRESET in presets.LOOKS
@@ -49,6 +53,15 @@ def test_preset_renders_loops_and_is_deterministic(gl, name):
     assert a.shape == (SZ, SZ, 3) and a.std() > 3
     assert np.array_equal(a, b)  # same seed, same pixels
     assert not np.array_equal(a, c) or name == "op-art"  # another seed changes the look (op-art is seed-light)
+
+
+@pytest.mark.parametrize("name", sorted(presets.LOOKS))
+def test_every_preset_passes_the_loop_check_at_default_settings(gl, name):
+    """The gate for adding a look: the default recipe (540 px, 30 fps, 4 s) must pass the seam check unchanged."""
+    rec = presets.preset_recipe(name)
+    assert (rec.settings.width, rec.settings.fps, rec.settings.seconds) == (540, 30, 4.0)
+    rep = validate_loop(rec, engine=Engine(192, 192, gl))
+    assert rep.ok and rep.bad_pixel_frac <= BAD_FRAC_MAX, (name, rep.reason)
 
 
 def test_overrides_and_random_looks():

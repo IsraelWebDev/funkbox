@@ -51,8 +51,17 @@ The eight classic looks are recipes (`funkbox/loops/presets.py`): `acid-plasma`,
 `hypno-tunnel`, `lava-lamp`, `op-art`, `frozen-kaleido`, `party-poster`. A preset is a shader (one of the six ports
 below), a palette, kaleido/spin/zoom as shader params and a stack of post passes plus optional text.
 A ninth look, `liquid-metal`, is the `metal` effect (`shaders/metal.frag`, liquid chrome) with the `chrome` palette; `gold`, `mercury` and `iridescent` fit it too.
+Three more, `neon-grid` (moire, vapor, scanlines), `deep-sea` (blobs, ice, posterized) and `sun-mandala` (rings, sunset,
+kaleido 6), make twelve.
 `funkbox loop list` (or the `loop_list` tool) prints them. `docs/history/v1-to-v4-presets.png` compares them with the
 retired v1 CPU renderer: same looks, not the same pixels.
+
+**Adding a look.** A look is one entry in `LOOKS` in `funkbox/loops/presets.py`: only the keys that differ from
+`LOOK_DEFAULTS` (see Look keys below). Try it with `validate_loop(preset_recipe(name))` (`funkbox.gl`) at the default
+settings (540 px, 30 fps, 4 s). A look is only added if that seam check passes: if it fails, change the look or drop it, never
+loosen `funkbox/gl/loopcheck.py`. `tests/test_loops.py` renders every entry in `LOOKS` and asserts the check passes, so a new
+look is gated there. Then add its name to the list in that test, bump the count in `tests/loops/test_liquid_metal.py`, and run
+`python -m funkbox catalog` (the look names are enums in the tool schemas).
 
 ## MCP tools
 

@@ -55,6 +55,9 @@ LOOKS: dict[str, dict] = {
         shadow="#00e5ff",
     ),
     "liquid-metal": dict(effect="metal", palette="chrome", cycles=1, vignette=0.3),
+    "neon-grid": dict(effect="moire", palette="vapor", cycles=1, chroma=3, scanlines=True, vignette=0.4),
+    "deep-sea": dict(effect="blobs", palette="ice", cycles=1, spin=1, posterize=8, grain=0.03),
+    "sun-mandala": dict(effect="rings", palette="sunset", cycles=2, spin=1, kaleido=6, chroma=2),
 }
 DEFAULT_PRESET = "liquid-disco"
 
