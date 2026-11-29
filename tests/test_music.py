@@ -145,3 +145,27 @@ def test_a_string_where_a_number_belongs_is_a_score_problem_not_a_crash():
         "tracks[0]: velocity 1..127",
     ]
     assert score.check({"tracks": [{"notes": "1", "program": 40, "pan": -0.5, "velocity": 127}]}) == []
+
+
+def test_the_downloaded_bank_comes_with_its_licence_and_a_sampled_instrument_sounds(bank, tmp_path, monkeypatch):
+    from funkbox import fonts
+
+    monkeypatch.setenv("FUNK_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("FUNK_SOUNDFONT_URL", "https://mirror.invalid/gu")
+    asked = []
+
+    def fake_get(url, *a, **kw):  # no network: serve the test bank and a licence text
+        asked.append(url)
+        return bank.path.read_bytes() if url.endswith(".sf2") else b"GeneralUser GS licence text"
+
+    monkeypatch.setattr(fonts, "_get", fake_get)
+    m = score.render({"bpm": 120, "bars": 1, "tracks": [{"program": 0, "octave": 4, "notes": "A4/2"}]})
+    sf_dir = score.soundfont_dir()
+    assert (sf_dir / "GeneralUser-GS.sf2").is_file()
+    assert (sf_dir / "GeneralUser-GS-LICENSE.txt").read_bytes() == b"GeneralUser GS licence text"
+    assert asked == [
+        "https://mirror.invalid/gu/GeneralUser-GS.sf2",
+        "https://mirror.invalid/gu/documentation/LICENSE.txt",
+    ]
+    assert m.soundfont == "GeneralUser GS" and not m.warnings
+    assert np.abs(m.audio).max() > 0.05 and np.sqrt((m.audio**2).mean()) > 0.01  # sampled voice, not silence
