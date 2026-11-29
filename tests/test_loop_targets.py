@@ -1,4 +1,4 @@
-"""`funkbox loop render --target canvas`: a Spotify Canvas loop (9:16, 720-1080 px short side, 3-8 s, MP4)."""
+"""`funkbox loop render --target canvas|square`: a Spotify Canvas loop (9:16, 720-1080 px, 3-8 s, MP4) or a 1:1 loop."""
 
 import json
 import os
@@ -54,6 +54,29 @@ def test_an_audio_set_length_is_left_for_the_later_check():
     assert st.seconds == 30.0 and (st.width, st.height) == (720, 1280)
 
 
+def test_square_defaults_to_1080x1080_and_leaves_the_length_alone():
+    for secs in (1.0, 4.0, 30.0):
+        st = apply_target(
+            Settings2(width=540, height=540, seconds=secs), "square", explicit_size=False, explicit_seconds=False
+        )
+        assert (st.width, st.height, st.seconds) == (1080, 1080, secs)
+
+
+def test_square_accepts_any_square_size_and_any_given_length():
+    st = apply_target(
+        Settings2(width=720, height=720, seconds=12.0), "square", explicit_size=True, explicit_seconds=True
+    )
+    assert (st.width, st.height, st.seconds) == (720, 720, 12.0)
+    check_seconds(0.5, "square")
+    check_seconds(60.0, "square")
+
+
+@pytest.mark.parametrize("w,h", [(720, 1280), (1080, 1081), (1920, 1080)])
+def test_square_refuses_a_non_square_size(w, h):
+    with pytest.raises(ValueError, match="is not 1:1"):
+        apply_target(Settings2(width=w, height=h, seconds=4.0), "square", explicit_size=True, explicit_seconds=False)
+
+
 def test_unknown_target():
     with pytest.raises(ValueError, match="unknown target"):
         apply_target(Settings2(), "billboard", explicit_size=False, explicit_seconds=False)
@@ -82,4 +105,21 @@ def test_cli_refuses_what_canvas_cannot_take(tmp_path):
     r = _run(tmp_path, "--target", "canvas", "--size", "640")
     assert r.returncode == 2 and "short side" in r.stderr, r.stderr
     r = _run(tmp_path, "--target", "canvas", "--gif")
+    assert r.returncode == 2 and "MP4" in r.stderr, r.stderr
+
+
+def test_cli_renders_a_square_loop_with_the_check_on(gl, tmp_path):
+    r = _run(tmp_path, "--target", "square", "--name", "sq", "--seconds", "2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    doc = json.loads((tmp_path / "out" / "sq.json").read_text(encoding="utf-8"))
+    assert (doc["settings"]["width"], doc["settings"]["height"]) == (1080, 1080)
+    assert doc["settings"]["seconds"] == 2  # no 3-8 s rule
+    assert doc["loop_check"]["status"] == "ok"
+    assert (tmp_path / "out" / "sq.mp4").stat().st_size > 0
+
+
+def test_cli_refuses_what_square_cannot_take(tmp_path):
+    r = _run(tmp_path, "--target", "square", "--width", "720", "--height", "1280")
+    assert r.returncode == 2 and "is not 1:1" in r.stderr, r.stderr
+    r = _run(tmp_path, "--target", "square", "--gif")
     assert r.returncode == 2 and "MP4" in r.stderr, r.stderr

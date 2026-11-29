@@ -515,9 +515,9 @@ def add_cli(sub) -> None:
     r.add_argument("--audio-meter", type=int, default=4, metavar="BEATS", help="beats per bar (default 4)")
     r.add_argument(
         "--target",
-        choices=["canvas"],
-        help="deliver for a place: canvas = Spotify Canvas (9:16, 720x1280 by default, 3-8 s, MP4); a size or length "
-        "you give is checked against it",
+        choices=["canvas", "square"],
+        help="deliver for a place: canvas = Spotify Canvas (9:16, 720x1280 by default, 3-8 s, MP4); square = 1:1 "
+        "(1080x1080 by default, length unchanged, MP4); a size or length you give is checked against it",
     )
     r.add_argument(
         "--preview",
