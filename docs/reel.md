@@ -24,6 +24,18 @@ python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png    # product 
 python -m funkbox reel beats music.mp3
 python -m funkbox reel activity clips/screen.mp4 --trim 2 10   # where a recording changes: a frame rect to push in on
 ```
+### Layered still (ORA)
+
+```
+python -m funkbox reel still examples/reel_demo/demo.reel.json --shot s3 --t 1.0 --ora -o out/s3.ora
+```
+
+`--ora` writes an OpenRaster file (opens in GIMP, Krita, MyPaint) instead of a PNG: one layer per element visible at that moment, bottom first: `source` (the picture or clip frame), `product`, `caption` (or the hook title), `callouts`, `annotations`. Elements that are not on screen are left out. The end card (`--shot end_card`) is one `end_card` layer. Layers are plain normal-blend, full-opacity RGBA made by the same render passes as the video, so the reel render output is unchanged.
+
+- The transition into the shot is not applied, so the merged image equals the plain still only once the transition is over (always, for the first shot and for `cut`).
+- Each overlay's alpha is recovered from 8-bit renders, so `mergedimage.png` matches the still within 1 to 2 levels per channel (tests: mean difference at most 0.05, largest at most 3).
+- Not covered: reading an edited ORA back into a reel, the MCP `reel_still` tool (PNG only), and `--width` scaling is the same as for PNG stills.
+
 The MCP tools are `reel_copy_lines`, `reel_templates`, `reel_validate`, `reel_storyboard`, `reel_still`, `reel_render`
 (registered with everything else by `python install.py --register ...`). On Linux without a
 display set `FUNK_GL_BACKEND=egl`. Without the depth model `parallax` degrades to Ken Burns; without a voice

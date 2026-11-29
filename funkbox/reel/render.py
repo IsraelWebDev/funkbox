@@ -912,6 +912,62 @@ class Renderer:
         local = max(0, min(local, span.end_frame - span.start_frame - 1))
         return self.frame(span.start_frame + local)
 
+    def still_layers(self, shot_id: str, t: float) -> list[tuple[str, np.ndarray]]:
+        """The elements visible in ``shot_id`` at ``t`` seconds, bottom first, as (name, HxWx4 uint8 RGBA).
+
+        Built from the same overlay passes as ``shot_frame``. The transition into the shot is not applied.
+        An overlay's alpha is recovered by drawing it over black and over white, so a layer is exact to about
+        one level per channel. Elements with nothing on screen are left out.
+        """
+        span = self.span_for_shot(shot_id)
+        local = int(round(t * self.fps))
+        local = max(0, min(local, span.end_frame - span.start_frame - 1))
+        opaque = lambda fr: np.dstack([fr, np.full(fr.shape[:2], 255, np.uint8)])  # noqa: E731
+        if span.kind == "end":
+            return [("end_card", opaque(self._end_frame(span, local)))]
+        src = self._source_frame(span, local, note=True)
+        out = [("source", opaque(src))]
+        passes = (
+            ("product", self._overlay_product),
+            ("caption", self._overlay_caption),
+            ("callouts", self._overlay_callouts),
+            ("annotations", self._overlay_annotations),
+        )
+        for name, fn in passes:
+            black = fn(np.zeros_like(src), span, local).astype(np.float64)
+            white = fn(np.full_like(src, 255), span, local).astype(np.float64)
+            a = np.clip(1.0 - (white - black).mean(axis=2) / 255.0, 0.0, 1.0)
+            if not (a > 0.002).any():
+                continue
+            rgb = np.where(a[..., None] > 0, black / np.maximum(a, 1e-6)[..., None], 0.0)
+            out.append((name, np.dstack([np.clip(rgb + 0.5, 0, 255), a * 255.0 + 0.5]).astype(np.uint8)))
+        return out
+
+    def still_ora(self, shot_id: str, t: float, path) -> Path:
+        """Write ``still_layers`` as an OpenRaster file: one layer per visible element, no transition."""
+        from types import SimpleNamespace
+
+        from funkbox.stills.ora import write_ora
+
+        layers = [
+            SimpleNamespace(id=n, opacity=1.0, blend="normal", rgba=px) for n, px in self.still_layers(shot_id, t)
+        ]
+        flat = np.zeros((self.h, self.w, 3), np.float64)
+        for lay in layers:  # bottom first; the first layer is opaque
+            a = lay.rgba[..., 3:4] / 255.0
+            flat = lay.rgba[..., :3] * a + flat * (1 - a)
+        flat8 = np.clip(flat + 0.5, 0, 255).astype(np.uint8)
+        full = np.full((self.h, self.w), 255, np.uint8)
+        r = SimpleNamespace(
+            width=self.w,
+            height=self.h,
+            layers=layers,
+            alpha=full,  # opaque canvas without a background layer: the first layer already covers it
+            background=(0, 0, 0),
+            flat_pil=Image.fromarray(np.dstack([flat8, full]), "RGBA"),
+        )
+        return write_ora(r, path)
+
     def frames(self) -> Iterator[np.ndarray]:
         for f in range(self.total_frames):
             yield self.frame(f)
