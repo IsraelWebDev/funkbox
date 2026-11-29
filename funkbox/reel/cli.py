@@ -85,12 +85,14 @@ def cmd_still(a) -> int:
     h = round(w * st.height / st.width)
     r = render.Renderer(plan.reel, plan.deck, plan.spans, width=w, height=h, depth_mode="off" if a.no_depth else "auto")
     try:
-        fr = r.still(a.shot, a.t)
+        out = Path(a.output) if a.output else funk_out() / f"still-{a.shot}.{'ora' if a.ora else 'png'}"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if a.ora:
+            r.still_ora(a.shot, a.t, out)
+        else:
+            Image.fromarray(r.still(a.shot, a.t)).save(out)
     finally:
         r.release()
-    out = Path(a.output) if a.output else funk_out() / f"still-{a.shot}.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(fr).save(out)
     print(out)
     return 0
 
@@ -523,6 +525,7 @@ def add_cli(sub) -> None:
     p.add_argument("--width", type=int, default=None)
     p.add_argument("--no-depth", action="store_true")
     p.add_argument("--format", help="one of the reel's formats (e.g. 16x9)")
+    p.add_argument("--ora", action="store_true", help="write an OpenRaster file, one layer per visible element")
     p.set_defaults(fn=cmd_still)
     p = rsub.add_parser("storyboard", help="contact sheet: one frame per shot + the end card")
     p.add_argument("reel", nargs="?")
