@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from funkbox.stills import render, trace
 
@@ -147,3 +147,26 @@ def test_a_lift_text_item_that_is_not_a_colour_is_refused_with_the_usual_message
     for bad in ([5], [None], [["#1b224b"]]):
         with pytest.raises(ValueError, match="needs a #rrggbb colour"):
             trace.trace(src, lift_text=bad, measure=False)
+
+
+def test_starter_text_size_fills_its_box_from_the_font(tmp_path):
+    """All-caps words have no descenders: their ink is the cap height, so the starter sizes from the font's real
+    glyphs rather than a fixed share of the box (which set capitals at about half their size)."""
+    from funkbox import fonts
+
+    font = fonts.resolve("fonts/Fredoka-Bold.ttf")
+    im = Image.new("RGB", (1000, 1000), "#12141c")
+    d = ImageDraw.Draw(im)
+    d.text((60, 120), "NIGHT", font=ImageFont.truetype(str(font), 120), fill="#ffd23f")
+    res = trace.trace(im, palette=["#12141c", "#ffd23f"], lift_text=["#ffd23f"], measure=False, max_letter=0.2)
+    doc = trace.poster_with_text(res, "art.svg", ["NIGHT"], font="fonts/Fredoka-Bold.ttf")
+    assert doc["canvas"]["background"] == "#12141c"  # the artwork's main colour: no white seam at the edges
+    assert abs(doc["layers"][1]["size"] - 0.12) <= 0.012  # drawn at 120 px on a 1000 px canvas
+
+
+def test_starter_text_size_falls_back_without_the_font(tmp_path):
+    src = emblem(tmp_path)
+    res = trace.trace(src, palette=["#ffffff", "#ec334b", "#1b224b", "#3e61ad"], lift_text=["#1b224b"], measure=False)
+    doc = trace.poster_with_text(res, "art.svg", ["HELLO!"], font="fonts/NoSuchFont.ttf")
+    h = res.text_boxes[0]["box"][3]
+    assert doc["layers"][1]["size"] == round(h / 400 * 0.75, 4)

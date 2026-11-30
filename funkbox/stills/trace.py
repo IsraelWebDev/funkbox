@@ -428,9 +428,40 @@ def _objects(lab: np.ndarray, n: int):
         return out
 
 
+def _ink_scale(text: str, font: str) -> tuple[float, float] | None:
+    """(ink height, ink width) of ``text`` set in ``font`` at 1 px, measured from the font's real glyphs, or None
+    when the font cannot be loaded (the starter poster then falls back to a rule of thumb)."""
+    try:
+        from PIL import ImageFont
+
+        from funkbox import fonts as fontsmod
+
+        ref = 200
+        f = ImageFont.truetype(str(fontsmod.resolve(font)), ref)
+        x0, y0, x1, y1 = f.getbbox(text)
+    except Exception:  # no network for a named font, a bad file: keep the old estimate
+        return None
+    if y1 <= y0 or x1 <= x0:
+        return None
+    return (y1 - y0) / ref, (x1 - x0) / ref
+
+
+def _start_size(text: str, font: str, w: int, h: int, H: int, slanted: bool) -> float:
+    """The text size (x canvas height) at which ``text`` fills a lifted box ``w`` x ``h``: its ink height matches
+    the box (cap height for all-caps words, ascender to descender for mixed ones) without running wider than it."""
+    ink = None if slanted else _ink_scale(text, font)
+    if ink is None:  # slanted boxes are taller than their letters; an unknown font gets the old rule of thumb
+        size = h / H * (0.45 if slanted else 0.75)
+    else:
+        ink_h, ink_w = ink
+        size = min(h / ink_h, w / ink_w) / H
+    return round(min(0.5, max(0.012, size)), 4)
+
+
 def poster_with_text(res: Traced, art_path: str, texts: list[str], font: str = "Rubik:700") -> dict:
     """A starter poster: the traced artwork as an svg layer and ``texts`` (in reading order: top to bottom) set in
-    the lifted text boxes, in their colours and angles. Fit it with poster_fit to line the words up."""
+    the lifted text boxes, in their colours and angles, each sized so its ink fills its box in ``font``. The canvas
+    takes the artwork's main colour, so no white seam shows at its edges. Fit it with poster_fit to line up."""
     W, H = res.size
     layers: list[dict] = [{"id": "art", "type": "svg", "path": art_path, "x": 0, "y": 0, "width": 1.0}]
     for i, (t, b) in enumerate(zip(texts, res.text_boxes)):
@@ -444,14 +475,15 @@ def poster_with_text(res: Traced, art_path: str, texts: list[str], font: str = "
             "x": round(max(0.0, x / W - 0.01), 4),
             "y": round(y / H, 4),
             "max_width": round(min(1.0, w / W + 0.02), 4),
-            "size": round(min(0.5, max(0.012, h / H * (0.75 if abs(b["angle"]) < 8 else 0.45))), 4),
+            "size": _start_size(t, font, w, h, H, abs(b["angle"]) >= 8),
             "align": "center",
             "wrap": False,
         }
         if abs(b["angle"]) >= 8:
             lay["skew_y"] = b["angle"]
         layers.append(lay)
-    doc = {"version": 1, "casual": True, "canvas": {"width": W, "height": H, "background": "#ffffff"}, "layers": layers}
+    main = max(res.palette, key=lambda p: p.get("share", 0))["color"] if res.palette else "#ffffff"
+    doc = {"version": 1, "casual": True, "canvas": {"width": W, "height": H, "background": main}, "layers": layers}
     small = min([l["size"] for l in layers[1:]] or [0.032])
     if small < 0.032:  # emblems carry small print; keep it as small as the original
         doc["min_text"] = round(max(0.012, small), 4)
