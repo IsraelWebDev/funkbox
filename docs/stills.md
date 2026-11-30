@@ -274,7 +274,9 @@ letters, also written as `<name>.text.json`.
 
 With `texts` (the words of each line, top to bottom) a starter poster `<name>.poster.json` is written as well: the
 artwork as an `svg` layer and one text layer per line in `font`, placed in its box, in its colour, slanted to its
-angle. Then `poster_fit` its `x`, `y`, `size` (and `skew_y` or `arc`) against the original. The words are live and
+angle. Each line is sized from `font`'s real glyphs so its ink fills the lifted box (all-caps words fill it with
+their cap height, so they come back at the original's size), and the canvas takes the artwork's main colour, so no
+white seam shows at its edges. Then `poster_fit` its `x`, `y`, `size` (and `skew_y` or `arc`) against the original. The words are live and
 exact: the audit checks them like any poster text. Measured on three emblems (1400 px, artwork + three live lines):
 trace with lifting 5–7 s, fit about 110 s, scores 96–98 against the originals.
 
