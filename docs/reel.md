@@ -21,6 +21,7 @@ python -m funkbox reel storyboard examples/reel_demo/demo.reel.json -o out/sb.pn
 python -m funkbox reel still      examples/reel_demo/demo.reel.json --shot s3 --t 0.8
 python -m funkbox reel render     examples/reel_demo/demo.reel.json --draft --audit
 python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png    # product on a plain background -> alpha PNG
+python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png --neural   # any background (needs: reel setup-models --only u2netp)
 python -m funkbox reel beats music.mp3
 python -m funkbox reel activity clips/screen.mp4 --trim 2 10   # where a recording changes: a frame rect to push in on
 ```
