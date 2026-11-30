@@ -73,7 +73,7 @@ Config backups stay next to the config as `*.bak-<timestamp>`.
 
 | part | what it does |
 |---|---|
-| `reel` | installs onnxruntime, kokoro-onnx and piper-tts, downloads the depth model and the Kokoro and Piper voices (`funkbox reel setup-models`, about 520 MB) |
+| `reel` | installs onnxruntime, kokoro-onnx and piper-tts, downloads the depth model, the Kokoro and Piper voices and the inpaint, click-to-mask and neural cut-out models (`funkbox reel setup-models`, about 775 MB; an older install adds just the newest with `--only u2netp`) |
 | `fastsd` | clones FastSD CPU into `vendor/fastsdcpu`, Python 3.11 venv via `uv`, CPU torch, copies the localhost-only launcher |
 | `gimp` | clones `gimp-mcp` into `vendor/gimp-mcp` and runs `uv sync`; looks for GIMP 3 and prints the download if missing |
 
