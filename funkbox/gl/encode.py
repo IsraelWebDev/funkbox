@@ -1,4 +1,4 @@
-"""High-level render_recipe(): a recipe in, a seamless loop (mp4 / gif / png / json sidecar) out."""
+"""High-level render_recipe(): a recipe in, a seamless loop (mp4 / gif / webm / apng / png / json sidecar) out."""
 
 from __future__ import annotations
 
@@ -15,6 +15,22 @@ from funkbox.media import encode
 
 from .engine import Engine
 from .recipe import Recipe2, save_recipe
+
+
+MAX_BLUR = 16
+SHUTTER = 0.5  # fraction of one frame interval the virtual shutter stays open (a 180 degree shutter)
+
+
+def blurred_frame(eng: Engine, rec: Recipe2, i: int, n: int, blur: int) -> np.ndarray:
+    """Frame ``i`` of ``n`` as the mean of ``blur`` sub-frames spread across the shutter, centred on the frame.
+    Loop time wraps (t mod 1), so frames 0 and n-1 blur across the seam and the loop stays seamless."""
+    if blur <= 1:
+        return eng.render(rec, i)
+    acc = np.zeros((eng.h, eng.w, 3), np.float32)
+    for j in range(blur):
+        t = ((i + (((j + 0.5) / blur) - 0.5) * SHUTTER) / n) % 1.0
+        acc += eng.render_at_t(rec, t)
+    return np.clip(acc / blur + 0.5, 0, 255).astype(np.uint8)
 
 
 @dataclass
@@ -46,11 +62,17 @@ def render_recipe(
     loop_check: dict | None = None,
     audio_section: dict | None = None,
     preview: bool = False,
+    webm: bool = False,
+    apng: bool = False,
+    blur: int = 1,
 ) -> RenderResult:
     """Render the whole loop to out_dir/name.{mp4,gif,png,json}. The JSON sidecar is a v2 recipe
     with inline shader source, so it reproduces the render by itself. ``loop_check`` (see
     ``loopcheck.loop_check_entry``) is recorded in it as "loop_check" when given, and ``audio_section`` (where an
-    audio loop was cut from, ``audioloop.Section.to_dict``) as "audio_section". ``preview=True`` marks the sidecar ``"preview": true`` (a moving preview)."""
+    audio loop was cut from, ``audioloop.Section.to_dict``) as "audio_section". ``preview=True`` marks the sidecar ``"preview": true`` (a moving preview). ``blur`` > 1 renders that many sub-frames per
+    frame and averages them (motion blur; costs ``blur`` times the render time, 1 to 16). ``webm`` / ``apng`` add those files."""
+    if not 1 <= blur <= MAX_BLUR:
+        raise ValueError(f"blur must be between 1 and {MAX_BLUR} sub-frames, got {blur}")
     rec = copy.deepcopy(recipe)
     st = rec.settings
     st.width -= st.width % 2
@@ -67,11 +89,22 @@ def render_recipe(
 
         def gen() -> Iterator[np.ndarray]:
             for i in range(n):
-                yield eng.render(rec, i)
+                yield blurred_frame(eng, rec, i, n, blur)
 
         audio = resolve_path(st.audio, rec.base_dir) if st.audio else None
         paths = encode(
-            gen(), eng.w, eng.h, st.fps, base, mp4=mp4, gif=gif, gif_width=gif_width, poster=png, audio=audio
+            gen(),
+            eng.w,
+            eng.h,
+            st.fps,
+            base,
+            mp4=mp4,
+            gif=gif,
+            gif_width=gif_width,
+            poster=png,
+            audio=audio,
+            webm=webm,
+            apng=apng,
         )
     finally:
         if own:

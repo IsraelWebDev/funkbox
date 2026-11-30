@@ -335,7 +335,15 @@ def loop_sheet(recipe: Recipe | None = None, seeds: str = "1-6", look: LookName 
 
 
 def _render_gl(
-    rec: Recipe2, out_dir: Path, name: str, gif: bool = False, section: dict | None = None, preview: bool = False
+    rec: Recipe2,
+    out_dir: Path,
+    name: str,
+    gif: bool = False,
+    section: dict | None = None,
+    preview: bool = False,
+    webm: bool = False,
+    apng: bool = False,
+    blur: int = 1,
 ):
     eng = _engine(rec.settings.width, rec.settings.height)
     rep = None
@@ -352,6 +360,9 @@ def _render_gl(
         loop_check=loop_check_entry(rep),
         audio_section=section,
         preview=preview,
+        webm=webm,
+        apng=apng,
+        blur=blur,
     )
     return res, rep
 
@@ -367,6 +378,9 @@ def loop_render(
     audio_bars: int | None = None,
     audio_meter: int = 4,
     preview: bool = False,
+    webm: bool = False,
+    apng: bool = False,
+    blur: int = 1,
 ) -> list:
     """Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if
     gif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.
@@ -377,7 +391,9 @@ def loop_render(
     keeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its
     length; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.
     preview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets "-preview" and the
-    JSON says "preview": true. The loop check still runs. It is never the final render, and needs no audio."""
+    JSON says "preview": true. The loop check still runs. It is never the final render, and needs no audio.
+    webm=true also writes a VP9 .webm and apng=true a looping, silent .apng. blur=N (1-16) averages N sub-frames per
+    frame for motion blur (N times slower; the loop still wraps seamlessly); 1 is off."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
     if not name:
         name = "funk-" + hashlib.sha1(json.dumps(rec.to_dict(), sort_keys=True).encode()).hexdigest()[:8]
@@ -398,7 +414,9 @@ def loop_render(
 
         section = audioloop.apply(rec, funk_out(), name, start=audio_start, bars=audio_bars, meter=audio_meter)
     _limits(rec)
-    res, rep = on_gl(_render_gl, rec, funk_out(), name, gif, section.to_dict() if section else None, preview)
+    res, rep = on_gl(
+        _render_gl, rec, funk_out(), name, gif, section.to_dict() if section else None, preview, webm, apng, blur
+    )
     if res is None:
         return [f"NOT RENDERED - the loop is not seamless.\n{_loop_line(rep)}"]
     lines = [res.timing_line(), *(f"{k}: {v}" for k, v in res.paths.items())]

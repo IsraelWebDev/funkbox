@@ -35,6 +35,11 @@ python -m funkbox loop render --recipe examples/disco_cat.json --size 720 --seco
 python -m funkbox loop write-shader --ports                        # rewrite the six shaders/*.frag classic looks
 ```
 
+`--webm` and `--apng` also write a VP9 `.webm` and a looping, silent `.apng` (both are made from the mp4, so they need
+an mp4 pass; `--target` delivers an MP4 only and refuses them). `--blur N` (1-16, default 1 = off) averages N sub-frames
+per frame for motion blur, centred on the frame with a half-frame shutter; it renders N times slower, and because loop time
+wraps, frame 0 blends with the end of the loop, so the seam stays seamless. Film grain gets softer under blur.
+
 `loop render` runs the loop check first and refuses a broken loop (`--no-check` to override). Every render writes
 `<name>.json`: a recipe with the shader source inlined, so it reproduces the render even if the `.frag` changes later.
 Older sidecars written by funk v1 load too (they become shader-layer recipes). Defaults: 540x540, 30 fps, 4 s.

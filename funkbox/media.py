@@ -69,13 +69,16 @@ def encode(
     gif_width: int = 400,
     poster: bool = True,
     audio: Path | None = None,
+    webm: bool = False,
+    apng: bool = False,
 ) -> dict[str, str]:
-    """Pipe raw rgb24 frames into ffmpeg. Returns {kind: path} for <out_base>.mp4 / .gif / .png."""
+    """Pipe raw rgb24 frames into ffmpeg. Returns {kind: path} for <out_base>.mp4 / .gif / .webm / .apng / .png.
+    ``webm`` (VP9, with Opus if there is audio) and ``apng`` (silent, loops forever) are made from the mp4."""
     out_base = Path(out_base)
     out_base.parent.mkdir(parents=True, exist_ok=True)
     paths: dict[str, str] = {}
     first: np.ndarray | None = None
-    ff = require_ffmpeg() if (mp4 or gif) else None
+    ff = require_ffmpeg() if (mp4 or gif or webm or apng) else None
     proc = None
     mp4_path = f"{out_base}.mp4"
     if ff:
@@ -135,6 +138,32 @@ def encode(
                 stdout=subprocess.DEVNULL,
             )
             paths["gif"] = f"{out_base}.gif"
+        if webm:
+            wcmd = [ff, "-y", "-loglevel", "error", "-i", mp4_path, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "30"]
+            wcmd += ["-pix_fmt", "yuv420p", "-row-mt", "1"]
+            wcmd += ["-c:a", "libopus"] if audio is not None else ["-an"]
+            subprocess.run([*wcmd, f"{out_base}.webm"], check=True, stdout=subprocess.DEVNULL)
+            paths["webm"] = f"{out_base}.webm"
+        if apng:
+            subprocess.run(
+                [
+                    ff,
+                    "-y",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    mp4_path,
+                    "-an",
+                    "-plays",
+                    "0",
+                    "-f",
+                    "apng",
+                    f"{out_base}.apng",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            paths["apng"] = f"{out_base}.apng"
         if not mp4:
             os.remove(mp4_path)
             paths.pop("mp4")
