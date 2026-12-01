@@ -121,6 +121,20 @@ def cmd_storyboard(a) -> int:
     return 0
 
 
+def cmd_export_timeline(a) -> int:
+    from funkbox.reel.fcpxml import write_timeline
+
+    src = _reel_arg(a)
+    out = a.output or str(Path(_output_dir(a, src) or ".") / (_output_name(a, src) + ".fcpxml"))
+    xml, srt, ex = write_timeline(src, out, fmt=a.format)
+    print(f"fcpxml: {xml}")
+    print(f"srt: {srt}")
+    print(f"{ex.clips} clip(s), {ex.duration_s:.2f}s")
+    for n in ex.notes:
+        print(f"not carried over: {n}")
+    return 0
+
+
 def _print_beat_audit(out) -> None:
     from funkbox.reel.beataudit import report_line
 
@@ -543,6 +557,16 @@ def add_cli(sub) -> None:
     p.add_argument("--tile", type=int, default=270, help="tile width in px")
     p.add_argument("--format", help="one of the reel's formats (e.g. 16x9), or 'all': a row per format on one sheet")
     p.set_defaults(fn=cmd_storyboard)
+    p = rsub.add_parser(
+        "export-timeline", help="write the reel's cut as FCPXML 1.10 (Final Cut Pro, DaVinci Resolve) plus an .srt"
+    )
+    p.add_argument("reel", nargs="?")
+    p.add_argument("--project")
+    p.add_argument("-o", "--output", help="the .fcpxml path (the .srt goes next to it)")
+    p.add_argument("--format", help="one of the reel's formats (e.g. 16x9)")
+    p.add_argument("--name")
+    p.add_argument("--out", help="output folder (default FUNK_OUT / ./out)")
+    p.set_defaults(fn=cmd_export_timeline)
     p = rsub.add_parser("render", help="render the reel to mp4")
     p.add_argument("reel", nargs="?")
     p.add_argument("--project")
