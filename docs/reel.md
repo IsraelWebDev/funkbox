@@ -20,6 +20,7 @@ python -m funkbox reel validate   examples/reel_demo/demo.reel.json
 python -m funkbox reel storyboard examples/reel_demo/demo.reel.json -o out/sb.png
 python -m funkbox reel still      examples/reel_demo/demo.reel.json --shot s3 --t 0.8
 python -m funkbox reel render     examples/reel_demo/demo.reel.json --draft --audit
+python -m funkbox reel export-timeline examples/reel_demo/demo.reel.json -o out/demo.fcpxml   # the cut as FCPXML + .srt
 python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png    # product on a plain background -> alpha PNG
 python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png --neural   # any background (needs: reel setup-models --only u2netp)
 python -m funkbox reel beats music.mp3
@@ -338,6 +339,17 @@ The tools and their input schemas are listed in [docs/catalog.json](https://gith
 ## Text mask from the copy deck
 
 A funk2 shot can take its one text mask from a copy line: `source: {"funk2": "recipe.json", "mask_copy_id": "hook"}`. The recipe's text-masked layer (`mask: {"font", "size", "align"}`) must not carry its own `text`; the copy line supplies it. Validate checks that the copy id exists, that the recipe has exactly one text-masked layer, and that the mask has no text of its own. The text audit lists the shot as `<shot>/source_mask/0` with the exact copy text and the frames it shows, so a masked word is covered by the copy lock like a caption.
+
+## Finish the cut in another editor (FCPXML)
+
+`funkbox reel export-timeline X.reel.json -o out/X.fcpxml` writes the reel's cut as an FCPXML 1.10 project that Final
+Cut Pro and DaVinci Resolve import, and `out/X.srt` next to it with each shot's approved caption as a cue timed to that
+shot. The cut is the same resolved timeline a render uses (beat-snapped, whole frames): every shot's source file in
+order with its trim and length, a looping clip repeated to fill its shot, and the music bed under the whole cut.
+`--format 16x9` exports one of the reel's other formats. Only flat cuts travel: framing and push-ins, parallax and
+Ken Burns motion, transitions, speed ramps, caption styles, product overlays, callouts, annotations, colour, grid and
+shader sources, the end card and the voiceover are drawn at render time, so the export leaves them out (sources it
+cannot place become named gaps) and prints a `not carried over:` line for each.
 
 ## Beat audit
 
