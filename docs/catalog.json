@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "engine_version": "4.4.1",
+  "engine_version": "4.5.0",
   "server": "funkbox",
   "tool_count": 58,
   "tools": [
