@@ -152,6 +152,7 @@ class Source:
     loop: bool = False
     fit: str = "cover"
     focus: tuple[float, float] | None = None  # cover-crop centre, fractions of the source
+    focus_auto: bool = False  # focus "auto": the centre of where the clip changes (reel activity), found at load
     pad: str = "#000000"  # fit=contain / framing past the edge: #hex or "blur"
     speed: tuple[float, float] = (1.0, 1.0)  # video playback speed at shot start / end (ramp)
     grid: Grid | None = None  # kind "grid" only
@@ -486,7 +487,12 @@ def _parse_source(r: _R, shot_id: str = "") -> Source:
         r.errs.append(f"{r.path}.trim: end must be after start")
     src = Source(kind, val, trim, r.b("loop", False), r.s("fit", "cover", ("cover", "contain")) or "cover")
     if r.has("focus"):
-        src.focus = r.pair("focus", None, lo=0.0, hi=1.0)
+        if r.raw("focus") == "auto":
+            if kind != "video":
+                r.errs.append(f'{r.path}.focus: "auto" needs a video source (it centres on where the clip changes)')
+            src.focus_auto = kind == "video"
+        else:
+            src.focus = r.pair("focus", None, lo=0.0, hi=1.0)
     _parse_pad(r, src)
     if r.has("mask_copy_id"):
         mcid = r.s("mask_copy_id", "", required=True)
@@ -983,6 +989,7 @@ def parse_reel(d: Any, base_dir: str | None = None) -> Reel:
         seen.add(sh.id)
         reel.shots.append(sh)
     _resolve_marks(reel, base_dir, errs)
+    _resolve_auto_focus(reel, base_dir, errs)
     if r.has("end_card") and r.raw("end_card") is not None:
         reel.end_card = _parse_end_card(r.sub("end_card"))
     if r.has("formats"):
@@ -1029,6 +1036,33 @@ def _resolve_marks(reel: Reel, base_dir: str | None, errs: list[str]) -> None:
         trim = resolve_trim(clip, sh.edge_in, sh.edge_out, where, errs)
         if trim is not None:
             sh.source.trim = trim
+
+
+def _resolve_auto_focus(reel: Reel, base_dir: str | None, errs: list[str]) -> None:
+    """``"focus": "auto"`` on a video source: crop around the centre of where the clip changes within its trim
+    (``reel activity``), so every format's cover crop follows the action. A clip where nothing moves stays centred
+    (with a warning). Runs after the marks, so an in/out trim is the window that is measured."""
+    from ..config import resolve_path
+    from .activity import cached_focus
+
+    for sh in reel.shots:
+        src = sh.source
+        if not src.focus_auto:
+            continue
+        try:
+            clip = resolve_path(src.value, base_dir)
+        except FileNotFoundError:
+            continue  # a missing clip is reported by validate's file check
+        except ValueError as e:
+            errs.append(f"shots[{sh.id}]: {e}")
+            continue
+        try:
+            src.focus = cached_focus(str(clip), clip.stat().st_mtime_ns, src.trim)
+        except (OSError, ValueError, RuntimeError) as e:
+            errs.append(f'shots[{sh.id}].source.focus: "auto" could not read the clip ({e})')
+            continue
+        if src.focus is None:
+            reel.warnings.append(f'shot {sh.id}: focus "auto" found no change in the clip; the crop stays centred')
 
 
 def parse_formats(v: Any, errs: list[str]) -> list[Format]:

@@ -33,6 +33,8 @@ class Report:
         out = [head]
         out += [f"  error: {e}" for e in self.errors]
         out += [f"  warning: {w}" for w in self.warnings]
+        for sid, f in self.info.get("auto_focus", {}).items():
+            out.append(f'  focus "auto": shot {sid} crops around {list(f)} (pin it with "focus": {list(f)})')
         if self.info.get("summary"):
             out.append("  " + self.info["summary"])
         return "\n".join(out)
@@ -108,6 +110,9 @@ def _validate_one(src, base_dir, *, vo_durations, beats, deep: bool, fmt: str | 
         return rep
     rep.reel = reel
     rep.warnings += reel.warnings
+    found = {sh.id: sh.source.focus for sh in reel.shots if sh.source.focus_auto and sh.source.focus}
+    if found:
+        rep.info["auto_focus"] = found
     try:
         cp = _res(reel.copy, reel)
         data = cp.read_bytes()  # ONE read: the bytes that are hash-checked are the bytes that are parsed

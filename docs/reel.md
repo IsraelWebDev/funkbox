@@ -230,7 +230,10 @@ gives the right crop in 9:16 and in 16:9.
 - `kenburns` (zoom / pan) and `none` also work on video now. `parallax` needs a still.
 
 **Sources.** `focus: [x, y]` moves the default crop centre (a 16:9 recording in a 9:16 frame shows its left third with
-`[0.2, 0.5]`). `fit: "contain"` never crops; the rest is `pad`: a colour (`"#101820"`) or `"blur"` (a blurred, dimmed
+`[0.2, 0.5]`). On a video, `"focus": "auto"` finds that centre itself: when the reel loads it runs the `reel activity`
+check below over the shot's trim and crops around the middle of the region that changes, in every format the reel
+declares (a per-format `"source": {"focus": "auto"}` override works too). `validate` prints the point it found, ready to
+pin as `[x, y]`; a clip where nothing changes stays centred, with a warning. `fit: "contain"` never crops; the rest is `pad`: a colour (`"#101820"`) or `"blur"` (a blurred, dimmed
 copy of the same frame). On video, `speed: 2` plays twice as fast and `speed: [1, 3]` ramps from 1x to 3x over the
 shot; `validate` warns when a clip runs out before its shot ends (its last frame is held unless `loop` is set).
 
