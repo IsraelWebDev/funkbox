@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -91,3 +92,11 @@ def active_rect(
     rect = rect_of(mask, margin)
     focus = (round(rect[0] + rect[2] / 2, 3), round(rect[1] + rect[3] / 2, 3)) if rect else None
     return Activity(rect, focus, len(frames), round(float(mask.mean()), 4))
+
+
+@lru_cache(maxsize=64)
+def cached_focus(path: str, mtime_ns: int, trim: tuple[float, float] | None) -> tuple[float, float] | None:
+    """``active_rect(path, trim).focus``, measured once per clip version and trim (a reel with several formats, or
+    validate then render, loads the same shot more than once). ``mtime_ns`` is only part of the cache key."""
+    f = active_rect(path, trim).focus
+    return (float(f[0]), float(f[1])) if f else None
