@@ -309,7 +309,9 @@ def add_cli(sub) -> None:
     p.add_argument("--confirm-slow", action="store_true", help="allow a size that costs a 2-3 min model recompile")
     p.add_argument("--transparent", action="store_true", help="also cut the subject out into <name>-cutout.png (RGBA)")
     p.add_argument(
-        "--recipe", default="", help="draw a picture again from its <name>.recipe.json (prompt, seed, size); --seed overrides"
+        "--recipe",
+        default="",
+        help="draw a picture again from its <name>.recipe.json (prompt, seed, size); --seed overrides",
     )
     p.set_defaults(
         fn=lambda a: _show(
