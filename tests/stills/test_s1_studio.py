@@ -293,3 +293,50 @@ def test_cli_generate_transparent_flag(stub_home, capsys):
 
     assert main(["image", "generate", "a blue box", "--seed", "1", "--name", "cli", "--transparent"]) in (0, None)
     assert (stub_home / "inputs" / "cli-cutout.png").is_file() and "cut-out:" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ recipes: what drew each picture, and drawing it again
+def test_generate_writes_a_recipe_next_to_each_picture(stub_home):
+    import json
+
+    from funkbox.studio import images
+
+    res = images.generate("a dog on carpet", seed=7, n=2, negative_prompt="text", name="dog")
+    for i, seed in ((1, 7), (2, 8)):
+        rec = json.loads((stub_home / "inputs" / f"dog-{i}.recipe.json").read_text(encoding="utf-8"))
+        assert rec["prompt"] == "a dog on carpet" and rec["negative_prompt"] == "text"
+        assert rec["seed"] == seed and rec["steps"] == 1 and rec["aspect"] == "square"
+        assert (rec["width"], rec["height"]) == (512, 512) and rec["image"] == f"dog-{i}.png"
+        assert rec["model"].startswith("SD-Turbo") and "seconds" in rec
+        assert f"dog-{i}.recipe.json" in res.text
+
+
+def test_generate_from_a_recipe_draws_the_same_picture(stub_home):
+    from funkbox.studio import images
+
+    images.generate("a red kettle", seed=5, name="kettle")
+    first = Image.open(stub_home / "inputs" / "kettle.png").tobytes()
+    images.generate(recipe="kettle.recipe.json", name="again")
+    assert Image.open(stub_home / "inputs" / "again.png").tobytes() == first
+    images.generate(recipe="kettle.png", seed=6, name="other")  # the picture's path finds its recipe; seed overrides
+    import json
+
+    assert json.loads((stub_home / "inputs" / "other.recipe.json").read_text(encoding="utf-8"))["seed"] == 6
+
+
+def test_a_broken_recipe_is_refused(stub_home):
+    from funkbox.studio import images
+
+    (stub_home / "inputs" / "bad.recipe.json").write_text('{"prompt": "x"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="missing seed"):
+        images.generate(recipe="bad.recipe.json")
+
+
+def test_cli_generate_from_recipe(stub_home, capsys):
+    from funkbox.cli import main
+
+    assert main(["image", "generate", "a blue box", "--seed", "2", "--name", "cli-a"]) in (0, None)
+    assert main(["image", "generate", "--recipe", "cli-a.recipe.json", "--name", "cli-b"]) in (0, None)
+    a = Image.open(stub_home / "inputs" / "cli-a.png").tobytes()
+    assert Image.open(stub_home / "inputs" / "cli-b.png").tobytes() == a
+    assert "recipe:" in capsys.readouterr().out

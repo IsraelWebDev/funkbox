@@ -9,7 +9,9 @@ and the CLI (``funkbox image``) are thin wrappers. Settings come from ``funkbox.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
+import json
 import random
 import shutil
 import time
@@ -99,6 +101,7 @@ def _result(results: list[dict], prompt: str, base_name: str, extra: str = "") -
     paths = [Path(r["path"]) for r in results]
     lines = [
         f"  seed {r['seed']}: {p}  (loop / poster image path: {_rel(p)})  {r['width']}x{r['height']} in {r['seconds']}s"
+        + (f"\n    recipe: {_rel(Path(r['recipe']))}" if r.get("recipe") else "")
         for r, p in zip(results, paths)
     ]
     notes = sorted({r["steps_note"] for r in results if r.get("steps_note")})
@@ -116,7 +119,7 @@ def _result(results: list[dict], prompt: str, base_name: str, extra: str = "") -
 
 
 def generate(
-    prompt: str,
+    prompt: str = "",
     aspect: str = "square",
     seed: int = -1,
     n: int = 1,
@@ -125,6 +128,7 @@ def generate(
     steps: int = 1,
     confirm_slow: bool = False,
     transparent: bool = False,
+    recipe: str = "",
 ) -> ImageResult:
     """Text-to-image with FastSD (SD-Turbo, OpenVINO on the iGPU); auto-starts FastSD. Aspect presets:
     square 512x512, portrait 512x768, landscape 768x512, story 512x896, wide 896x512. n=2-8 returns variations
@@ -135,7 +139,19 @@ def generate(
     under the Stability AI Community License (free commercial use under US$1M annual revenue; Stability asks
     commercial users to register). transparent=true also cuts the subject out of each picture (the same cut-out as
     image_edit's remove_background) and saves it as ``<name>-cutout.png``, an RGBA PNG cropped to the subject, with
-    its quality score."""
+    its quality score.
+
+    Every picture gets a ``<name>.recipe.json`` next to it (prompt, negative prompt, seed, steps, aspect, size,
+    model, seconds). ``recipe`` (a path to such a file) draws the same picture again: its prompt, negative prompt,
+    aspect and steps are used, and its seed unless ``seed`` >= 0 is given."""
+    if recipe:
+        rec = load_recipe(recipe)
+        prompt = rec["prompt"]
+        negative_prompt = rec.get("negative_prompt", "")
+        aspect = rec.get("aspect", aspect)
+        steps = int(rec.get("steps", steps))
+        if int(seed) < 0:
+            seed = int(rec["seed"])
     if not 1 <= int(n) <= 8:
         raise ValueError("n must be 1..8")
     w, h = sdcore.aspect_size(aspect)
@@ -150,9 +166,59 @@ def generate(
         body = sdcore.build_request(prompt, aspect, seed=sd, steps=steps, negative_prompt=negative_prompt, name=nm)
         res = _run_generate(body)
         res["seed"] = sd
+        res.setdefault("steps", body.get("steps", steps))
+        res["recipe"] = str(write_recipe(res, prompt, negative_prompt, aspect))
         results.append(res)
     extra = "\n".join(_cutout_line(Path(r["path"])) for r in results) if transparent else ""
     return _result(results, prompt, base, extra)
+
+
+RECIPE_SUFFIX = ".recipe.json"
+RECIPE_KEYS = ("prompt", "seed")
+
+
+def recipe_path(image: Path) -> Path:
+    """Where the recipe of a generated picture lives: ``inputs/dog.png`` -> ``inputs/dog.recipe.json``."""
+    return image.with_name(image.stem + RECIPE_SUFFIX)
+
+
+def write_recipe(res: dict, prompt: str, negative_prompt: str, aspect: str) -> Path:
+    """Record everything needed to draw ``res``'s picture again, next to it."""
+    image = Path(res["path"])
+    rec = {
+        "tool": "image_generate",
+        "model": "SD-Turbo (FastSD)",
+        "prompt": prompt,
+        "negative_prompt": negative_prompt or "",
+        "seed": int(res["seed"]),
+        "steps": int(res["steps"]),
+        "aspect": aspect,
+        "width": int(res["width"]),
+        "height": int(res["height"]),
+        "seconds": res.get("seconds"),
+        "image": image.name,
+        "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    }
+    out = recipe_path(image)
+    out.write_text(json.dumps(rec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return out
+
+
+def load_recipe(path: str) -> dict:
+    """A recipe file (or the picture it belongs to), checked for the keys a redraw needs."""
+    p = find_image(path)
+    if not p.name.endswith(RECIPE_SUFFIX):
+        p = recipe_path(p)
+    try:
+        rec = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"cannot read recipe {p}: {e}") from e
+    missing = [k for k in RECIPE_KEYS if k not in rec]
+    if not isinstance(rec, dict) or missing:
+        raise ValueError(f"recipe {p} is missing {', '.join(missing)}")
+    if rec.get("aspect", "square") not in sdcore.ASPECTS:
+        raise ValueError(f"recipe {p}: unknown aspect {rec.get('aspect')!r}")
+    return rec
 
 
 def _cutout_line(src: Path) -> str:
@@ -233,7 +299,7 @@ def upscale(path: str, name: str = "") -> ImageResult:
 def add_cli(sub) -> None:
     ap = image_group(sub)
     p = ap.add_parser("generate", help="text-to-image with FastSD (n>1 gives variations and a sheet)")
-    p.add_argument("prompt")
+    p.add_argument("prompt", nargs="?", default="", help="what to draw (leave out with --recipe)")
     p.add_argument("--aspect", default="square", choices=sorted(sdcore.ASPECTS))
     p.add_argument("--seed", type=int, default=-1)
     p.add_argument("-n", type=int, default=1)
@@ -242,9 +308,23 @@ def add_cli(sub) -> None:
     p.add_argument("--steps", type=int, default=1)
     p.add_argument("--confirm-slow", action="store_true", help="allow a size that costs a 2-3 min model recompile")
     p.add_argument("--transparent", action="store_true", help="also cut the subject out into <name>-cutout.png (RGBA)")
+    p.add_argument(
+        "--recipe", default="", help="draw a picture again from its <name>.recipe.json (prompt, seed, size); --seed overrides"
+    )
     p.set_defaults(
         fn=lambda a: _show(
-            generate(a.prompt, a.aspect, a.seed, a.n, a.negative_prompt, a.name, a.steps, a.confirm_slow, a.transparent)
+            generate(
+                a.prompt or "",
+                a.aspect,
+                a.seed,
+                a.n,
+                a.negative_prompt,
+                a.name,
+                a.steps,
+                a.confirm_slow,
+                a.transparent,
+                a.recipe,
+            )
         )
     )
     p = ap.add_parser("restyle", help="img2img: re-render a picture in a new style")
