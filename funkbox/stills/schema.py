@@ -22,6 +22,10 @@ PRESETS: dict[str, tuple[int, int]] = {
     "landscape": (1920, 1080),
     "twitter": (1600, 900),
     "a4-150dpi": (1240, 1754),
+    # print sizes at 300 dpi: pair with export.pdf_dpi 300 for a PDF page of the real size
+    "card-5x7": (1500, 2100),
+    "card-4x6": (1200, 1800),
+    "a6-300dpi": (1240, 1748),
 }
 MAX_SIDE = 4096
 MIN_SIDE = 64
@@ -125,6 +129,7 @@ class Doc:
     name: str
     exports: list[str]
     jpg_quality: int
+    pdf_dpi: float = 96.0  # PDF page size = pixels / pdf_dpi inches (96 = CSS pixels, 300 = print)
     post: list[dict] = field(default_factory=list)
 
     @property
@@ -608,14 +613,17 @@ def check(doc: Any) -> list[str]:
     if not (isinstance(post, list) and all(isinstance(p, dict) and isinstance(p.get("name"), str) for p in post)):
         errs.append('post: must be a list of {"name": ..., <param>: value} (grain, vignette, chroma, ...)')
     ex = doc.get("export", {})
-    if not isinstance(ex, dict) or set(ex) - {"formats", "jpg_quality"}:
-        errs.append("export: only `formats` and `jpg_quality`")
+    if not isinstance(ex, dict) or set(ex) - {"formats", "jpg_quality", "pdf_dpi"}:
+        errs.append("export: only `formats`, `jpg_quality` and `pdf_dpi`")
     else:
         fm = ex.get("formats", ["png"])
         if not (isinstance(fm, list) and fm and all(f in EXPORTS for f in fm)):
             errs.append(f"export.formats: a non-empty list of {list(EXPORTS)}")
         if "jpg_quality" in ex and not (isinstance(ex["jpg_quality"], int) and 30 <= ex["jpg_quality"] <= 100):
             errs.append("export.jpg_quality: 30..100")
+        dpi = ex.get("pdf_dpi")
+        if dpi is not None and not (isinstance(dpi, (int, float)) and not isinstance(dpi, bool) and 72 <= dpi <= 1200):
+            errs.append("export.pdf_dpi: 72..1200 (pixels per inch of the PDF page; 300 for print)")
     mt = doc.get("min_text")
     if mt is not None and not (isinstance(mt, (int, float)) and not isinstance(mt, bool) and 0.012 <= mt <= 0.032):
         errs.append(
@@ -698,5 +706,6 @@ def parse(doc: Any) -> Doc:
         name=raw.get("name", "poster"),
         exports=list(ex.get("formats", ["png"])),
         jpg_quality=int(ex.get("jpg_quality", 92)),
+        pdf_dpi=float(ex.get("pdf_dpi", 96)),
         post=[dict(p) for p in raw.get("post", [])],
     )

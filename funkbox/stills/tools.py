@@ -163,7 +163,7 @@ def poster_sizes(
     formats: list | None = None,
     project: str = "",
 ) -> list:
-    """One poster in many sizes. ``sizes``: preset names (story, landscape, square, insta-portrait, twitter, a4-150dpi)
+    """One poster in many sizes. ``sizes``: preset names (story, landscape, square, insta-portrait, twitter, a4-150dpi, card-5x7, card-4x6, a6-300dpi)
     or {"name", "width", "height", "set": {"layers.<id>.<prop>": value}} with per-size fixes. Backgrounds stretch to
     the new canvas; text, shapes, SVGs and products keep their proportions (a layer's "resize": fill|fit|top|bottom|
     left|right|top-left|... chooses). fit_to="content" fits just the drawn foreground so wide or tall sizes use their

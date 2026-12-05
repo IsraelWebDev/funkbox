@@ -52,6 +52,9 @@ def test_presets_and_custom_canvas():
         "landscape": (1920, 1080),
         "twitter": (1600, 900),
         "a4-150dpi": (1240, 1754),
+        "card-5x7": (1500, 2100),
+        "card-4x6": (1200, 1800),
+        "a6-300dpi": (1240, 1748),
     }
     for name, (w, h) in schema.PRESETS.items():
         d = schema.parse({"canvas": {"preset": name}, "layers": [{"type": "solid", "color": "#000000"}]})
