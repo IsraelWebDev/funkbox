@@ -159,6 +159,30 @@ def test_pdf_has_the_poster_size_and_matches_the_render(tmp_path):
     assert mean < 5 and bad < 0.02
 
 
+def test_pdf_dpi_sets_the_printed_page_size(tmp_path):
+    # export.pdf_dpi 300 on the card-5x7 preset: a 5 x 7 inch page (360 x 504 pt), same pixels as before
+    d = {
+        "version": 1,
+        "canvas": {"preset": "card-5x7", "background": "#ffffff"},
+        "layers": [{"type": "solid", "color": "#203040"}],
+        "export": {"formats": ["pdf"], "pdf_dpi": 300},
+    }
+    assert not schema.check(d)
+    r = render.render_document(d, base_dir=ROOT)
+    assert r.image.shape[:2] == (2100, 1500)
+    vector.export(r, tmp_path / "card.pdf")
+    PdfReader = pytest.importorskip("pypdf").PdfReader
+    page = PdfReader(str(tmp_path / "card.pdf")).pages[0]
+    assert [round(float(v)) for v in page.mediabox[2:]] == [360, 504]
+
+
+def test_pdf_dpi_is_checked():
+    for bad in (50, 2000, "300", True):
+        errs = schema.check(doc(FLAT[:1], export={"formats": ["pdf"], "pdf_dpi": bad}))
+        assert any("pdf_dpi" in e for e in errs), bad
+    assert schema.parse(doc(FLAT[:1])).pdf_dpi == 96.0
+
+
 def test_formats_svg_and_pdf_through_the_export_list(tmp_path, monkeypatch):
     monkeypatch.setenv("FUNK_OUT", str(tmp_path))
     d = doc(FLAT[:1], export={"formats": ["png", "svg", "pdf"]})
