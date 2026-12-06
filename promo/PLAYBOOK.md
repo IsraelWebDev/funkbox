@@ -114,7 +114,10 @@ today" in observation only if the searches really showed nothing.
 - Spawn a SEPARATE agent (it must not be you) with this instruction: "Review the promo in <the DAY path> by
   following promo/REVIEW.md exactly. You did not make it." Give it the folder path only.
 - If it FAILs: fix exactly what it names (re-render if the video changed), then spawn a NEW reviewer. A second
-  FAIL means no post today: log why in your report and stop.
+  FAIL means no post today: log why in your report and stop. One exception: when everything the second FAIL names
+  is framing or caption placement (a caption over text, something cut off at an edge, a push-in that crops too far),
+  fix that, re-render, run lint, and spawn one more NEW reviewer. A FAIL over a claim, a fact, the trend, spelling,
+  a repeat or anything else still stops the day, and a third FAIL always means no post today.
 
 ## 4. Post
 - Save first: `python promo/pending.py save $DAY` puts the reviewed video in the state repo until it is posted (X
