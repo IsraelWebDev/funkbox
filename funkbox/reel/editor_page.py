@@ -94,7 +94,7 @@ function inspector(){const box=$('inspector'),sh=(W.shots||[]).find(s=>s.id===se
  if(src.video){const tr=src.trim||[0,null];h+=field('in',`<input id="f-in" type="number" step="0.05" min="0" value="${tr[0]}">`)+field('out',`<input id="f-out" type="number" step="0.05" min="0" value="${tr[1]??''}" placeholder="end">`)+
   `<input id="f-range" type="range" min="0" max="100" step="0.05" value="${tr[0]}" title="scrub the in point">`+
   `<div class="frames"><div>in<img id="fr-in" alt=""></div><div>out<img id="fr-out" alt=""></div></div>`+field('speed',`<input id="f-speed" value="${esc(JSON.stringify(src.speed??1))}" title="2, or [1, 3] to ramp">`)}
- if(src.video||src.image)h+=field('focus x',`<input id="f-fx" type="range" min="0" max="1" step="0.01" value="${(src.focus||[0.5,0.5])[0]}">`);
+ if(src.video||src.image)h+=field('focus x',`<input id="f-fx" type="range" min="0" max="1" step="0.01" value="${(Array.isArray(src.focus)?src.focus:[0.5,0.5])[0]}">`);
  h+=field('caption',`<select id="f-cap">${opts(S.copy_ids,cap.copy_id,'(none)')}</select>`);
  if(cap.copy_id)h+=field('reveal',`<select id="f-rev">${opts(['none','typewriter','words','pop'],cap.reveal||'none')}</select>`)+field('anchor',`<select id="f-anc">${opts(['top','center','bottom','auto'],cap.anchor||'bottom')}</select>`);
  h+=field('voice line',`<select id="f-vo">${opts(S.copy_ids,sh.vo,'(none)')}</select>`);
@@ -108,7 +108,7 @@ function inspector(){const box=$('inspector'),sh=(W.shots||[]).find(s=>s.id===se
   $('f-range').oninput=e=>{$('fr-in').src=`/api/frame?src=${encodeURIComponent(src.video)}&t=${e.target.value}`};
   $('f-range').onchange=e=>{const len=((sh.source.trim||[0,1])[1]||0)-((sh.source.trim||[0,0])[0]);trim(e.target.value,(+e.target.value+Math.max(0.2,len)).toFixed(2))};
   $('f-speed').onchange=e=>set(()=>{let v;try{v=JSON.parse(e.target.value)}catch(_){return}if(v===1)delete sh.source.speed;else sh.source.speed=v})}
- if($('f-fx'))$('f-fx').onchange=e=>set(()=>{sh.source.focus=[+e.target.value,(sh.source.focus||[0.5,0.5])[1]]});
+ if($('f-fx'))$('f-fx').onchange=e=>set(()=>{sh.source.focus=[+e.target.value,(Array.isArray(sh.source.focus)?sh.source.focus:[0.5,0.5])[1]]});
  $('f-cap').onchange=e=>set(()=>{if(!e.target.value)delete sh.caption;else sh.caption=Object.assign({style:'red-box',reveal:'none',anchor:'top'},sh.caption||{},{copy_id:e.target.value})});
  if($('f-rev'))$('f-rev').onchange=e=>set(()=>sh.caption.reveal=e.target.value);if($('f-anc'))$('f-anc').onchange=e=>set(()=>sh.caption.anchor=e.target.value);
  $('f-vo').onchange=e=>set(()=>{if(e.target.value){sh.vo=e.target.value;sh.duration='auto'}else delete sh.vo});
