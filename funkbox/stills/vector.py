@@ -703,7 +703,7 @@ def export(r, path: str | Path, base_dir: str | Path | None = None) -> dict:
         tmp.write_text(to_svg(groups, W, H), encoding="utf-8")
         tmp.replace(path)
     else:
-        report["warnings"] += to_pdf(groups, W, H, path)
+        report["warnings"] += to_pdf(groups, W, H, path, dpi=getattr(r.doc, "pdf_dpi", 96.0))
     if report["pixels"]:
         report["warnings"].append(
             "kept as pictures inside the " + fmt + ": " + ", ".join(f"{k} ({v})" for k, v in report["pixels"].items())

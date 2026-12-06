@@ -53,7 +53,8 @@ Cyrillic) draws a text layer the main font cannot. Hebrew and other right-to-lef
 `"align": "right"` for right-aligned blocks. See "Fonts by name" in docs/reel.md.
 
 Canvas: a preset (`square` 1080x1080, `insta-portrait` 1080x1350, `story` 1080x1920, `landscape` 1920x1080, `twitter`
-1600x900, `a4-150dpi` 1240x1754) or `width`/`height` (64..4096, rounded to even). `background` is a colour or
+1600x900, `a4-150dpi` 1240x1754, and print sizes at 300 dpi: `card-5x7` 1500x2100, `card-4x6` 1200x1800, `a6-300dpi`
+1240x1748) or `width`/`height` (64..4096, rounded to even). `background` is a colour or
 `"transparent"` (PNG/WebP keep the alpha, JPG goes over white).
 
 Layers (bottom first; every layer takes `blend`, `opacity`, `mask`, `adjust`, `filters`, `visible`, and `clip`: the id
@@ -193,6 +194,8 @@ Get the design right first (shapes, lettering, colours); fitting closes the last
 ## SVG and PDF
 
 Add `"svg"` and/or `"pdf"` to `export.formats` for files that stay sharp at any size (print, signage, a cutter).
+The PDF page is the canvas in pixels at `export.pdf_dpi` pixels per inch (default 96, CSS pixels; 72..1200): for a
+print shop, use a print preset with `"pdf_dpi": 300`, so `card-5x7` gives a 5 x 7 inch page.
 Solids, borders, gradients, shapes, imported SVGs and text are written as vector paths. Text is shaped with HarfBuzz
 (the same shaping as the pixel render: kerning, ligatures, right-to-left) and saved as glyph outlines, so the file needs
 no fonts and carries exactly the approved words; `arc`, `skew_x/y` and `rotate_deg` bend the outlines themselves.
