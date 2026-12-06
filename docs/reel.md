@@ -346,9 +346,11 @@ A funk2 shot can take its one text mask from a copy line: `source: {"funk2": "re
 Cut Pro and DaVinci Resolve import, and `out/X.srt` next to it with each shot's approved caption as a cue timed to that
 shot. The cut is the same resolved timeline a render uses (beat-snapped, whole frames): every shot's source file in
 order with its trim and length, a looping clip repeated to fill its shot, and the music bed under the whole cut.
-`--format 16x9` exports one of the reel's other formats. Only flat cuts travel: framing and push-ins, parallax and
-Ken Burns motion, transitions, speed ramps, caption styles, product overlays, callouts, annotations, colour, grid and
-shader sources, the end card and the voiceover are drawn at render time, so the export leaves them out (sources it
+`--format 16x9` exports one of the reel's other formats. Framing travels too: a cover crop (or `focus`) and a `frame`
+push-in become the clip's transform (scale and position), keyframed every 5 frames for a push-in, so the editor shows
+the same part of the source as the render and the push-in stays adjustable there. Parallax and Ken Burns motion,
+transitions, speed ramps, caption styles, product overlays, callouts, annotations, padding colour or blur, colour, grid
+and shader sources, the end card and the voiceover are drawn at render time, so the export leaves them out (sources it
 cannot place become named gaps) and prints a `not carried over:` line for each.
 
 ## Beat audit
