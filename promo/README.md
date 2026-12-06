@@ -42,7 +42,9 @@ takes a video by URL. Private works too, and X then gets a link to the Short.
 
 ## The safeguards
 - **Review gate:** a separate agent reviews every video against `REVIEW.md`. Its verdict is bound to the exact bytes
-  of the video and caption, so nothing changed after review can post. Two FAILs mean no post that day.
+  of the video and caption, so nothing changed after review can post. Two FAILs mean no post that day, unless the
+  second is only about framing or caption placement: then one more fix and a new reviewer (PLAYBOOK.md step 3); a
+  third FAIL always means no post.
 - **Claims:** every claim must come from `FACTS.md` or the run's `measured.json`, so claims can be specific ("rendered
   in 87 seconds on a 2-core CPU with no GPU") and still checked.
 - **Variety:** each day picks a format and a selling point it has not used recently (`lint.py` enforces it), and
