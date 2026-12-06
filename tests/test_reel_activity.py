@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from funkbox import media
-from funkbox.reel.activity import active_mask, active_rect, rect_of
+from funkbox.reel.activity import active_mask, active_rect, active_windows, rect_of
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -84,3 +84,57 @@ def test_cli_prints_a_frame_rect_and_json(tmp_path):
     assert r.returncode == 0, r.stderr
     d = json.loads(r.stdout)
     assert len(d["rect"]) == 4 and len(d["focus"]) == 2 and d["frames"] >= 2
+
+
+def _moving_clip(path: Path, w=960, h=540, n=24) -> Path:
+    """A 'window' on the left changes in the first half of the clip, one on the right in the second half."""
+    rng = np.random.default_rng(2)
+
+    def frames():
+        for i in range(n):
+            f = np.full((h, w, 3), 30, np.uint8)
+            x = 80 if i < n // 2 else 680
+            f[200:320, x : x + 200] = rng.integers(100, 255, (120, 200, 1), dtype=np.uint8)
+            yield f
+
+    media.encode(frames(), w, h, 12, path.with_suffix(""), mp4=True, gif=False, poster=False)
+    return path
+
+
+def test_active_windows_follow_the_action(tmp_path):
+    clip = _moving_clip(tmp_path / "screen.mp4")
+    wins = active_windows(clip, 2, fps=12)
+    assert len(wins) == 2
+    assert wins[0].start == 0 and wins[0].end == wins[1].start < wins[1].end
+    left, right = wins[0].activity.focus, wins[1].activity.focus
+    assert left[0] < 0.4 and right[0] > 0.6
+    with pytest.raises(ValueError):
+        active_windows(clip, 0)
+    with pytest.raises(ValueError, match="too few"):
+        active_windows(clip, 50, fps=4)
+
+
+def test_active_windows_offsets_times_by_the_trim(tmp_path):
+    clip = _moving_clip(tmp_path / "screen.mp4")
+    wins = active_windows(clip, 2, trim=(0.5, 1.5), fps=4)
+    assert wins[0].start == 0.5 and wins[-1].end <= 1.5
+
+
+def test_cli_windows_text_and_json(tmp_path):
+    clip = _moving_clip(tmp_path / "screen.mp4")
+    run = lambda *a: subprocess.run(  # noqa: E731
+        [sys.executable, "-m", "funkbox", "reel", "activity", str(clip), *a],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    r = run("--windows", "2", "--fps", "12")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.count("focus [") == 2 and "push in from one window" in r.stdout
+    r = run("--windows", "2", "--fps", "12", "--json")
+    assert r.returncode == 0, r.stderr
+    d = json.loads(r.stdout)
+    assert [len(w["rect"]) for w in d["windows"]] == [4, 4]
+    assert d["windows"][0]["focus"][0] < d["windows"][1]["focus"][0]
+    r = run("--windows", "99")
+    assert r.returncode != 0 and "too few" in (r.stderr + r.stdout)
