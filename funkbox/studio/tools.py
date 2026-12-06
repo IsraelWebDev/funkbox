@@ -37,7 +37,7 @@ def apps_stop(service: Service = "fastsd", force: bool = False) -> str:
 
 @safe
 def image_generate(
-    prompt: str,
+    prompt: str = "",
     aspect: Aspect = "square",
     seed: int = -1,
     n: int = 1,
@@ -46,6 +46,7 @@ def image_generate(
     steps: int = 1,
     confirm_slow: bool = False,
     transparent: bool = False,
+    recipe: str = "",
 ) -> list:
     """Text-to-image with FastSD (SD-Turbo, OpenVINO on the iGPU); auto-starts FastSD. Aspect presets:
     square 512x512, portrait 512x768, landscape 768x512, story 512x896, wide 896x512. n=2-8 returns variations
@@ -57,8 +58,13 @@ def image_generate(
     commercial users to register). Not for pictures of people: use image_find (stock first, people never generated).
     transparent=true also cuts the subject out of each picture into <name>-cutout.png (RGBA, cropped to the subject,
     with a quality score; a poor score says why), ready as a reel product shot, a poster layer or a loop layer. Ask
-    for a plain backdrop in the prompt (e.g. "on a plain white background") for a clean cut-out."""
-    return _blocks(images.generate(prompt, aspect, seed, n, negative_prompt, name, steps, confirm_slow, transparent))
+    for a plain backdrop in the prompt (e.g. "on a plain white background") for a clean cut-out. Every picture gets
+    <name>.recipe.json next to it (prompt, negative prompt, seed, steps, aspect, size, model, seconds);
+    recipe='<name>.recipe.json' (or the picture's path) draws it again with those settings (leave prompt empty);
+    a seed >= 0 overrides the recipe's seed."""
+    return _blocks(
+        images.generate(prompt, aspect, seed, n, negative_prompt, name, steps, confirm_slow, transparent, recipe)
+    )
 
 
 @safe
