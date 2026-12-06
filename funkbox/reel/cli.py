@@ -268,8 +268,28 @@ def cmd_beats(a) -> int:
 
 
 def cmd_activity(a) -> int:
-    from funkbox.reel.activity import active_rect
+    from funkbox.reel.activity import active_rect, active_windows
 
+    if a.windows:
+        try:
+            wins = active_windows(
+                a.clip, a.windows, tuple(a.trim) if a.trim else None, fps=a.fps, threshold=a.threshold
+            )
+        except ValueError as e:
+            return _err(str(e))
+        if a.json:
+            print(json.dumps({"windows": [w.as_dict() for w in wins]}))
+            return 0
+        for w in wins:
+            act = w.activity
+            where = (
+                f"{json.dumps(list(act.rect))}  focus {json.dumps(list(act.focus))}  ({act.changed:.1%} changed)"
+                if act.rect
+                else "nothing changed"
+            )
+            print(f"{w.start:7.2f}-{w.end:.2f}s  {where}")
+        print("push in from one window's rect to the next, or split the shot at the window edges")
+        return 0
     act = active_rect(a.clip, tuple(a.trim) if a.trim else None, fps=a.fps, threshold=a.threshold)
     if a.json:
         print(json.dumps(act.as_dict()))
@@ -622,6 +642,12 @@ def add_cli(sub) -> None:
     p.add_argument("--trim", nargs=2, type=float, metavar=("START", "END"), help="only look between these seconds")
     p.add_argument("--fps", type=float, default=4.0, help="frames sampled per second (default 4)")
     p.add_argument("--threshold", type=int, default=12, help="grey-level change that counts (0-255, default 12)")
+    p.add_argument(
+        "--windows",
+        type=int,
+        metavar="N",
+        help="split the clip (or --trim) into N equal parts and print where it changes in each, in order",
+    )
     p.add_argument("--json", action="store_true", help="print rect, focus, frames and changed as JSON")
     p.set_defaults(fn=cmd_activity)
     p = rsub.add_parser("record", help="record a scene (Playwright) into <scene>.webm + <scene>.marks.json")

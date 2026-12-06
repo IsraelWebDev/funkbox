@@ -242,7 +242,10 @@ the clip (4 frames a second, small and grey), finds the pixels that change, and 
 `[x, y, w, h]` source fractions, ready to paste as a `frame` motion's `to` (or its centre as `focus`). On a wide screen
 recording that is the window where the typing, output or clicks happened, so a vertical cut needs no measuring by
 hand. `--threshold` (grey levels, default 12) ignores smaller flicker; `--json` prints `rect`, `focus`, `frames` and
-`changed` (the fraction of the picture that changed). It only reads the clip.
+`changed` (the fraction of the picture that changed). It only reads the clip. When the action moves (typing in one window, then
+output in another), `--windows 3` splits the clip (or the `--trim`) into three equal parts and prints where it
+changes in each, in order, with their start and end seconds (`--json`: a `windows` list): push in from one window's
+rect to the next, or split the shot at the window edges, each with its own `focus`.
 
 **Grid sources (`"source": {"grid": ...}`).** Several clips side by side in one shot (before/after, a set of app screens),
 arriving one after another, each with a label from the copy deck:

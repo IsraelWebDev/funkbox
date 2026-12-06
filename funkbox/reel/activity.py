@@ -7,6 +7,7 @@ or panel where something happened (typing, output, a click), so framing a wide r
 no measuring by hand. It only reads the clip; nothing is written.
 
     python -m funkbox reel activity clips/screen.mp4 --trim 2 10
+    python -m funkbox reel activity clips/screen.mp4 --windows 3   (where it changes in each third, in order)
 """
 
 from __future__ import annotations
@@ -87,11 +88,57 @@ def active_rect(
     info = probe_video(path)
     w = min(SAMPLE_WIDTH, info.width) // 2 * 2
     h = max(2, round(info.height * w / info.width) // 2 * 2)
-    frames = _gray_frames(path, trim, fps, w, h)
+    return _activity(_gray_frames(path, trim, fps, w, h), threshold, margin)
+
+
+@dataclass(frozen=True)
+class Window:
+    start: float  # seconds in the clip (trim included)
+    end: float
+    activity: Activity
+
+    def as_dict(self) -> dict:
+        return {"start": self.start, "end": self.end, **self.activity.as_dict()}
+
+
+def _activity(frames: np.ndarray, threshold: int, margin: float) -> Activity:
     mask = active_mask(frames, threshold)
     rect = rect_of(mask, margin)
     focus = (round(rect[0] + rect[2] / 2, 3), round(rect[1] + rect[3] / 2, 3)) if rect else None
     return Activity(rect, focus, len(frames), round(float(mask.mean()), 4))
+
+
+def active_windows(
+    path: str | Path,
+    windows: int,
+    trim: tuple[float, float] | None = None,
+    fps: float = 4.0,
+    threshold: int = 12,
+    margin: float = 0.01,
+) -> list[Window]:
+    """Split the clip (within ``trim``) into ``windows`` equal parts and return where it changes in each, in order:
+    the action moving across a wide recording, ready to plan a push-in from one window's rect to the next or to split
+    a shot. The clip is decoded once and each sample belongs to one window, so a jump between windows (the action
+    moving) counts in neither."""
+    if windows < 1:
+        raise ValueError("windows must be 1 or more")
+    path = Path(path)
+    info = probe_video(path)
+    w = min(SAMPLE_WIDTH, info.width) // 2 * 2
+    h = max(2, round(info.height * w / info.width) // 2 * 2)
+    frames = _gray_frames(path, trim, fps, w, h)
+    n = len(frames)
+    if n < 2 * windows:  # each window compares at least two samples of its own
+        raise ValueError(
+            f"{path}: {n} sampled frames is too few for {windows} windows; use fewer windows, a longer --trim or a "
+            "higher --fps"
+        )
+    t0 = trim[0] if trim else 0.0
+    bounds = [round(i * n / windows) for i in range(windows + 1)]
+    return [
+        Window(round(t0 + a / fps, 3), round(t0 + b / fps, 3), _activity(frames[a:b], threshold, margin))
+        for a, b in zip(bounds, bounds[1:])
+    ]
 
 
 @lru_cache(maxsize=64)
