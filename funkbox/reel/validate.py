@@ -75,6 +75,22 @@ def _res(path: str, reel: Reel) -> Path:
     return resolve_path(path, reel.base_dir)
 
 
+class CopyLockError(ValueError):
+    """The reel's copy deck is not the approved, locked one of its project."""
+
+
+def load_deck(reel: Reel) -> CopyDeck:
+    """The reel's copy deck, read once and checked against its project's copy lock (as validation does).
+    Raises CopyLockError when the project's lock refuses the deck."""
+    cp = _res(reel.copy, reel)
+    data = cp.read_bytes()  # ONE read: the bytes that are hash-checked are the bytes that are parsed
+    # v3.1: inside a project only the approved, locked copy.json may be the deck (see project.check_reel_copy)
+    lock = project.check_reel_copy(cp, reel.base_dir, data)
+    if lock:
+        raise CopyLockError(lock)
+    return copydeck.parse_copy(json.loads(data.decode("utf-8-sig")), str(cp))
+
+
 def validate(
     src: dict | str | Path | Reel,
     base_dir: str | Path | None = None,
@@ -114,14 +130,10 @@ def _validate_one(src, base_dir, *, vo_durations, beats, deep: bool, fmt: str | 
     if found:
         rep.info["auto_focus"] = found
     try:
-        cp = _res(reel.copy, reel)
-        data = cp.read_bytes()  # ONE read: the bytes that are hash-checked are the bytes that are parsed
-        # v3.1: inside a project only the approved, locked copy.json may be the deck (see project.check_reel_copy)
-        lock = project.check_reel_copy(cp, reel.base_dir, data)
-        if lock:
-            rep.errors.append(lock)
-            return rep
-        rep.deck = copydeck.parse_copy(json.loads(data.decode("utf-8-sig")), str(cp))
+        rep.deck = load_deck(reel)
+    except CopyLockError as e:
+        rep.errors.append(str(e))
+        return rep
     except (ReelError, ValueError, OSError) as e:
         rep.errors += e.errors if isinstance(e, ReelError) else [f"copy deck {reel.copy!r}: {e}"]
         return rep
