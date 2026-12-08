@@ -24,6 +24,7 @@ python -m funkbox reel export-timeline examples/reel_demo/demo.reel.json -o out/
 python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png    # product on a plain background -> alpha PNG
 python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png --neural   # any background (needs: reel setup-models --only u2netp)
 python -m funkbox reel beats music.mp3
+python -m funkbox reel voices examples/voiceover_demo/demo.reel.json --line hook   # hear one line in each approved voice
 python -m funkbox reel activity clips/screen.mp4 --trim 2 10   # where a recording changes: a frame rect to push in on
 ```
 ### Layered still (ORA)
@@ -91,6 +92,7 @@ A reel can speak its copy with a local voice. Set `audio.voiceover: true` and a 
 
 - Setup: `pip install -r requirements-reel.txt`, then `python -m funkbox reel setup-models`. Without a voice, `voiceover: true` is an error.
 - The timeline sizes each shot to its spoken line plus a 0.35 s tail (`VO_TAIL`). The voice starts 0.1 s into the shot (`VO_LEAD`), so at least 0.25 s of silence follows the line. A shot too short for its line fails validation.
+- Pick the narrator before you render: `funkbox reel voices X.reel.json [--line hook] [--voices kokoro:af_heart,kokoro:bm_george] [--speed 1.1]` speaks one copy line (default: the first shot's `vo` line), exactly as a render would (its `say` form, `pronounce` applied, the reel's `voice_speed` unless `--speed`), in each voice (default: the approved ad voices), writes `<reel>.voices/<voice>.wav` (`--out` to choose) and prints each clip's length. It reads the copy deck through the same lock as a render and never changes it; the wavs come from the same per-voice cache, so the render reuses them.
 - `--audit` writes the spoken lines into `<name>.text_audit.json` as `voiceover` entries.
 - A worked example with a music bed is in [`examples/voiceover_demo/`](../examples/voiceover_demo/README.md).
 

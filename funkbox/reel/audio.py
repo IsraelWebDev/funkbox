@@ -252,6 +252,29 @@ def synthesize(deck: CopyDeck, copy_id: str, voice: str | None = None, speed: fl
     return out
 
 
+def audition(
+    deck: CopyDeck, copy_id: str, voices: list[str], out_dir: str | Path, speed: float = 1.0
+) -> list[tuple[str, Path, float]]:
+    """Speak one copy line in each of ``voices`` to compare narrators before a render.
+
+    The text is what a render would speak (the line's ``say`` form, ``pronounce`` applied). Each voice's wav is
+    synthesized through the same per-voice cache as a render and copied to ``out_dir/<voice>.wav`` (":" -> "_").
+    Returns (voice, wav path, seconds) per voice, in order. Never changes the copy."""
+    if copy_id not in deck.lines:
+        raise ValueError(f"the copy deck has no line {copy_id!r}; lines: {', '.join(deck.lines)}")
+    bad = [v for v in voices if not VOICE_RE.match(v)]
+    if bad:
+        raise ValueError(f"not a voice: {', '.join(bad)} (use kokoro:<id>, for example {APPROVED_VOICES[0]}, or piper)")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    got = []
+    for v in voices:
+        dst = out / f"{v.replace(':', '_')}.wav"
+        dst.write_bytes(synthesize(deck, copy_id, v, speed).read_bytes())
+        got.append((v, dst, wav_duration(dst)))
+    return got
+
+
 def wav_duration(path: str | Path) -> float:
     with wave.open(str(path), "rb") as wf:
         return wf.getnframes() / float(wf.getframerate())

@@ -8,6 +8,7 @@ inbox/, get an ad).
     funkbox reel setup-models
     funkbox reel cutout photo.jpg -o inputs/brand/bottle.png
     funkbox reel beats music.mp3
+    funkbox reel voices X.reel.json [--line hook] [--voices kokoro:af_heart,kokoro:bm_george]
     funkbox reel activity clips/screen.mp4 [--trim 2 10]
     funkbox reel validate|storyboard|render --project glowmop
 
@@ -264,6 +265,28 @@ def cmd_beats(a) -> int:
     info = audio.detect_beats(a.music)
     print(f"tempo: {info.bpm:.1f} BPM, {len(info.beats)} beats in {info.duration:.1f}s")
     print("first beats (s): " + ", ".join(f"{b:.3f}" for b in info.beats[:12]))
+    return 0
+
+
+def cmd_voices(a) -> int:
+    from funkbox.config import funk_out
+    from funkbox.reel import audio
+    from funkbox.reel.validate import load_deck, load_reel
+
+    src = _reel_arg(a)
+    reel = load_reel(src)
+    deck = load_deck(reel)
+    line = a.line or next(iter(audio.vo_ids(reel)), None)
+    if not line:
+        return _err('the reel has no spoken line (no shot has "vo"); name one with --line')
+    voices = [v.strip() for v in a.voices.split(",") if v.strip()] if a.voices else list(audio.APPROVED_VOICES)
+    if audio.tts_mode(voices[0]) == "none":
+        return _err(audio.tts_unavailable_reason(voices[0]))
+    speed = a.speed if a.speed is not None else reel.audio.voice_speed
+    out = Path(a.out) if a.out else funk_out() / f"{_output_name(a, src)}.voices"
+    print(f"line {line!r}: {deck.say(line)}")
+    for v, path, sec in audio.audition(deck, line, voices, out, speed):
+        print(f"{v}: {sec:.2f} s  {path}")
     return 0
 
 
@@ -637,6 +660,15 @@ def add_cli(sub) -> None:
     p = rsub.add_parser("beats", help="tempo and beat grid of a music file")
     p.add_argument("music")
     p.set_defaults(fn=cmd_beats)
+    p = rsub.add_parser("voices", help="hear one copy line in several local voices before you render")
+    p.add_argument("reel", nargs="?")
+    p.add_argument("--project", help="a project's reel instead of a file")
+    p.add_argument("--line", help="the copy id to speak (default: the first shot's vo line)")
+    p.add_argument("--voices", help="comma-separated voices (default: the approved ad voices)")
+    p.add_argument("--speed", type=float, help="voice speed 0.7..1.4 (default: the reel's voice_speed)")
+    p.add_argument("--out", help="output folder (default: <reel>.voices/ in the output folder)")
+    p.add_argument("--name", help="name for the default output folder (default: the reel file's name)")
+    p.set_defaults(fn=cmd_voices)
     p = rsub.add_parser("activity", help="where a clip changes: the [x, y, w, h] box to push in on")
     p.add_argument("clip")
     p.add_argument("--trim", nargs=2, type=float, metavar=("START", "END"), help="only look between these seconds")
