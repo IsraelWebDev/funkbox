@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Post a reviewed promo day to YouTube (Shorts), then a short post linking to it on X (through Buffer).
+"""Post a reviewed promo day to YouTube (Shorts), then a short post linking to it on X (through Buffer), and,
+when enabled, the video as an Instagram Reel (through Buffer).
 
-    python promo/post.py $STATE/days/2026-10-29 [--platforms youtube,x] [--dry-run]
+    python promo/post.py $STATE/days/2026-10-29 [--platforms youtube,x,instagram] [--dry-run]
+
+Instagram: Buffer takes the video by URL, so it needs the public copy in the state repo (see public_video_url) and
+a Business or Creator account connected in Buffer. It is off until PROMO_INSTAGRAM=1 is set in the environment,
+and it posts only the reviewed caption (no link: Instagram captions are not clickable). Without a video it is skipped.
 
 Hard gates, in code (the agent cannot talk its way past them):
 - promo/PAUSED exists, or PROMO_PAUSED=1  -> nothing is posted (exit 3)
@@ -47,6 +52,7 @@ LOG = state.LOG
 PAUSE = HERE / "PAUSED"
 URL_RE = re.compile(r"https?://|www\.|\b[a-z0-9-]+\.(com|io|ai|dev|org|net|app|co|so|gg)\b", re.I)
 YT_SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
+IG_CAPTION_MAX = 2200  # Instagram's caption limit
 
 
 class PostError(RuntimeError):
@@ -71,6 +77,8 @@ def caption_problems(cap: dict) -> list[str]:
         out.append(f"x.text must be 1-255 chars (has {len(text)}; the YouTube link is added after it)")
     if URL_RE.search(text):
         out.append("x.text must not contain a URL or domain (name the repo as IsraelWebDev/funkbox instead)")
+    if len(instagram_text(cap)) > IG_CAPTION_MAX:
+        out.append(f"instagram caption must be at most {IG_CAPTION_MAX} chars (has {len(instagram_text(cap))})")
     return out
 
 
@@ -278,16 +286,39 @@ def short_text(platform: str, cap: dict, link: str) -> str:
     return f"{text}\n\n{link}"
 
 
+def instagram_text(cap: dict) -> str:
+    """The reviewed Instagram caption: caption.json's instagram.text, else the YouTube description, else the X text.
+    Instagram captions are not clickable, so no link is added."""
+    return (
+        (cap.get("instagram") or {}).get("text")
+        or (cap.get("youtube") or {}).get("description")
+        or (cap.get("x") or {}).get("text", "")
+    )
+
+
+def instagram_enabled() -> bool:
+    return os.environ.get("PROMO_INSTAGRAM") == "1"
+
+
 def buffer_post(platform: str, cap: dict, link: str, video_url: str | None = None) -> dict:
     ch = buffer_channel(BUFFER_SERVICE.get(platform, platform))
     extra = {"assets": [{"video": {"url": video_url}}]} if video_url else {}
+    if platform == "instagram":
+        if not video_url:
+            raise PostError("instagram needs the video by URL (the state repo must be public)")
+        text = instagram_text(cap)
+        extra["metadata"] = {
+            "instagram": {"type": "reel", "shouldShareToFeed": True}
+        }  # Instagram publishes video as a Reel
+    else:
+        text = short_text(platform, cap, REPO_URL if video_url else link)
     data = _gql(
         """mutation($input: CreatePostInput!) { createPost(input: $input) {
         ... on PostActionSuccess { post { id status externalLink } }
         ... on MutationError { message } } }""",
         {
             "input": {
-                "text": short_text(platform, cap, REPO_URL if video_url else link),
+                "text": text,
                 "channelId": ch["id"],
                 "schedulingType": "automatic",
                 "mode": "shareNow",
@@ -331,9 +362,18 @@ def secrets_for(p: str) -> tuple[str, ...]:
     return buffer_secrets()
 
 
+def missing_for(p: str) -> list[str]:
+    missing = [k for k in secrets_for(p) if not os.environ.get(k)]
+    if p == "instagram" and not instagram_enabled():
+        missing.append("PROMO_INSTAGRAM=1")  # off until the owner has connected an Instagram channel in Buffer
+    return missing
+
+
 def publish(p: str, video: Path, cap: dict, link: str | None, video_url: str | None = None) -> dict:
     if p == "youtube":
         return youtube_upload(video, cap)
+    if p == "instagram":  # Instagram takes video only; there is no link fallback
+        return buffer_post(p, cap, link, video_url)
     if video_url:
         try:
             return buffer_post(p, cap, link, video_url)
@@ -367,7 +407,12 @@ def run(day: Path, platforms: list[str], dry_run: bool = False, today: str | Non
             print(f"{p}: not a platform name (use youtube, x, or a Buffer service like bluesky)")
             rc = 2
             continue
-        text = cap.get("youtube", {}).get("title") if p == "youtube" else (cap.get(p) or cap["x"])["text"]
+        if p == "youtube":
+            text = cap.get("youtube", {}).get("title")
+        elif p == "instagram":
+            text = instagram_text(cap)
+        else:
+            text = (cap.get(p) or cap["x"])["text"]
         entry = {
             "date": today,
             "platform": p,
@@ -387,21 +432,23 @@ def run(day: Path, platforms: list[str], dry_run: bool = False, today: str | Non
         if p != "youtube":  # short posts link to this promo's Short, so it must exist
             yt = posted_day("youtube", day.name)
             link = yt.get("url") if yt else None
-        missing = [k for k in secrets_for(p) if not os.environ.get(k)]
+        missing = missing_for(p)
         if dry_run or missing:
             why = "dry run" if dry_run else f"not configured (set {', '.join(missing)})"
             print(
                 f"{p}: DRY RUN ({why}); would post {text!r}"
-                + (f" + {link or '<the YouTube link>'}" if p != "youtube" else "")
+                + (f" + {link or '<the YouTube link>'}" if p not in ("youtube", "instagram") else "")
             )
             continue
         if p != "youtube" and not link:
             print(f"{p}: skipped, this promo has no YouTube post to link to yet")
             continue
+        video_url = None if p == "youtube" or linked_only else public_video_url(day.name, video)
+        if p == "instagram" and not video_url:
+            print(f"{p}: skipped, Instagram needs the video at a public URL (no public copy of this day's video)")
+            continue
         try:
-            res = publish(
-                p, video, cap, link, None if p == "youtube" or linked_only else public_video_url(day.name, video)
-            )
+            res = publish(p, video, cap, link, video_url)
             entry.update(ok=True, **res)
             print(f"{p}: posted {res.get('url')}")
         except (PostError, OSError, KeyError) as e:

@@ -29,7 +29,14 @@ def day(tmp_path, monkeypatch):
     monkeypatch.setattr(post, "PAUSE", tmp_path / "PAUSED")
     monkeypatch.setattr(post, "video_problems", lambda p: [])
     monkeypatch.setattr(post, "VIDEO_URL_BASE", "")  # no public copy unless a test sets one
-    for k in post.YT_SECRETS + ("BUFFER_API_KEY", "BUFFER_AUTH", "BUFFER_ORG_ID", "PROMO_PAUSED", "YT_AUTH"):
+    for k in post.YT_SECRETS + (
+        "BUFFER_API_KEY",
+        "BUFFER_AUTH",
+        "BUFFER_ORG_ID",
+        "PROMO_PAUSED",
+        "PROMO_INSTAGRAM",
+        "YT_AUTH",
+    ):
         monkeypatch.delenv(k, raising=False)
     return d
 
@@ -1018,3 +1025,68 @@ def test_measure_counts_spoken_lines_apart_and_m_voice_needs_this_render(tmp_pat
     assert v["value"]["heard_ok"] and "kokoro:af_heart" in v["say"]
     (d / "final.mp4").write_bytes(b"another render")
     assert measure.voice(d) is None
+
+
+# --------------------------------------------------------------------------- Instagram (through Buffer)
+IG_CAP = {**GOOD_CAP, "instagram": {"text": "Made with funkbox from one prompt. Free and local: IsraelWebDev/funkbox"}}
+IG_CHAN = [{"id": "c-ig", "service": "instagram", "isQueuePaused": False}]
+
+
+def _youtube_is_up(day):
+    post.LOG.write_text(
+        json.dumps({"date": "2026-10-29", "platform": "youtube", "ok": True, "day": day.name, "url": "yt"}) + "\n"
+    )
+
+
+def test_instagram_caption_limit():
+    assert post.caption_problems({**GOOD_CAP, "instagram": {"text": "a" * 2201}})
+    assert not post.caption_problems({**GOOD_CAP, "instagram": {"text": "a" * 2200}})
+
+
+def test_instagram_is_off_until_enabled(day, monkeypatch, capsys):
+    review.write(day, "PASS", "reviewer agent", "ok")
+    monkeypatch.setenv("BUFFER_AUTH", "proxy")
+    _youtube_is_up(day)
+    fake = FakeBuffer(chans=IG_CHAN)
+    monkeypatch.setattr(post, "_http", fake)
+    assert post.run(day, ["instagram"], today="2026-10-29") == 0
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out and "PROMO_INSTAGRAM=1" in out
+    assert not fake.reqs  # nothing sent, not even a channel lookup
+
+
+def test_instagram_reel_carries_the_reviewed_instagram_caption(day, monkeypatch, capsys):
+    (day / "caption.json").write_text(json.dumps(IG_CAP))
+    review.write(day, "PASS", "reviewer agent", "ok")
+    monkeypatch.setenv("BUFFER_AUTH", "proxy")
+    monkeypatch.setenv("PROMO_INSTAGRAM", "1")
+    monkeypatch.setattr(post.time, "sleep", lambda s: None)
+    monkeypatch.setattr(post, "VIDEO_URL_BASE", "https://raw.example/pending/main/")
+    _youtube_is_up(day)
+    fake, size = FakeBuffer(chans=IG_CHAN), str((day / "final.mp4").stat().st_size)
+
+    def http(method, url, **kw):
+        if method == "HEAD":
+            return (200, {"Content-Length": size}, b"") if url.endswith(f"{day.name}.mp4") else (404, {}, b"")
+        return fake(method, url, **kw)
+
+    monkeypatch.setattr(post, "_http", http)
+    assert post.run(day, ["instagram"], today="2026-10-29") == 0
+    sent = next(r for r in fake.reqs if "createPost" in r["query"])["variables"]["input"]
+    assert sent["text"] == IG_CAP["instagram"]["text"]  # the reviewed words, no link appended
+    assert sent["metadata"] == {"instagram": {"type": "reel", "shouldShareToFeed": True}}
+    assert sent["assets"] == [{"video": {"url": f"https://raw.example/pending/main/{day.name}.mp4"}}]
+    entry = json.loads(post.LOG.read_text().splitlines()[-1])
+    assert entry["platform"] == "instagram" and entry["ok"] and entry["media"] == "video"
+
+
+def test_instagram_is_skipped_without_a_public_video(day, monkeypatch, capsys):
+    review.write(day, "PASS", "reviewer agent", "ok")
+    monkeypatch.setenv("BUFFER_AUTH", "proxy")
+    monkeypatch.setenv("PROMO_INSTAGRAM", "1")
+    _youtube_is_up(day)
+    fake = FakeBuffer(chans=IG_CHAN)
+    monkeypatch.setattr(post, "_http", fake)
+    assert post.run(day, ["instagram"], today="2026-10-29") == 0  # no public copy: nothing sent, not an error
+    assert "public URL" in capsys.readouterr().out
+    assert not any("createPost" in r["query"] for r in fake.reqs)
