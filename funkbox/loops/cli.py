@@ -7,6 +7,7 @@
     funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9
     funkbox loop check  shaders/plasma.frag
     funkbox loop fits   my-canvas.mp4 --target canvas       (check a finished file against a target, and its seam)
+    funkbox loop extend loop.mp4 --minutes 60 --audio mix.mp3 -o long.mp4   (repeat a seamless loop, no re-encode)
     funkbox loop rig    --out rig-out                       (render the fixed quality-rig set; fill in rig-out/scores.csv)
     funkbox loop write-shader --ports                       (rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag)
 
@@ -369,6 +370,25 @@ def cmd_fits(args) -> int:
     return 0 if passed(rules) else 1
 
 
+def cmd_extend(args) -> int:
+    from funkbox.loops.extend import extend
+
+    if args.minutes is not None and args.seconds is not None:
+        raise UsageError("give --minutes or --seconds, not both")
+    secs = args.minutes * 60 if args.minutes is not None else args.seconds
+    src = Path(args.file)
+    out = Path(args.out) if args.out else src.with_name(f"{src.stem}-extended.mp4")
+    try:
+        res = extend(src, out, seconds=secs, audio=Path(args.audio) if args.audio else None, force=args.force)
+    except ValueError as e:
+        _err(str(e))
+        return 1
+    print(res.seam)
+    tail = f", audio {res.audio}" if res.audio else ""
+    print(f"{res.path}: {res.seconds:g} s, the loop {res.repeats:.1f} times{tail}")
+    return 0
+
+
 def cmd_render(args) -> int:
     from funkbox.gl.encode import render_recipe
     from funkbox.gl.loopcheck import loop_check_entry, validate_loop
@@ -502,7 +522,7 @@ def add_cli(sub) -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     lsub = ap.add_subparsers(
-        dest="verb", required=True, metavar="{list,render,still,sheet,check,fits,write-shader,rig}"
+        dest="verb", required=True, metavar="{list,render,still,sheet,check,fits,extend,write-shader,rig}"
     )
     lsub.add_parser("list", help="presets, shaders, palettes, blend modes").set_defaults(fn=cmd_list)
 
@@ -521,6 +541,17 @@ def add_cli(sub) -> None:
     ft.add_argument("--target", required=True, choices=["canvas", "square"])
     ft.add_argument("--json", action="store_true", help="print the result as JSON")
     ft.set_defaults(fn=cmd_fits)
+
+    ex = lsub.add_parser(
+        "extend", help="repeat a seamless loop into a long video (no re-encode), optionally under one audio file"
+    )
+    ex.add_argument("file", help="the loop (an MP4; its seam is checked first)")
+    ex.add_argument("--minutes", type=float, help="length of the long video")
+    ex.add_argument("--seconds", type=float, help="length of the long video, in seconds")
+    ex.add_argument("--audio", help="one continuous audio file under the whole video; sets the length if none is given")
+    ex.add_argument("--force", action="store_true", help="repeat a clip even if it jumps at the join")
+    ex.add_argument("-o", "--out", help="output file (default: <loop>-extended.mp4 next to it)")
+    ex.set_defaults(fn=cmd_extend)
 
     s = lsub.add_parser("still", help="one frame to a PNG")
     _add_source_args(s, render=True)
