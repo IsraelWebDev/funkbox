@@ -1090,3 +1090,43 @@ def test_instagram_is_skipped_without_a_public_video(day, monkeypatch, capsys):
     assert post.run(day, ["instagram"], today="2026-10-29") == 0  # no public copy: nothing sent, not an error
     assert "public URL" in capsys.readouterr().out
     assert not any("createPost" in r["query"] for r in fake.reqs)
+
+
+def test_instagram_caption_must_not_carry_a_url():
+    bad = {**GOOD_CAP, "instagram": {"text": "Free: https://github.com/IsraelWebDev/funkbox"}}
+    assert any("instagram.text" in p for p in post.caption_problems(bad))
+    assert not post.caption_problems(IG_CAP)
+
+
+def test_instagram_waits_minutes_for_the_reel_link(monkeypatch):
+    monkeypatch.setenv("BUFFER_AUTH", "proxy")
+    sleeps = []
+    monkeypatch.setattr(post.time, "sleep", sleeps.append)
+    fake = FakeBuffer(status="sending", chans=IG_CHAN)
+    monkeypatch.setattr(post, "_http", fake)
+    res = post.buffer_post("instagram", IG_CAP, None, "https://raw.example/d.mp4")
+    assert res["url"] == "buffer:p1" and len(sleeps) == 60  # still processing after 5 minutes: logged by id
+    sleeps.clear()
+    monkeypatch.setattr(post, "_http", FakeBuffer(status="sending", chans=[{**IG_CHAN[0], "service": "twitter"}]))
+    post.buffer_post("x", IG_CAP, "https://youtube.com/shorts/a", None)
+    assert len(sleeps) == 12  # a text post still gets one minute
+
+
+def test_fill_links_swaps_buffer_ids_for_real_links(monkeypatch, tmp_path):
+    monkeypatch.setenv("BUFFER_AUTH", "proxy")
+    log = tmp_path / "posts.jsonl"
+    rows = [
+        {"day": "d1", "platform": "instagram", "ok": True, "url": "buffer:p1"},
+        {"day": "d1", "platform": "youtube", "ok": True, "url": "https://youtube.com/shorts/a"},
+        {"day": "d0", "platform": "instagram", "ok": False, "url": "buffer:p0"},
+    ]
+    log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    monkeypatch.setattr(post, "LOG", log)
+    monkeypatch.setattr(post, "_http", FakeBuffer(status="sent"))
+    assert post.fill_links() == 1
+    out = [json.loads(x) for x in log.read_text().splitlines()]
+    assert out[0]["url"] == "https://x.com/funkbox/status/9"
+    assert out[1:] == rows[1:]  # other entries and failed posts are left as they were
+    monkeypatch.setattr(post, "_http", FakeBuffer(status="sending"))
+    before = log.read_text()
+    assert post.fill_links() == 0 and log.read_text() == before

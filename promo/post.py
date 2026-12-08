@@ -3,6 +3,7 @@
 when enabled, the video as an Instagram Reel (through Buffer).
 
     python promo/post.py $STATE/days/2026-10-29 [--platforms youtube,x,instagram] [--dry-run]
+    python promo/post.py --fill-links      (swap any logged buffer:<id> for the post's real link)
 
 Instagram: Buffer takes the video by URL, so it needs the public copy in the state repo (see public_video_url) and
 a Business or Creator account connected in Buffer. It is off until PROMO_INSTAGRAM=1 is set in the environment,
@@ -77,6 +78,10 @@ def caption_problems(cap: dict) -> list[str]:
         out.append(f"x.text must be 1-255 chars (has {len(text)}; the YouTube link is added after it)")
     if URL_RE.search(text):
         out.append("x.text must not contain a URL or domain (name the repo as IsraelWebDev/funkbox instead)")
+    if URL_RE.search(str((cap.get("instagram") or {}).get("text", ""))):
+        out.append(
+            "instagram.text must not contain a URL or domain (captions are not clickable; name IsraelWebDev/funkbox)"
+        )
     if len(instagram_text(cap)) > IG_CAPTION_MAX:
         out.append(f"instagram caption must be at most {IG_CAPTION_MAX} chars (has {len(instagram_text(cap))})")
     return out
@@ -300,6 +305,44 @@ def instagram_enabled() -> bool:
     return os.environ.get("PROMO_INSTAGRAM") == "1"
 
 
+LINK_WAIT_TRIES = {"instagram": 60}  # polls 5 s apart: up to 5 minutes for a Reel, 1 minute for anything else
+
+
+def buffer_post_status(post_id: str) -> dict:
+    return _gql("query { post(input: {id: %s}) { id status externalLink error { message } } }" % json.dumps(post_id))[
+        "post"
+    ]
+
+
+def fill_links() -> int:
+    """Replace each logged ``buffer:<id>`` URL with the post's real link once Buffer has it (a Reel still being
+    processed when post.py stopped waiting). Returns how many entries changed; the log is rewritten only then."""
+    if not LOG.is_file():
+        return 0
+    lines, changed = LOG.read_text(encoding="utf-8").splitlines(), 0
+    for i, line in enumerate(lines):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        url = str(e.get("url", ""))
+        if not (e.get("ok") and url.startswith("buffer:")):
+            continue
+        try:
+            link = buffer_post_status(url.split(":", 1)[1]).get("externalLink")
+        except (PostError, OSError, KeyError, TypeError) as err:
+            print(f"{e.get('day')} {e.get('platform')}: link not found yet ({err})")
+            continue
+        if link:
+            e["url"] = link
+            lines[i] = json.dumps(e)
+            changed += 1
+            print(f"{e.get('day')} {e.get('platform')}: {link}")
+    if changed:
+        LOG.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return changed
+
+
 def buffer_post(platform: str, cap: dict, link: str, video_url: str | None = None) -> dict:
     ch = buffer_channel(BUFFER_SERVICE.get(platform, platform))
     extra = {"assets": [{"video": {"url": video_url}}]} if video_url else {}
@@ -329,18 +372,13 @@ def buffer_post(platform: str, cap: dict, link: str, video_url: str | None = Non
     if not data.get("post"):
         raise PostError(f"Buffer refused the post: {data.get('message') or data}")
     post = data["post"]
-    for _ in range(12):  # shareNow publishes within seconds; wait for the link
+    # shareNow publishes a text post within seconds; Instagram processes the video first, which takes minutes
+    for _ in range(LINK_WAIT_TRIES.get(platform, 12)):
         if post.get("externalLink") or post.get("status") in ("error", "sent"):
             break
         time.sleep(5)
         try:
-            post = {
-                **post,
-                **_gql(
-                    "query { post(input: {id: %s}) { id status externalLink error { message } } }"
-                    % json.dumps(post["id"])
-                )["post"],
-            }
+            post = {**post, **buffer_post_status(post["id"])}
         except PostError:
             break  # the post went out; only the status lookup failed
     if post.get("status") == "error":
@@ -461,7 +499,12 @@ def run(day: Path, platforms: list[str], dry_run: bool = False, today: str | Non
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="post a reviewed promo day")
+    if sys.argv[1:] == ["--fill-links"]:  # python promo/post.py --fill-links
+        fill_links()
+        sys.exit(0)
+    ap = argparse.ArgumentParser(
+        description="post a reviewed promo day (or --fill-links alone: real links for the log)"
+    )
     ap.add_argument("day")
     ap.add_argument("--platforms", default="youtube,x")
     ap.add_argument("--dry-run", action="store_true")

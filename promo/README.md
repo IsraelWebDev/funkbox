@@ -76,10 +76,13 @@ free plan instead.
 
 **Instagram** (free, through Buffer, Reels only): the account must be a Business or Creator account.
 1. Connect the Instagram account as a channel in the same Buffer account.
-2. Set `PROMO_INSTAGRAM=1` in the environment the scheduled task runs in. Until then Instagram dry-runs.
+2. Set `PROMO_INSTAGRAM=1` in the environment the scheduled task runs in (for a Claude Code cloud task: claude.ai/code,
+   the environment's settings, Environment variables, one `KEY=value` per line). Until then Instagram dry-runs.
 3. Buffer takes the video by URL, so the state repo must be public for Instagram to post. The caption is
    `caption.json`'s `instagram.text` (at most 2200 chars), or the YouTube description when that is absent. Instagram
    captions are not clickable, so no link is added. A day without a public copy of its video skips Instagram.
+4. Buffer may still be processing a Reel when post.py stops waiting (5 minutes); the log then holds `buffer:<id>`.
+   `python promo/post.py --fill-links` swaps in the real link later (step 6 of the playbook runs it).
 
 **The state repo:** create an empty repo, give the scheduled task push access to it, and set
 `PROMO_STATE_REPO=owner/name` in the environment it runs in.

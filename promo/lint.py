@@ -210,6 +210,7 @@ def timing_problems(day: Path) -> list[str]:
     texts += [
         ("caption.json youtube", str(yt.get("title", "")) + " " + str(yt.get("description", ""))),
         ("caption.json x", str(x.get("text", ""))),
+        ("caption.json instagram", str((cap.get("instagram") or {}).get("text", ""))),
     ]
     for cid, line in (_json(day / "copy.json").get("lines", {}) or {}).items():
         texts.append((f"copy.json {cid}", str((line or {}).get("text", "")).replace("\n", " ")))

@@ -108,7 +108,10 @@ today" in observation only if the searches really showed nothing.
 - Write `caption.json`: {"youtube": {"title" (<= 100 chars, no < >), "description" (2-4 short lines; first line the
   hook; include "Free, open source, runs locally: https://github.com/IsraelWebDev/funkbox" and "Made with funkbox."),
   "tags": [<= 8]}, "x": {"text" (<= 255 chars, NO URL or domain; name the repo as IsraelWebDev/funkbox; 1-2 hashtags; post.py
-  appends a link: the repo, or the Short when the video cannot be attached), "instagram": {"text" (optional, <= 2200 chars, no link: Instagram captions are not clickable)}}.
+  appends a link: the repo, or the Short when the video cannot be attached), "instagram": {"text" (<= 2200 chars, NO URL
+  or domain: Instagram captions are not clickable; 2-4 short lines, first line the hook; name the repo as
+  IsraelWebDev/funkbox; end with "Made with funkbox."; 3-5 hashtags)}}. Without it Instagram falls back to the YouTube
+  description, whose link cannot be clicked there.
 
 ## 3. Independent review
 - Spawn a SEPARATE agent (it must not be you) with this instruction: "Review the promo in <the DAY path> by
@@ -154,6 +157,8 @@ and it never touches `main`: a branch, a PR, nothing merged.
 
 ## 6. Log the feedback and commit
 - `python promo/lint.py feedback $DAY` (adds today's feedback to `$STATE/feedback.jsonl`).
+- `python promo/post.py --fill-links` (an Instagram Reel still processing when post.py stopped waiting is logged as
+  `buffer:<id>`; this swaps in its real link once Buffer has it).
 - `python promo/state.py commit "<date> posted" posts.jsonl feedback.jsonl days/<date>/feedback.json`.
 
 ## 7. Report
