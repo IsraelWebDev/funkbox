@@ -108,7 +108,7 @@ today" in observation only if the searches really showed nothing.
 - Write `caption.json`: {"youtube": {"title" (<= 100 chars, no < >), "description" (2-4 short lines; first line the
   hook; include "Free, open source, runs locally: https://github.com/IsraelWebDev/funkbox" and "Made with funkbox."),
   "tags": [<= 8]}, "x": {"text" (<= 255 chars, NO URL or domain; name the repo as IsraelWebDev/funkbox; 1-2 hashtags; post.py
-  appends a link: the repo, or the Short when the video cannot be attached)}}.
+  appends a link: the repo, or the Short when the video cannot be attached), "instagram": {"text" (optional, <= 2200 chars, no link: Instagram captions are not clickable)}}.
 
 ## 3. Independent review
 - Spawn a SEPARATE agent (it must not be you) with this instruction: "Review the promo in <the DAY path> by
@@ -124,7 +124,7 @@ today" in observation only if the searches really showed nothing.
   days/<date>`. The state repo's .gitignore keeps the day's video and assets out. Never commit secrets anywhere,
   and never commit promo state to funkbox (the day's files, logs and videos stay in the state repo). The one change
   a run makes to funkbox is the daily product PR in step 5.
-- `python promo/post.py $DAY` (it refuses without a PASS for the exact files, posts each promo once
+- `python promo/post.py $DAY --platforms youtube,x,instagram` (it refuses without a PASS for the exact files, posts each promo once
   per platform and at most once per platform per day, posts X only after the Short is up, and dry-runs a platform
   whose secrets are missing). If it fails, run it once more; if it fails again, stop: the catch-up retries tomorrow.
 - `python promo/pending.py done $DAY` (drops the saved copy once YouTube has it).

@@ -2,7 +2,7 @@
 
 Once a day a scheduled agent looks for what is new in AI video, picks an honest angle, makes a short vertical video
 about funkbox **with funkbox**, has a **second agent** review it, and posts it: the video to YouTube Shorts, then to X
-(through Buffer). It also turns the day's product feedback (what creators want that funkbox could do) into one pull
+and Instagram Reels (both through Buffer). It also turns the day's product feedback (what creators want that funkbox could do) into one pull
 request on funkbox for the owner to review; it never merges. This folder is the code and the rules; it holds no promo
 content.
 
@@ -32,7 +32,7 @@ takes a video by URL. Private works too, and X then gets a link to the Short.
 | `lint.py` | mechanical checks before review: captions clear of card text, a new format, selling point and hook each day, product feedback written, every claim citing a real fact |
 | `review.py` | writes the verdict, bound to the sha256 of the exact video and caption |
 | `hear.py` | on a voiceover day, transcribes each spoken line of `final.mp4` locally (faster-whisper) and writes `heard.json`; lint fails a line not heard as written, since the reviewer cannot listen |
-| `post.py` | posts. Refuses without a matching PASS; each promo once per platform and at most once per platform per day; X only after the Short is up; dry-runs a platform without credentials |
+| `post.py` | posts. Refuses without a matching PASS; each promo once per platform and at most once per platform per day; X and Instagram only after the Short is up; Instagram is a Reel through Buffer, off until `PROMO_INSTAGRAM=1`; dry-runs a platform without credentials |
 | `pending.py` | saves the reviewed video before posting; the next run's `catchup` finishes what a failed run left (a missed upload, or an X post whose Short is up), for up to 2 days |
 | `enqueue.py` | a queue of finished promos: `add` one, and the next run posts it (after the usual lint and review) instead of making a new video. An item can carry `owner_approval.json`, the owner's sign-off on specific content, for that item only (REVIEW.md check 7) |
 | `seeds.py` | owner seeds: `add` something you saw (a note and links) and the next run treats it as a candidate trend, ahead of web search; seeds expire after 21 days or once used. Lint checks the trend's shape (`event` or `genre`, source ages, a `demo` for genres) |
@@ -71,6 +71,13 @@ free plan instead.
 1. Create a Buffer account, connect the X account as a channel, and create an API key (Settings -> API).
 2. Other Buffer channels work the same way: connect, say, Bluesky in Buffer and add `bluesky` to `--platforms`
    (the free plan allows 3 channels). They reuse the X text unless `caption.json` has its own entry.
+
+**Instagram** (free, through Buffer, Reels only): the account must be a Business or Creator account.
+1. Connect the Instagram account as a channel in the same Buffer account.
+2. Set `PROMO_INSTAGRAM=1` in the environment the scheduled task runs in. Until then Instagram dry-runs.
+3. Buffer takes the video by URL, so the state repo must be public for Instagram to post. The caption is
+   `caption.json`'s `instagram.text` (at most 2200 chars), or the YouTube description when that is absent. Instagram
+   captions are not clickable, so no link is added. A day without a public copy of its video skips Instagram.
 
 **The state repo:** create an empty repo, give the scheduled task push access to it, and set
 `PROMO_STATE_REPO=owner/name` in the environment it runs in.
