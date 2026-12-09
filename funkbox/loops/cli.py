@@ -371,21 +371,28 @@ def cmd_fits(args) -> int:
 
 
 def cmd_extend(args) -> int:
-    from funkbox.loops.extend import extend
+    from funkbox.loops.extend import LARGE_BYTES, audio_seconds, extend, human_bytes, projected_bytes
 
     if args.minutes is not None and args.seconds is not None:
         raise UsageError("give --minutes or --seconds, not both")
     secs = args.minutes * 60 if args.minutes is not None else args.seconds
     src = Path(args.file)
     out = Path(args.out) if args.out else src.with_name(f"{src.stem}-extended.mp4")
+    audio = Path(args.audio) if args.audio else None
     try:
-        res = extend(src, out, seconds=secs, audio=Path(args.audio) if args.audio else None, force=args.force)
+        if src.is_file() and (secs is not None or (audio is not None and audio.is_file())):
+            length = secs if secs is not None else audio_seconds(audio)
+            est = projected_bytes(src, length, audio=audio is not None, bitrate=args.bitrate)
+            hint = "" if args.bitrate or est <= LARGE_BYTES else "; --bitrate 8M re-encodes the loop once to shrink it"
+            print(f"size: about {human_bytes(est)}{hint}")
+        res = extend(src, out, seconds=secs, audio=audio, force=args.force, bitrate=args.bitrate)
     except ValueError as e:
         _err(str(e))
         return 1
     print(res.seam)
     tail = f", audio {res.audio}" if res.audio else ""
-    print(f"{res.path}: {res.seconds:g} s, the loop {res.repeats:.1f} times{tail}")
+    rate = f", loop re-encoded at {res.bitrate}" if res.bitrate else ""
+    print(f"{res.path}: {res.seconds:g} s, the loop {res.repeats:.1f} times, {human_bytes(res.size_bytes)}{rate}{tail}")
     return 0
 
 
@@ -550,6 +557,9 @@ def add_cli(sub) -> None:
     ex.add_argument("--seconds", type=float, help="length of the long video, in seconds")
     ex.add_argument("--audio", help="one continuous audio file under the whole video; sets the length if none is given")
     ex.add_argument("--force", action="store_true", help="repeat a clip even if it jumps at the join")
+    ex.add_argument(
+        "--bitrate", help="re-encode the short loop once at this bitrate (e.g. 8M, 2500k) before repeating it"
+    )
     ex.add_argument("-o", "--out", help="output file (default: <loop>-extended.mp4 next to it)")
     ex.set_defaults(fn=cmd_extend)
 
