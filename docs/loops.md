@@ -29,6 +29,7 @@ python -m funkbox loop render --recipe out/hero-sun-mandala.json  # reproduce an
 python -m funkbox loop check  shaders/plasma.frag                  # compile + loop check, exit 1 on failure
 python -m funkbox loop fits   my-canvas.mp4 --target canvas        # a finished file vs a target + its seam, exit 1 on a FAIL
 python -m funkbox loop extend out/loop.mp4 --minutes 60 --audio mix.mp3 -o out/stream.mp4   # an hour from one loop
+python -m funkbox loop extend out/loop.mp4 --minutes 60 --bitrate 8M -o out/stream.mp4       # ... about 4 GB, not 22
 python -m funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9 -o out/vp.png
 python -m funkbox loop still  --recipe examples/disco_cat.json --t 0.25 -o out/x.png
 python -m funkbox loop render --shader shaders/plasma.frag --palette vapor --post chroma=4 grain=0.03
@@ -69,7 +70,12 @@ and repeat it rather than rendering an hour: `funkbox loop extend loop.mp4 --min
 clip's seam first, as `loop fits` does, and refuses a clip that jumps at the join (`--force` repeats it anyway); then
 it repeats the video with a stream copy (no re-encode, so an hour takes seconds). The clip's own sound is dropped.
 `--audio mix.mp3` lays one continuous audio file under the whole video, never cut where the picture repeats; with no
-`--minutes`/`--seconds`, the video runs as long as the audio. The default output is `<loop>-extended.mp4`.
+`--minutes`/`--seconds`, the video runs as long as the audio. The default output is `<loop>-extended.mp4`. It prints
+the projected size before writing (`size: about 21.8 GB`) and warns above 4 GB: a stream copy keeps the loop's own
+bitrate, so a 24 MB, 4 s loop becomes about 21.8 GB an hour. `--bitrate 8M` re-encodes only the short loop once (H.264,
+one keyframe per loop) and then repeats it, so the hour is still a stream copy: that 4 s loop at `--bitrate 8M` made
+an hour of 4.2 GB in about 11 s on a 4-core CPU (the projection, from the bitrate, said about 3.6 GB; encoders
+overshoot a little).
 
 ## Presets
 
