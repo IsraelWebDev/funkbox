@@ -71,6 +71,18 @@ def parse_seeds(spec: str) -> list[int]:
     return out
 
 
+def parse_palettes(spec: str) -> list[str]:
+    """ "ice,gold" or "all" -> palette names in the given order (``all``: every palette, sorted). Unknown names raise
+    ValueError naming the ones that exist."""
+    names = sorted(PALETTES) if spec.strip().lower() == "all" else [n.strip() for n in spec.split(",") if n.strip()]
+    if not names:
+        raise ValueError("palettes: give names like 'ice,gold' or 'all'")
+    bad = [n for n in names if n not in PALETTES]
+    if bad:
+        raise ValueError(f"unknown palette(s) {bad}; have {sorted(PALETTES)}")
+    return list(dict.fromkeys(names))
+
+
 def random_look(seed: int) -> dict:
     """A whole random look from the seed (``--random``)."""
     r = np.random.default_rng(seed ^ 0x5EED)

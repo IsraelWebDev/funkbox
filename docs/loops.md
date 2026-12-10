@@ -22,6 +22,8 @@ was detected.
 python -m funkbox loop list                                      # presets, shaders, palettes, blend modes, look keys
 python -m funkbox loop sheet  --preset hypno-tunnel --seeds 1-9  # pick a variation
 python -m funkbox loop sheet  --random --seeds 1-12 --cols 4     # roll whole random looks
+python -m funkbox loop sheet  --preset frozen-kaleido --seed 12 --palettes ice,gold,sunset   # pick a colourway
+python -m funkbox loop sheet  --preset frozen-kaleido --seed 12 --palettes all --cols 4      # every palette
 python -m funkbox loop render --preset liquid-disco --seed 7
 python -m funkbox loop render --random --seed 5 --text "FUNK WAS HERE"
 python -m funkbox loop render --preset lava-lamp --set palette=toxic kaleido=6 chroma=5
@@ -101,7 +103,7 @@ look is gated there. Then add its name to the list in that test, bump the count 
 |---|---|
 | `loop_list` | shaders with `@param` ranges, post passes, blend modes, layer types, palettes, preset recipes |
 | `loop_preview` | one frame of a recipe, fast. Iterate on the look here. `look` names a look instead of a recipe |
-| `loop_sheet` | grid across seeds to choose a variation. Takes a recipe or `look` |
+| `loop_sheet` | grid across seeds to choose a variation, or across `palettes` ("ice,gold" or "all", one seed) to choose a colourway. Takes a recipe or `look` |
 | `loop_render` | the real MP4 + PNG + JSON (GIF opt-in). Takes a recipe or `look` |
 | `loop_write_shader`, `loop_get_shader` | write GLSL with line-numbered errors and the loop check; read a shader |
 | `loop_still` | one frame of a recipe, a `look` or a shader as a poster-sized PNG. `preset` is the canvas size (square, story, landscape ...), not the look |

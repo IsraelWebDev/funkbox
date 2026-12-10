@@ -22,7 +22,7 @@ from funkbox.gl.loopcheck import loop_check_entry, validate_loop
 from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resample_params, resolve_recipe
 from funkbox.gl.shader import ShaderSource
 from funkbox.loops import presets as presets_mod
-from funkbox.loops.presets import LOOKS, parse_seeds
+from funkbox.loops.presets import LOOKS, parse_palettes, parse_seeds
 from funkbox.tool_options import LookName, Recipe, StillSize
 from funkbox.mcp_util import on_gl, png as _png, safe
 from funkbox.media import font
@@ -297,41 +297,52 @@ def loop_preview(recipe: Recipe | None = None, t: float = 0.25, size: int = 448,
     return [_summary(rec) + f"\nt={t:g}", _png(PILImage.fromarray(arr), max(w, h))]
 
 
-def _sheet_gl(rec: Recipe2, seeds: list[int], t: float, w: int, h: int):
+def _sheet_gl(rec: Recipe2, seeds: list[int], t: float, w: int, h: int, palettes: list[str] | None = None):
     eng = _engine(w, h)
     tiles = []
-    for s in seeds:
+    for k, s in enumerate(seeds):
         r = copy.deepcopy(rec)
         r.settings.seed = s
+        if palettes:
+            r.palette = palettes[k]
         resample_params(r)  # resample seeded params per tile
         im = PILImage.fromarray(eng.render_at_t(r, t))
+        label = f"{palettes[k]} (seed {s})" if palettes else f"seed {s}"
         ImageDraw.Draw(im).text(
-            (8, 6), f"seed {s}", font=font(max(12, eng.h // 16)), fill="#ffffff", stroke_width=2, stroke_fill="#000000"
+            (8, 6), label, font=font(max(12, eng.h // 16)), fill="#ffffff", stroke_width=2, stroke_fill="#000000"
         )
         tiles.append(im)
     return tiles, eng.w, eng.h
 
 
 @safe
-def loop_sheet(recipe: Recipe | None = None, seeds: str = "1-6", look: LookName | None = None) -> list:
+def loop_sheet(
+    recipe: Recipe | None = None, seeds: str = "1-6", look: LookName | None = None, palettes: str | None = None
+) -> list:
     """Grid of stills of one recipe (or named look) across seeds (e.g. "1-6" or "3,7,12"): the seed resamples every
-    shader's @param values, so this is how you pick a variation. Returns the PNG and its saved path."""
+    shader's @param values, so this is how you pick a variation. With `palettes` ("ice,gold,sunset" or "all") the grid
+    is one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway
+    before rendering. Returns the PNG and its saved path."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
     seed_list = parse_seeds(seeds)
+    pal_list = parse_palettes(palettes) if palettes else None
+    if pal_list:
+        seed_list = [seed_list[0]] * len(pal_list)
     if not 1 <= len(seed_list) <= 16:
         raise ValueError("seeds: give between 1 and 16 seeds, e.g. '1-6'")
     cols = 3 if len(seed_list) > 2 else len(seed_list)
     w, h = _fit(rec, 300)
-    tiles, tw, th = on_gl(_sheet_gl, rec, seed_list, 0.25, w, h)
+    tiles, tw, th = on_gl(_sheet_gl, rec, seed_list, 0.25, w, h, pal_list)
     rows = -(-len(tiles) // cols)
     sheet = PILImage.new("RGB", (cols * tw, rows * th), "#000")
     for k, im in enumerate(tiles):
         sheet.paste(im, ((k % cols) * tw, (k // cols) * th))
-    key = hashlib.sha1((json.dumps(rec.to_dict(), sort_keys=True) + seeds).encode()).hexdigest()[:8]
+    key = hashlib.sha1((json.dumps(rec.to_dict(), sort_keys=True) + seeds + (palettes or "")).encode()).hexdigest()[:8]
     path = funk_out() / f"sheet-{key}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
-    return [f"saved {path}\nseeds: {seed_list}", _png(sheet, 900)]
+    what = f"palettes: {pal_list} (seed {seed_list[0]})" if pal_list else f"seeds: {seed_list}"
+    return [f"saved {path}\n{what}", _png(sheet, 900)]
 
 
 def _render_gl(
