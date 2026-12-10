@@ -305,15 +305,26 @@ def cmd_sheet(args) -> int:
 
     rec, label = _build_recipe(args)
     seeds = parse_seeds(args.seeds)
+    pals: list[str] = []
+    if args.palettes:  # one look and one seed, a tile per palette
+        from funkbox.loops.presets import parse_palettes
+
+        try:
+            pals = parse_palettes(args.palettes)
+        except ValueError as e:
+            raise UsageError(str(e)) from None
+        seeds = [args.seed if args.seed is not None else seeds[0]] * len(pals)
     st = rec.settings
     tw, th = _scale(st.width, st.height, min(max(st.width, st.height), args.tile))
     out = Path(args.out) if args.out else _default_out() / f"{label}-sheet.png"
     eng = Engine(tw, th)
     tiles = []
     try:
-        for s in seeds:
+        for k, s in enumerate(seeds):
             r = copy.deepcopy(rec)
-            if args.random and not (args.recipe or args.shader):  # a whole new look per seed
+            if pals:
+                r.palette = pals[k]
+            elif args.random and not (args.recipe or args.shader):  # a whole new look per seed
                 from funkbox.loops import presets
 
                 r = presets.preset_recipe(seed=s, text=args.text or "", random=True, width=tw, height=th)
@@ -323,7 +334,7 @@ def cmd_sheet(args) -> int:
             im = Image.fromarray(eng.render_at_t(r, args.t))
             ImageDraw.Draw(im).text(
                 (8, 6),
-                f"seed {s}",
+                f"{pals[k]} (seed {s})" if pals else f"seed {s}",
                 font=font(max(12, eng.h // 18)),
                 fill="#ffffff",
                 stroke_width=2,
@@ -573,9 +584,14 @@ def add_cli(sub) -> None:
     s.add_argument("--name", help="with --canvas: output name")
     s.set_defaults(fn=cmd_still)
 
-    h = lsub.add_parser("sheet", help="contact sheet across seeds")
+    h = lsub.add_parser("sheet", help="contact sheet across seeds (or across palettes with --palettes)")
     _add_source_args(h)
     h.add_argument("--seeds", default="1-9")
+    h.add_argument(
+        "--palettes",
+        help="a tile per palette instead of per seed: 'ice,gold,sunset' or 'all'; one seed (--seed, else the first "
+        "of --seeds), so only the colours change",
+    )
     h.add_argument("--cols", type=int, default=3)
     h.add_argument("--t", type=float, default=0.25)
     h.add_argument("--tile", type=int, default=360, help="max tile side in px")

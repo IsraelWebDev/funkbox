@@ -159,6 +159,22 @@ def test_sheet_and_still(gl, tmp_path):
     assert Image.open(tmp_path / "c.png").size == (96, 96)
 
 
+def test_sheet_across_palettes_keeps_the_seed_and_changes_only_colours(gl, tmp_path):
+    common = ("loop", "sheet", "--preset", "frozen-kaleido", "--seed", "12", "--tile", "64")
+    r = run(*common, "--palettes", "ice,gold,sunset", "-o", tmp_path / "p.png")
+    assert r.returncode == 0, r.stderr
+    im = Image.open(tmp_path / "p.png")
+    assert im.size == (3 * 64, 64)
+    tiles = [im.crop((i * 64, 28, i * 64 + 64, 64)) for i in range(3)]  # below the label
+    assert len({t.tobytes() for t in tiles}) == 3
+    # same seed, so the ice tile is the ice look a seed sheet draws for seed 12
+    r = run(*common, "--seeds", "12", "--set", "palette=ice", "-o", tmp_path / "s.png")
+    assert r.returncode == 0, r.stderr
+    assert Image.open(tmp_path / "s.png").crop((0, 28, 64, 64)).tobytes() == tiles[0].tobytes()
+    bad = run(*common, "--palettes", "ice,nope", "-o", tmp_path / "x.png")
+    assert bad.returncode == 2 and "nope" in bad.stderr
+
+
 def test_write_shader_ports_is_idempotent():
     names = ["plasma", "moire", "warp", "tunnel", "blobs", "rings"]
     before = {n: hashlib.sha256((ROOT / "shaders" / f"{n}.frag").read_bytes()).hexdigest() for n in names}

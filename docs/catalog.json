@@ -933,7 +933,7 @@
     },
     {
       "area": "loop",
-      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. Returns the PNG and its saved path.",
+      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. With `palettes` (\"ice,gold,sunset\" or \"all\") the grid\nis one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway\nbefore rendering. Returns the PNG and its saved path.",
       "input_schema": {
         "properties": {
           "look": {
@@ -961,6 +961,18 @@
             ],
             "default": null,
             "title": "Look"
+          },
+          "palettes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Palettes"
           },
           "recipe": {
             "anyOf": [
