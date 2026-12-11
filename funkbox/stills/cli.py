@@ -9,7 +9,7 @@
     funkbox poster render X.poster.json --formats png,svg,pdf                      (vector files, text as outlines)
     funkbox poster render X.poster.json --layers                                   (+ <name>-<id>.png per layer)
     funkbox poster sizes X.poster.json --sizes story,landscape,square [--fit-to content] [--formats png,pdf]
-    funkbox poster animate X.poster.json [--scale 0.5] [--gif] [--seconds 6] [--fps 30] [--name N] [--out DIR]
+    funkbox poster animate X.poster.json [--scale 0.5] [--gif] [--svg] [--seconds 6] [--fps 30] [--name N] [--out DIR]
     funkbox poster compare CANDIDATE.png|X.poster.json REFERENCE.png [--fit cover|stretch] [--name N] [--out DIR]
     funkbox image trace logo.png [--colors 6 | --palette "#1b224b,#fdd94e"] [--smooth 1] [--tolerance 0.8] [--name N]
     funkbox image edit photo.jpg --ops '[{"op":"crop","aspect":"1:1"}]' [--name N] [--casual] [--project P]
@@ -160,9 +160,11 @@ def cmd_poster_animate(a) -> int:
     from funkbox.stills import motion
 
     doc, base = _doc(a)
-    res = motion.animate(doc, _outdir(a, doc), a.name or "", base, a.scale, a.gif, a.seconds, a.fps)
+    res = motion.animate(doc, _outdir(a, doc), a.name or "", base, a.scale, a.gif, a.seconds, a.fps, svg=a.svg)
     print(f"{res.frames} frames, {res.seconds:g}s at {res.fps} fps; text exact in every frame: {res.all_exact}")
     _print_paths(res.paths)
+    for w in res.warnings:
+        print(f"warning: {w}")
     return 0 if res.all_exact else 1
 
 
@@ -301,6 +303,7 @@ def add_cli(sub) -> None:
     p.add_argument("poster")
     p.add_argument("--scale", type=float, default=1.0)
     p.add_argument("--gif", action="store_true")
+    p.add_argument("--svg", action="store_true", help="also write <name>.svg with the entrances animated (SMIL)")
     p.add_argument("--seconds", type=float)
     p.add_argument("--fps", type=int)
     p.add_argument("--out")
