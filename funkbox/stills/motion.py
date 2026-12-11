@@ -19,6 +19,11 @@ fractions) and ``scale`` (grow about the layer's centre). A keyframe is [seconds
 video with ``loop_shaders`` (default true), so the background moves seamlessly.
 
 Text is never animated letter by letter: every frame draws the whole approved text, and every frame is audited.
+
+With ``svg`` the poster is also written as an animated SVG (``<name>.svg``): the vector poster, with each ``enter``
+effect as SMIL animation on its layer's group (same timing, a matching ease-out), playing once and holding on the
+poster in a browser. Viewers without SMIL show the poster itself. Tracks, shader motion and entrances of layers
+inside a group stay in the MP4 only, and the result's warnings say so.
 """
 
 from __future__ import annotations
@@ -136,6 +141,67 @@ def check(doc: dict) -> list[str]:
         except VaryError as e:
             errs.append(f"{w}: {e}")
     return errs
+
+
+# --------------------------------------------------------------------------- animated SVG
+#: cubic-bezier close to the ease-out the frames use (1 - (1 - u) ** 3)
+SVG_EASE = "0.33 1 0.68 1"
+MOVES = {"rise": (0.0, 0.06), "drop": (0.0, -0.06), "slide-left": (0.12, 0.0), "slide-right": (-0.12, 0.0)}
+
+
+def _g(v: float) -> str:
+    return f"{round(v, 4):g}"
+
+
+def _smil(tag: str, attr: str, start: str, end: str, a: float, b: float, secs: float, extra: str = "") -> str:
+    """One SMIL element: hold ``start`` until fraction ``a`` of the animation, ease to ``end`` by ``b``, then hold."""
+    vals, times, splines = [start], ["0"], []
+    if a > 0:
+        vals, times, splines = vals + [start], times + [_g(a)], ["0 0 1 1"]
+    vals, times, splines = vals + [end], times + [_g(max(b, a))], splines + [SVG_EASE]
+    if b < 1:
+        vals, times, splines = vals + [end], times + ["1"], splines + ["0 0 1 1"]
+    return (
+        f'<{tag} attributeName="{attr}"{extra} values="{";".join(vals)}" keyTimes="{";".join(times)}" '
+        f'calcMode="spline" keySplines="{";".join(splines)}" dur="{_g(secs)}s" fill="freeze"/>'
+    )
+
+
+def svg_animations(doc: dict, W: int, H: int) -> tuple[dict[str, str], list[str]]:
+    """The motion block's ``enter`` effects as SMIL elements per top-level layer id (for ``vector.to_svg``), and
+    warnings naming what only the MP4 shows."""
+    m = doc.get("motion") or {}
+    secs = float(m.get("seconds", 6))
+    top = {l.get("id"): l for l in doc.get("layers") or []}
+    anims: dict[str, str] = {}
+    warns: list[str] = []
+    if m.get("tracks"):
+        warns.append("animated SVG: tracks are only in the MP4 (the SVG plays the enter effects)")
+    if any(l.get("type") == "shader" for l in schema.all_layers(doc.get("layers") or [])):
+        warns.append("animated SVG: shader layers are still pictures in the SVG; they move only in the MP4")
+    for e in m.get("enter") or []:
+        lid, eff = e["layer"], e["effect"]
+        lay = top.get(lid)
+        if lay is None:
+            warns.append(f"animated SVG: {lid!r} is inside a group, so its entrance is only in the MP4")
+            continue
+        at, dur = float(e.get("at", 0.0)), float(e.get("dur", 0.6))
+        a, b = min(at, secs) / secs, min(at + dur, secs) / secs
+        op = float(lay.get("opacity", 1.0))
+        out = [_smil("animate", "opacity", "0", _g(op), a, b, secs)]
+        sum_ = ' type="translate" additive="sum"'
+        if eff in MOVES:
+            fx, fy = MOVES[eff]
+            out.append(_smil("animateTransform", "transform", f"{_g(fx * W)} {_g(fy * H)}", "0 0", a, b, secs, sum_))
+        elif eff == "pop":
+            cx, cy = _centre(lay)
+            k = 1 - 0.6  # scale 0.6 about the layer's centre: translate by centre * (1 - s), then scale
+            out.append(
+                _smil("animateTransform", "transform", f"{_g(cx * W * k)} {_g(cy * H * k)}", "0 0", a, b, secs, sum_)
+            )
+            out.append(_smil("animateTransform", "transform", "0.6", "1", a, b, secs, ' type="scale" additive="sum"'))
+        anims[lid] = anims.get(lid, "") + "".join(out)
+    return anims, warns
 
 
 # --------------------------------------------------------------------------- frames
@@ -280,9 +346,11 @@ def animate(
     seconds: float | None = None,
     fps: int | None = None,
     write_files: bool = True,
+    svg: bool = False,
 ) -> Animated:
     """Render every frame and encode ``<name>.mp4`` (+ ``.gif``), the last frame as ``<name>.png`` (the poster),
-    a strip of six frames ``<name>-frames.png`` and ``<name>.motion_audit.json`` (the text of every frame)."""
+    a strip of six frames ``<name>-frames.png`` and ``<name>.motion_audit.json`` (the text of every frame); with
+    ``svg`` also ``<name>.svg``, the vector poster with its entrances animated (see the module docstring)."""
     from funkbox import media
     from PIL import Image
     from .sheet import contact_sheet
@@ -342,6 +410,15 @@ def animate(
         last = render.render_document(base, base_dir, scale=scale)
         res.paths["png"] = d / f"{name}.png"
         last.pil.save(res.paths["png"])
+        if svg:
+            from . import vector
+
+            anims, warns = svg_animations(base.raw, W, H)
+            res.paths["svg"] = d / f"{name}.svg"
+            report = vector.export(last, res.paths["svg"], base_dir, anims=anims)
+            for wmsg in warns + report["warnings"]:
+                if wmsg not in res.warnings:
+                    res.warnings.append(wmsg)
         res.paths["frames"] = d / f"{name}-frames.png"
         res.sheet_image.save(res.paths["frames"])
         res.paths["audit"] = d / f"{name}.motion_audit.json"

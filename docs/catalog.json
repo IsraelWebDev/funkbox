@@ -1422,7 +1422,7 @@
     },
     {
       "area": "poster",
-      "description": "Render a poster's ``motion`` block as a video: <name>.mp4 (+ .gif), the last frame as <name>.png (the poster\nitself: animations run towards the document's values), six frames on <name>-frames.png and\n<name>.motion_audit.json (every frame's text). motion = {seconds, fps, enter: [{layer, effect: fade|rise|drop|\nslide-left|slide-right|pop, at, dur}], tracks: {\"layers.<id>.<prop>|dx|dy|scale\": [[sec, value, ease?], ...]},\nloop_shaders}. ``scale`` 0.5 renders a quick draft.",
+      "description": "Render a poster's ``motion`` block as a video: <name>.mp4 (+ .gif), the last frame as <name>.png (the poster\nitself: animations run towards the document's values), six frames on <name>-frames.png and\n<name>.motion_audit.json (every frame's text). ``svg`` also writes <name>.svg: the vector poster with its\nenter effects as SMIL animation, which plays in a browser at any size (tracks stay MP4-only). motion = {seconds, fps, enter: [{layer, effect: fade|rise|drop|\nslide-left|slide-right|pop, at, dur}], tracks: {\"layers.<id>.<prop>|dx|dy|scale\": [[sec, value, ease?], ...]},\nloop_shaders}. ``scale`` 0.5 renders a quick draft.",
       "input_schema": {
         "properties": {
           "fps": {
@@ -1480,6 +1480,11 @@
             ],
             "default": null,
             "title": "Seconds"
+          },
+          "svg": {
+            "default": false,
+            "title": "Svg",
+            "type": "boolean"
           }
         },
         "required": [
