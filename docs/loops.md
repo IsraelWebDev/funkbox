@@ -31,6 +31,7 @@ python -m funkbox loop fits   my-canvas.mp4 --target canvas        # a finished 
 python -m funkbox loop extend out/loop.mp4 --minutes 60 --audio mix.mp3 -o out/stream.mp4   # an hour from one loop
 python -m funkbox loop extend out/loop.mp4 --minutes 60 --bitrate 8M -o out/stream.mp4       # ... about 4 GB, not 22
 python -m funkbox loop sheet  --shader shaders/voronoi_pop.frag --seeds 1-9 -o out/vp.png
+python -m funkbox loop export-html --shader shaders/plasma.frag --palette vapor -o out/plasma.html  # play it live in a browser
 python -m funkbox loop still  --recipe examples/disco_cat.json --t 0.25 -o out/x.png
 python -m funkbox loop render --shader shaders/plasma.frag --palette vapor --post chroma=4 grain=0.03
 python -m funkbox loop render --recipe examples/disco_cat.json --size 720 --seconds 6   # add --gif for a GIF too
@@ -76,6 +77,15 @@ bitrate, so a 24 MB, 4 s loop becomes about 21.8 GB an hour. `--bitrate 8M` re-e
 one keyframe per loop) and then repeats it, so the hour is still a stream copy: that 4 s loop at `--bitrate 8M` made
 an hour of 4.2 GB in about 11 s on a 4-core CPU (the projection, from the bitrate, said about 3.6 GB; encoders
 overshoot a little).
+
+**A loop on a web page: `loop export-html`.** `funkbox loop export-html --shader my.frag --palette vapor --seed 12 -o
+loop.html` writes one self-contained HTML file that plays the loop live with WebGL2: the same GLSL, palette, seeded
+`@param` values and loop length, with `iPhase` driven by the clock, so it repeats every `--seconds` like the MP4 and
+stays sharp at any size (the canvas fills the page; use it as a background or hero, or in an `<iframe>`). Add `?t=0.25`
+to the URL to show one still frame. It works with `--shader`, `--recipe` and presets, but only for what the page can
+reproduce exactly: one shader layer at blend normal and full opacity, no masks, bevels, image channels, loop text,
+audio or beat grid. Anything else is refused with the reason. Presets carry post passes (grain, posterize, vignette
+...), which the page does not run: `--drop-post` exports the loop without them.
 
 ## Presets
 
