@@ -9,6 +9,7 @@
     funkbox loop fits   my-canvas.mp4 --target canvas       (check a finished file against a target, and its seam)
     funkbox loop extend loop.mp4 --minutes 60 --audio mix.mp3 -o long.mp4   (repeat a seamless loop, no re-encode)
     funkbox loop rig    --out rig-out                       (render the fixed quality-rig set; fill in rig-out/scores.csv)
+    funkbox loop export-html --shader x.frag -o loop.html     (the loop as one web page that plays it live, WebGL2)
     funkbox loop write-shader --ports                       (rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag)
 
 A loop comes from one of: ``--recipe r.json`` (v2 recipe, or a funk v1 sidecar), ``--shader x.frag``, or a
@@ -499,6 +500,21 @@ def cmd_rig(args) -> int:
     return run_rig(Path(args.out), size=args.size, seconds=args.seconds, fps=args.fps)
 
 
+def cmd_export_html(args) -> int:
+    from funkbox.loops.webexport import export_html
+
+    rec, label = _build_recipe(args)
+    out = Path(args.out) if args.out else _default_out() / f"{args.name or label}.html"
+    try:
+        path = export_html(rec, out, title=args.name or label, drop_post=args.drop_post)
+    except ValueError as e:
+        _err(str(e))
+        return 1
+    st = rec.settings
+    print(f"{path}: one {st.seconds:g} s loop, played live with WebGL2 at the page's size (open it in a browser)")
+    return 0
+
+
 def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False) -> None:
     p.add_argument("--preset", default="liquid-disco", help="a named look (see: loop list)")
     p.add_argument("--random", action="store_true", help="a whole random look from --seed")
@@ -529,7 +545,7 @@ def add_cli(sub) -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     lsub = ap.add_subparsers(
-        dest="verb", required=True, metavar="{list,render,still,sheet,check,fits,extend,write-shader,rig}"
+        dest="verb", required=True, metavar="{list,render,still,sheet,check,fits,extend,export-html,write-shader,rig}"
     )
     lsub.add_parser("list", help="presets, shaders, palettes, blend modes").set_defaults(fn=cmd_list)
 
@@ -636,6 +652,17 @@ def add_cli(sub) -> None:
     g.add_argument("--seconds", type=float)
     g.add_argument("--fps", type=int)
     g.set_defaults(fn=cmd_rig)
+
+    eh = lsub.add_parser(
+        "export-html",
+        help="write the loop as one self-contained .html page that plays it live (WebGL2), at any size",
+    )
+    _add_source_args(eh)
+    eh.add_argument("--seconds", type=float, help="loop length (default: the recipe's)")
+    eh.add_argument("--drop-post", action="store_true", help="leave post passes out instead of refusing the loop")
+    eh.add_argument("--name", help="page title and default file name")
+    eh.add_argument("-o", "--out", help="output .html (default: $FUNK_OUT/<name>.html)")
+    eh.set_defaults(fn=cmd_export_html)
 
     w = lsub.add_parser("write-shader", help="compile, loop-check and save shaders/NAME.frag (or --ports)")
     w.add_argument("name", nargs="?")
