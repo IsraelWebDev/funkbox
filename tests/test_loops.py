@@ -131,3 +131,12 @@ def test_mcp_render_path_records_ok_and_skipped_for_audio(gl, tmp_path, monkeypa
     side = _sidecar(res)
     assert side["loop_check"] == {"status": "skipped", "reason": "audio"}
     assert load_recipe(res.paths["json"]).settings.audio  # still loads
+
+
+def test_parse_palettes_keeps_order_drops_repeats_and_names_unknowns():
+    assert presets.parse_palettes("ice, gold,ice") == ["ice", "gold"]
+    assert presets.parse_palettes("all") == sorted(presets.PALETTES)
+    with pytest.raises(ValueError, match="nope"):
+        presets.parse_palettes("ice,nope")
+    with pytest.raises(ValueError):
+        presets.parse_palettes(" , ")
