@@ -528,7 +528,10 @@ def _paint_attrs(prefix: str, col, defs: list[str], ids: list[int]) -> str:
     return s + (f' {prefix}-opacity="{_n(col[3] / 255)}"' if col[3] < 255 else "")
 
 
-def to_svg(groups: list[Group], W: int, H: int) -> str:
+def to_svg(groups: list[Group], W: int, H: int, anims: dict[str, str] | None = None) -> str:
+    """The display list as SVG. ``anims`` maps a layer id to SMIL elements placed inside that layer's group (the
+    animated SVG of an animated poster); the group's own attributes stay the poster's final values."""
+    anims = anims or {}
     defs: list[str] = []
     body: list[str] = []
     ids = [0]
@@ -570,7 +573,7 @@ def to_svg(groups: list[Group], W: int, H: int) -> str:
             if it.opacity < 1:
                 a += f' opacity="{_n(it.opacity)}"'
             inner.append(a + "/>")
-        body.append(f"<g{attrs}>" + "".join(inner) + "</g>")
+        body.append(f"<g{attrs}>" + anims.get(g.id, "") + "".join(inner) + "</g>")
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
         + (f"<defs>{''.join(defs)}</defs>" if defs else "")
@@ -689,9 +692,10 @@ def to_pdf(groups: list[Group], W: int, H: int, path: Path, dpi: float = 96.0) -
 
 
 # --------------------------------------------------------------------------- entry point
-def export(r, path: str | Path, base_dir: str | Path | None = None) -> dict:
+def export(r, path: str | Path, base_dir: str | Path | None = None, anims: dict[str, str] | None = None) -> dict:
     """Write the rendered poster ``r`` as .svg or .pdf (by the suffix). Returns the report
-    {"vector": [layer ids], "pixels": {layer id: why}, "warnings": [...]}."""
+    {"vector": [layer ids], "pixels": {layer id: why}, "warnings": [...]}. ``anims`` (SVG only): SMIL elements per
+    layer id, see ``to_svg``."""
     path = Path(path)
     fmt = path.suffix.lower().lstrip(".")
     if fmt not in ("svg", "pdf"):
@@ -700,7 +704,7 @@ def export(r, path: str | Path, base_dir: str | Path | None = None) -> dict:
     W, H = r.doc.width, r.doc.height
     if fmt == "svg":
         tmp = path.with_suffix(".svg.tmp")
-        tmp.write_text(to_svg(groups, W, H), encoding="utf-8")
+        tmp.write_text(to_svg(groups, W, H, anims), encoding="utf-8")
         tmp.replace(path)
     else:
         report["warnings"] += to_pdf(groups, W, H, path, dpi=getattr(r.doc, "pdf_dpi", 96.0))

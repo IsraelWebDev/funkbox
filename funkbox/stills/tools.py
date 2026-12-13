@@ -239,16 +239,18 @@ def poster_animate(
     seconds: float | None = None,
     fps: int | None = None,
     project: str = "",
+    svg: bool = False,
 ) -> list:
     """Render a poster's ``motion`` block as a video: <name>.mp4 (+ .gif), the last frame as <name>.png (the poster
     itself: animations run towards the document's values), six frames on <name>-frames.png and
-    <name>.motion_audit.json (every frame's text). motion = {seconds, fps, enter: [{layer, effect: fade|rise|drop|
+    <name>.motion_audit.json (every frame's text). ``svg`` also writes <name>.svg: the vector poster with its
+    enter effects as SMIL animation, which plays in a browser at any size (tracks stay MP4-only). motion = {seconds, fps, enter: [{layer, effect: fade|rise|drop|
     slide-left|slide-right|pop, at, dur}], tracks: {"layers.<id>.<prop>|dx|dy|scale": [[sec, value, ease?], ...]},
     loop_shaders}. ``scale`` 0.5 renders a quick draft."""
     from funkbox.stills import motion
 
     doc, base = api.load_poster(poster, project)
-    res = on_gl(motion.animate, doc, _out_dir(doc), name, base, scale, gif, seconds, fps)
+    res = on_gl(motion.animate, doc, _out_dir(doc), name, base, scale, gif, seconds, fps, svg=svg)
     lines = [f"{res.frames} frames, {res.seconds:g}s at {res.fps} fps; text exact in every frame: {res.all_exact}"]
     lines += [f"{k}: {v}" for k, v in res.paths.items()] + res.warnings
     return ["\n".join(lines), _png(res.sheet_image, 1600)]

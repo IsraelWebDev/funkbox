@@ -134,3 +134,58 @@ def test_animate_writes_a_video_the_poster_and_the_audit(tmp_path, monkeypatch):
     au = json.loads(res.paths["audit"].read_text())
     assert au["texts"] == [{"text": "MOVING, EXACT", "exact_every_frame": True}]
     assert res.paths["frames"].exists()
+
+
+def test_svg_animations_turn_entrances_into_smil():
+    d = doc(
+        {
+            "seconds": 2,
+            "enter": [
+                {"layer": "t", "effect": "rise", "at": 0.5, "dur": 0.5},
+                {"layer": "dot", "effect": "pop", "at": 0, "dur": 1},
+            ],
+            "tracks": {"layers.t.letter_spacing": [[0, 0.3], [2, 0.0001]]},
+        }
+    )
+    anims, warns = motion.svg_animations(d, 320, 240)
+    assert set(anims) == {"t", "dot"}
+    # rise: hidden and 6 % of the height lower until 0.5 s, eased in by 1 s, then held (of 2 s)
+    assert 'attributeName="opacity" values="0;0;1;1" keyTimes="0;0.25;0.5;1"' in anims["t"]
+    assert 'type="translate" additive="sum" values="0 14.4;0 14.4;0 0;0 0"' in anims["t"]
+    assert f'keySplines="0 0 1 1;{motion.SVG_EASE};0 0 1 1" dur="2s" fill="freeze"' in anims["t"]
+    # pop from 60 % about the dot's centre (0.5, 0.435 of 320 x 240), starting at once
+    assert 'type="translate" additive="sum" values="64 41.76;0 0;0 0" keyTimes="0;0.5;1"' in anims["dot"]
+    assert 'type="scale" additive="sum" values="0.6;1;1"' in anims["dot"]
+    assert any("tracks are only in the MP4" in w for w in warns)
+
+
+def test_svg_animations_keep_opacity_and_name_layers_in_groups():
+    d = doc({"seconds": 1, "enter": [{"layer": "inner", "effect": "fade", "at": 0, "dur": 1}]})
+    d["layers"].append({"id": "grp", "type": "group", "layers": [dict(d["layers"][1], id="inner")]})
+    assert motion.check(d) == []
+    anims, warns = motion.svg_animations(d, 320, 240)
+    assert anims == {} and any("'inner' is inside a group" in w for w in warns)
+    d = doc({"seconds": 1, "enter": [{"layer": "dot", "effect": "fade", "at": 0, "dur": 1}]})
+    d["layers"][1]["opacity"] = 0.5
+    anims, _ = motion.svg_animations(d, 320, 240)
+    assert anims["dot"].startswith('<animate attributeName="opacity" values="0;0.5" keyTimes="0;1"')
+
+
+def test_animate_writes_an_animated_svg_whose_static_view_is_the_poster(tmp_path, monkeypatch):
+    import xml.etree.ElementTree as ET
+
+    monkeypatch.setenv("FUNK_OUT", str(tmp_path))
+    d = doc({"seconds": 1, "fps": 4, "enter": [{"layer": "t", "effect": "slide-left", "at": 0.2, "dur": 0.5}]})
+    res = motion.animate(d, tmp_path, "m", svg=True)
+    assert res.all_exact and res.paths["svg"].exists()
+    ns = "{http://www.w3.org/2000/svg}"
+    root = ET.parse(res.paths["svg"]).getroot()
+    groups = {g.get("id"): g for g in root.iter(f"{ns}g")}
+    t = groups["t"]
+    assert t.get("opacity") is None and t.get("transform") is None  # without SMIL: the poster as it ends
+    kinds = [(c.tag.replace(ns, ""), c.get("type")) for c in t if c.tag != f"{ns}path"]
+    assert kinds == [("animate", None), ("animateTransform", "translate")]
+    assert t.find(f"{ns}animateTransform").get("values") == "38.4 0;38.4 0;0 0;0 0"
+    assert not list(groups["dot"].iter(f"{ns}animate")) and t.findall(f"{ns}path")  # text as outlines
+    without = motion.animate(d, tmp_path, "plain")
+    assert "svg" not in without.paths

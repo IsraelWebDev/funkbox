@@ -29,7 +29,7 @@ python -m funkbox poster export-ora examples/stills/glowmop_poster.poster.json  
 | `poster_export_ora(poster, name)` | the poster as a layered OpenRaster file plus the PNG |
 | `poster_sizes(poster, sizes, name, fit_to, formats)` | the same poster for other canvases (`story`, `landscape`, ... or `{name, width, height, set}`), each with its own text audit, plus a sheet |
 | `image_trace(path, name, colors, palette, smooth, tolerance, lift_text, max_letter, texts, font)` | a picture traced into a vector SVG of flat colours (`out/traces/<name>.svg`), with a fidelity score; place it as an `svg` layer. `lift_text` takes the lettering out and returns its lines; with `texts` also a starter poster with live text |
-| `poster_animate(poster, name, scale, gif)` | the poster's `motion` block as `<name>.mp4` (+ GIF), the last frame (the poster) as PNG, six frames on a strip and a per-frame text audit |
+| `poster_animate(poster, name, scale, gif, svg)` | the poster's `motion` block as `<name>.mp4` (+ GIF, + an animated SVG of its entrances), the last frame (the poster) as PNG, six frames on a strip and a per-frame text audit |
 | `poster_fit(poster, reference, params, keep_inside)` | tunes the poster's numbers (positions, sizes, points) to raise its `poster_compare` score against a reference; `keep_inside` keeps words inside their part of the artwork |
 | `poster_fit_inside(poster, specs)` | sizes and places text layers so their words fit inside a bar, plate or label of the artwork, as large as fits, with a margin |
 | `poster_compare(candidate, reference, name, fit)` | scores a render (picture or poster) against a reference picture: overall, structure, colour, layout (0..100), the most different regions of a 4x4 grid, unmatched reference colours, and a candidate / reference / heat-map sheet |
@@ -226,6 +226,11 @@ for text, shape, svg, product, image and group layers. Keyframes are `[seconds, 
 one full loop over the video (`loop_shaders`). Layers that do not change between frames are drawn once and reused.
 Text is never typed out letter by letter: every frame draws the whole approved text and is audited
 (`<name>.motion_audit.json`). Use `scale: 0.5` for a fast draft.
+
+**Animated SVG.** `--svg` (MCP: `svg: true`) also writes `<name>.svg`: the poster as vectors (see SVG and PDF) with
+each `enter` effect as SMIL animation on its layer, the same timing and a matching ease-out. It plays once in a
+browser and holds on the poster, at any size, in one file; a viewer without SMIL shows the poster itself. `tracks`,
+shader motion and entrances of layers inside a group stay in the MP4 only (the warnings name them).
 
 ## One poster, many sizes
 
