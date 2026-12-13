@@ -167,3 +167,91 @@ def test_the_mcp_tool_and_the_cli_take_the_prompt(work, monkeypatch):
         main(["video", "transcribe", str(FIXTURE), "--model", "tiny", "--language", "en", "--prompt", "fillers"]) == 0
     )
     assert seen == ["fillers", None, "fillers"]
+
+
+def _w(text, start, end):
+    return {"text": text, "start": start, "end": end, "prob": 0.9}
+
+
+HEARD = [_w("Meet", 2.98, 3.2), _w("Glomop", 3.2, 3.7), _w("Deep", 3.7, 4.0), _w("Clean.", 4.0, 5.06),
+         _w("Safe", 15.23, 15.6), _w("for", 15.6, 15.8), _w("wool,", 15.8, 16.3), _w("kids", 16.5, 16.9),
+         _w("and", 16.9, 17.1), _w("pores.", 17.6, 18.21)]  # fmt: skip
+
+
+def test_a_script_that_was_read_word_for_word_has_no_differences():
+    assert tr.check_script(HEARD, "Meet GLOWMOP Deep Clean.") != []
+    assert tr.check_script(HEARD[:1] + HEARD[2:4], "meet deep clean") == []  # case and punctuation do not count
+    assert tr.tokens("What’s hiding?") == ["what's", "hiding"]  # a curly apostrophe is the same word
+
+
+def test_a_word_heard_differently_is_listed_with_its_time():
+    diffs = tr.check_script(HEARD, "Meet GLOWMOP Deep Clean. Safe for wool, kids and paws.")
+    assert diffs == [
+        {"kind": "changed", "script": "glowmop", "heard": "glomop", "start": 3.2, "end": 3.7},
+        {"kind": "changed", "script": "paws", "heard": "pores", "start": 17.6, "end": 18.21},
+    ]
+    assert tr.describe(diffs[1]) == '17.60s heard "pores", script "paws"'
+
+
+def test_script_words_not_heard_and_extra_words_heard_are_listed():
+    missing = tr.check_script(HEARD[4:], "Safe for wool, kids, pets and pores.")
+    assert missing == [{"kind": "not heard", "script": "pets", "heard": "", "start": 16.9, "end": 16.9}]
+    assert tr.describe(missing[0]) == '16.90s not heard: script "pets"'
+    extra = tr.check_script(HEARD[4:], "Safe for wool and pores.")
+    assert extra == [{"kind": "extra", "script": "", "heard": "kids", "start": 16.5, "end": 16.9}]
+    assert "not in the script" in tr.describe(extra[0])
+    tail = tr.check_script(HEARD[:4], "Meet Glomop Deep Clean. Today.")
+    assert tail == [{"kind": "not heard", "script": "today", "heard": "", "start": 5.06, "end": 5.06}]
+
+
+def test_a_script_check_file_is_written_next_to_the_words(work, monkeypatch):
+    class Model:
+        def transcribe(self, src, **kwargs):
+            from types import SimpleNamespace as NS
+
+            ws = [NS(word=" " + w["text"], start=w["start"], end=w["end"], probability=0.9) for w in HEARD[4:]]
+            return iter([NS(text=" Safe for wool, kids and pores.", start=15.23, end=18.21, words=ws)]), NS(
+                language="en"
+            )
+
+    monkeypatch.setattr(tr, "_load", lambda model: Model())
+    script = work / "script.txt"
+    script.write_text("Safe for wool, kids and paws.\n", encoding="utf-8")
+    res = tr.transcribe(FIXTURE, model="tiny", language="en", out_dir=work, name="ad", script=script)
+    assert res.script_check.name == "ad.script-check.json" and res.script_check.parent == res.path.parent
+    data = json.loads(res.script_check.read_text(encoding="utf-8"))
+    assert data["script"] == "script.txt" and data["ok"] is False
+    assert data["words_in_script"] == 6 and data["words_heard"] == 6
+    assert [d["heard"] for d in data["differences"]] == ["pores"]
+    assert 'heard "pores", script "paws"' in res.text() and "script: 1 difference" in res.text()
+    script.write_text("Safe for wool, kids and pores.", encoding="utf-8")
+    again = tr.transcribe(FIXTURE, model="tiny", language="en", out_dir=work, name="ad", script=script)
+    assert again.script_check.name == "ad-2.script-check.json" and again.differences == []
+    assert "script: matches every word" in again.text()
+    plain = tr.transcribe(FIXTURE, model="tiny", language="en", out_dir=work, name="plain")
+    assert plain.script_check is None and "script" not in plain.text()
+
+
+def test_a_missing_or_empty_script_is_refused_before_the_model_loads(work, monkeypatch):
+    monkeypatch.setattr(tr, "_load", lambda model: pytest.fail("the model must not load"))
+    with pytest.raises(VideoError, match="is not a file"):
+        tr.transcribe(FIXTURE, model="tiny", out_dir=work, script=work / "nope.txt")
+    (work / "empty.txt").write_text(" ... \n", encoding="utf-8")
+    with pytest.raises(VideoError, match="has no words"):
+        tr.transcribe(FIXTURE, model="tiny", out_dir=work, script=work / "empty.txt")
+
+
+def test_the_mcp_tool_and_the_cli_take_the_script(work, monkeypatch, capsys):
+    from funkbox.video import tools
+
+    monkeypatch.setattr(tr, "_load", lambda model: _FakeModel())
+    script = work / "s.txt"
+    script.write_text("um", encoding="utf-8")
+    out = tools.video_transcribe(str(FIXTURE), language="en", model="tiny", name="mcp", script=str(script))
+    assert "script: matches every word" in out[0] and "script check: " in out[0]
+    from funkbox.cli import main
+
+    assert (
+        main(["video", "transcribe", str(FIXTURE), "--model", "tiny", "--language", "en", "--script", str(script)]) == 0
+    )
+    assert "script check: " in capsys.readouterr().out

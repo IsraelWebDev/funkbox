@@ -157,7 +157,9 @@ def video_import(folder: str) -> str:
 
 
 @safe
-def video_transcribe(path: str, language: str = "", model: str = "", name: str = "", prompt: str = "") -> list:
+def video_transcribe(
+    path: str, language: str = "", model: str = "", name: str = "", prompt: str = "", script: str = ""
+) -> list:
     """Speech to text for a video or an audio file, on this machine (no cloud). Writes every word with its start and end in seconds to
     <out>/video/<name>.words.json (the data captions and cut finders read) and the phrases to <name>.srt. ``language``:
     a code such as en or he; blank to detect. ``model``: tiny, base, small, medium or large-v3. Blank picks by language:
@@ -165,11 +167,24 @@ def video_transcribe(path: str, language: str = "", model: str = "", name: str =
     accurate and slower. The first use of a model downloads it. ``prompt``: "fillers" keeps um and uh (and the Hebrew
     filler sounds) in the transcript so video_cutplan can propose them; Whisper leaves most of them out otherwise. It
     can add a filler that was not said, so check the proposals. Any other text is passed to the model as a first
-    prompt (names, spellings). Never overwrites."""
+    prompt (names, spellings). ``script``: a text file with what was read aloud; each place the speech and the script
+    disagree (a word heard differently, a script word not heard, an extra word) is listed with its time and written to
+    <name>.script-check.json, so a misread line can be re-recorded or a misheard name passed as ``prompt``.
+    Never overwrites."""
     from funkbox.video import transcribe as tr
 
-    res = tr.transcribe(_abs(path), language=language or None, model=model or None, name=name, prompt=prompt or None)
-    return [f"{res.text()}\nwords: {res.path}\nsrt: {res.srt}"]
+    res = tr.transcribe(
+        _abs(path),
+        language=language or None,
+        model=model or None,
+        name=name,
+        prompt=prompt or None,
+        script=_abs(script) if script else None,
+    )
+    return [
+        f"{res.text()}\nwords: {res.path}\nsrt: {res.srt}"
+        + (f"\nscript check: {res.script_check}" if res.script_check else "")
+    ]
 
 
 def _fillers(spec: str) -> tuple[str, ...]:
@@ -302,9 +317,17 @@ def cmd_transcribe(a) -> int:
     from funkbox.video import transcribe as tr
 
     res = tr.transcribe(
-        _abs(a.path), language=a.language, model=a.model, out_dir=a.out, name=a.name or "", prompt=a.prompt
+        _abs(a.path),
+        language=a.language,
+        model=a.model,
+        out_dir=a.out,
+        name=a.name or "",
+        prompt=a.prompt,
+        script=_abs(a.script) if a.script else None,
     )
     print(f"{res.text()}\nwords: {res.path}\nsrt: {res.srt}")
+    if res.script_check:
+        print(f"script check: {res.script_check}")
     return 0
 
 
@@ -437,6 +460,11 @@ def add_cli(sub) -> None:
         "--prompt",
         default=None,
         help='"fillers" keeps um and uh in the transcript (for cutplan --fillers); other text is a first prompt',
+    )
+    p.add_argument(
+        "--script",
+        default=None,
+        help="a text file with what was read aloud: lists where the speech and the script differ, with times",
     )
     p.add_argument("--out")
     p.add_argument("--name")

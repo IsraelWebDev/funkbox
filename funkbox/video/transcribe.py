@@ -3,7 +3,10 @@
     transcribe("talk.mp4", language="he") -> Transcript(path=talk.words.json, srt=talk.srt, words=[...])
 
 Writes two files next to each other: ``<name>.words.json`` (every word with its start and end in seconds, the data the
-caption, retake and pause steps read) and ``<name>.srt`` (one line per phrase, for players and review).
+caption, retake and pause steps read) and ``<name>.srt`` (one line per phrase, for players and review). Given the
+script that was read aloud, it also writes ``<name>.script-check.json``: each place where the speech and the script
+disagree (a word heard differently, a script word not heard, a word heard that the script does not have), with its
+time, so a misread line can be re-recorded or a misheard name passed as ``prompt``.
 
 Nothing leaves the machine: the model runs on the CPU. The first use of a model downloads it from Hugging Face into
 the usual cache. ``tiny`` is about 75 MB, ``small`` about 480 MB and ``large-v3`` about 3 GB.
@@ -11,7 +14,9 @@ the usual cache. ``tiny`` is about 75 MB, ``small`` about 480 MB and ``large-v3`
 
 from __future__ import annotations
 
+import difflib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +44,8 @@ class Transcript:
     language: str
     duration: float
     words: list[dict] = field(default_factory=list)
+    script_check: Path | None = None  # <name>.script-check.json, when a script was given
+    differences: list[dict] = field(default_factory=list)
 
     def text(self) -> str:
         avg = sum(w["prob"] for w in self.words) / len(self.words) if self.words else 0.0
@@ -48,6 +55,10 @@ class Transcript:
         )
         if self.language == "he" and self.model != HEBREW_MODEL:
             out += f"\nHebrew is much more accurate on {HEBREW_MODEL}: rerun with model={HEBREW_MODEL} for captions."
+        if self.script_check is not None:
+            n = len(self.differences)
+            out += "\nscript: matches every word" if not n else f"\nscript: {n} difference{'s' * (n != 1)}"
+            out += "".join(f"\n  {describe(d)}" for d in self.differences)
         return out
 
 
@@ -58,6 +69,59 @@ def srt_time(t: float) -> str:
     m, ms = divmod(ms, 60_000)
     s, ms = divmod(ms, 1000)
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+_TOKEN = re.compile(r"[\w']+")
+
+
+def tokens(text: str) -> list[str]:
+    """Words for comparing speech with a script: lower case, punctuation dropped, apostrophes kept ("what's")."""
+    return [t.strip("'") for t in _TOKEN.findall(text.lower().replace("\u2019", "'")) if t.strip("'")]
+
+
+def check_script(words: list[dict], script: str) -> list[dict]:
+    """Where the heard ``words`` (from a words.json) and the ``script`` text disagree, in order. Each difference is
+    {"kind": "changed" | "not heard" | "extra", "script": <script words>, "heard": <heard words>, "start", "end"}:
+    "changed" when the speech has other words in that place, "not heard" when script words have no speech (its time
+    is the gap where they belong), "extra" when words were heard that the script does not have. Empty when every
+    word matches."""
+    heard = [(t, w) for w in words for t in tokens(w["text"])]
+    said = [t for t, _ in heard]
+    wrote = tokens(script)
+    out = []
+    for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, wrote, said, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if b1 > b0:
+            start, end = heard[b0][1]["start"], heard[b1 - 1][1]["end"]
+        else:  # nothing heard here: the gap between the neighbouring heard words
+            start = heard[b0 - 1][1]["end"] if b0 else 0.0
+            end = heard[b0][1]["start"] if b0 < len(heard) else start
+        kind = {"replace": "changed", "delete": "not heard", "insert": "extra"}[op]
+        out.append(
+            {"kind": kind, "script": " ".join(wrote[a0:a1]), "heard": " ".join(said[b0:b1]), "start": start, "end": end}
+        )
+    return out
+
+
+def describe(d: dict) -> str:
+    """One difference as a line: '17.60s heard "pores", script "paws"'."""
+    at = f"{d['start']:.2f}s"
+    if d["kind"] == "changed":
+        return f'{at} heard "{d["heard"]}", script "{d["script"]}"'
+    if d["kind"] == "not heard":
+        return f'{at} not heard: script "{d["script"]}"'
+    return f'{at} heard "{d["heard"]}", not in the script'
+
+
+def _read_script(script) -> tuple[Path, str]:
+    p = Path(script).expanduser()
+    if not p.is_file():
+        raise VideoError(f"script: {script} is not a file (give a text file with the words that were read aloud)")
+    text = p.read_text(encoding="utf-8")
+    if not tokens(text):
+        raise VideoError(f"script: {p.name} has no words")
+    return p, text
 
 
 def _load(model: str):
@@ -127,13 +191,16 @@ def words_in(path, language=None, model=None) -> list[dict]:
     return _recognise(src, language, model)[1]
 
 
-def transcribe(path, language=None, model=None, out_dir=None, name="", prompt=None) -> Transcript:
+def transcribe(path, language=None, model=None, out_dir=None, name="", prompt=None, script=None) -> Transcript:
     """Transcribe the speech in a video or an audio file. ``language`` is a code such as ``en`` or ``he``; left out, it
     is detected. ``model`` is one of MODELS; left out, it follows the language (see default_model). ``prompt`` is a
     first prompt for the model: ``fillers`` keeps um and uh in the transcript (see FILLER_PROMPTS), any other text is
-    passed as given (names, spellings). The words.json records it. Never overwrites: a name that exists gets -2, -3 ..."""
+    passed as given (names, spellings). The words.json records it. ``script`` is a text file with what was read aloud:
+    the differences between it and the speech go to ``<name>.script-check.json`` (see check_script). Never overwrites:
+    a name that exists gets -2, -3 ..."""
     model = model or default_model(language)
     _check(model, language)
+    script_file, script_text = _read_script(script) if script else (None, "")
     src = _src(path)
     dur = duration_of(src)  # refuses a file ffmpeg cannot read, before the model loads
     first = resolve_prompt(prompt, language)
@@ -153,4 +220,23 @@ def transcribe(path, language=None, model=None, out_dir=None, name="", prompt=No
         "".join(f"{i}\n{srt_time(a)} --> {srt_time(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(phrases, 1)),
         encoding="utf-8",
     )
-    return Transcript(out, srt, model, lang, dur, words)
+    if script_file is None:
+        return Transcript(out, srt, model, lang, dur, words)
+    diffs = check_script(words, script_text)
+    check = out.with_name(out.name[: -len(".words.json")] + ".script-check.json")
+    check.write_text(
+        json.dumps(
+            {
+                "source": src.name,
+                "script": script_file.name,
+                "words_in_script": len(tokens(script_text)),
+                "words_heard": sum(len(tokens(w["text"])) for w in words),
+                "ok": not diffs,
+                "differences": diffs,
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
+    return Transcript(out, srt, model, lang, dur, words, check, diffs)
