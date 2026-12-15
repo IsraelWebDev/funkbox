@@ -239,6 +239,19 @@ pin as `[x, y]`; a clip where nothing changes stays centred, with a warning. `fi
 copy of the same frame). On video, `speed: 2` plays twice as fast and `speed: [1, 3]` ramps from 1x to 3x over the
 shot; `validate` warns when a clip runs out before its shot ends (its last frame is held unless `loop` is set).
 
+**Hiding a region (`hide`).** A generated picture or clip whose lettering came out garbled (a sign, a label, a
+screen) can still be used: `"hide": [[x, y, w, h], ...]` (fractions of the source, like a `frame` rect) blurs each
+region beyond reading before framing, motion and captions, keeping its colours so it sits in the picture. Put the
+real words on top as a caption, which the text audit checks exactly; the audit also lists every hidden region under
+`hidden` (shot id and rects), so a reviewer can see what was covered. Images and video only; `validate` rejects a rect
+that leaves the source. Unlike framing, this does change the pixels inside the rect, and only there. The timeline
+export (`fcpxml`) does not carry it and says so in its notes.
+
+```json
+{"id": "storefront", "duration": "beats:4", "source": {"image": "shots/street.jpg", "hide": [[0.18, 0.10, 0.64, 0.12]]},
+ "caption": {"copy_id": "shop_name", "anchor": "top"}}
+```
+
 **Finding the rect (`funkbox reel activity`).** `python -m funkbox reel activity clips/screen.mp4 --trim 2 10` samples
 the clip (4 frames a second, small and grey), finds the pixels that change, and prints their bounding box as
 `[x, y, w, h]` source fractions, ready to paste as a `frame` motion's `to` (or its centre as `focus`). On a wide screen

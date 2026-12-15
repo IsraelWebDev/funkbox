@@ -258,6 +258,7 @@ def needs_windowing(source: Source, motion: Motion) -> bool:
         motion.type in ("frame", "kenburns")
         or source.speed != (1.0, 1.0)
         or source.focus is not None
+        or bool(source.hide)
         or (source.fit == "contain" and source.pad != "#000000")
     )
 
@@ -268,3 +269,22 @@ def needs_windowing_image(source: Source, motion: Motion) -> bool:
     if source.kind != "image" or motion.type == "parallax":
         return False
     return motion.type == "frame" or source.focus is not None or (source.fit == "contain" and source.pad != "#000000")
+
+
+def hide_regions(im, rects) -> Image.Image:
+    """``im`` (PIL image or HxWx3 array) with each [x, y, w, h] rect (fractions) blurred beyond reading: the region
+    is pixelated to blocks of about 1/12 of its shorter side, then softened, so lettering cannot be read but the
+    colours still sit in the picture. Returns a new RGB PIL image; pixels outside the rects are untouched."""
+    out = (im if isinstance(im, Image.Image) else Image.fromarray(np.asarray(im))).convert("RGB").copy()
+    W, H = out.size
+    for x, y, w, h in rects:
+        x0, y0 = max(0, int(x * W)), max(0, int(y * H))
+        x1, y1 = min(W, max(x0 + 1, round((x + w) * W))), min(H, max(y0 + 1, round((y + h) * H)))
+        box = (x0, y0, x1, y1)
+        reg = out.crop(box)
+        rw, rh = reg.size
+        block = max(2, min(rw, rh) // 12)
+        small = reg.resize((max(1, rw // block), max(1, rh // block)), Image.BOX)
+        reg = small.resize((rw, rh), Image.BILINEAR).filter(ImageFilter.GaussianBlur(max(1.0, block / 2)))
+        out.paste(reg, box)
+    return out
