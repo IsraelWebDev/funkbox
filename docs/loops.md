@@ -160,6 +160,27 @@ values keep precision, and the tunnel's `sign()` edges are nudged off the exact 
 Loops are a base layer: point another MCP app's read root at the output folder, or use `poster_*` and `image_edit`
 (see [stills.md](stills.md)) for layout, typography and compositing.
 
+## Importing a study from a shader collection
+
+`funkbox loop import-glsl STUDY.glsl --period 3` takes one numbered study from a WebGL2 collection (its own `main`,
+`uResolution` and `uTime`, an `out vec4` colour) and saves it as a loop shader. Example: the mating-screw study from
+[gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT):
+
+```bash
+python -m funkbox loop import-glsl path/to/glsl-studies/mechanical/lib/01_mating_screw_threads.glsl --period 3
+```
+
+- `--period` is the study's own time cycle in seconds. The loop clock is `uTime = iLoop * period`, so one loop is one
+  cycle of the study, and the loop check then decides whether it repeats.
+- The rewrite is small and printed as it runs: the version and precision lines go, funkbox's uniforms become its
+  macros, `main` becomes `study_main` called from a `mainImage`, and the study's own colour output is `fragColor`.
+  Uniforms funkbox does not provide (for example `uOpen`, `uCamMode`) stay declared and read as zero.
+- The result is compiled and loop-checked, and saved as `shaders/NAME.frag` with an attribution header. Its
+  repository's `LICENSE`, `THIRD_PARTY_NOTICES.md` and `credit.md` are copied to `shaders/licenses/REPO/`. The
+  importer finds the licence by looking above the study, or take `--licenses DIR`.
+- Refused, with the reason: library modules with no `main` (import the study that includes them), Shadertoy files
+  with `mainImage`, and files with `#include`. Slow studies can take a while to check: `--no-check` saves without it.
+
 ## Adding an effect
 
 Write a shader (`funkbox loop write-shader NAME --file x.frag`, or the `loop_write_shader` tool):

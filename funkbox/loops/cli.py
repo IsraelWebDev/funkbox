@@ -1,4 +1,4 @@
-"""``funkbox loop``: seamless shader loops. list | render | still | sheet | check | write-shader.
+"""``funkbox loop``: seamless shader loops. list | render | still | sheet | check | write-shader | import-glsl.
 
     funkbox loop list
     funkbox loop render --preset liquid-disco --text FUNK --set kaleido=8 --seconds 4
@@ -11,6 +11,7 @@
     funkbox loop rig    --out rig-out                       (render the fixed quality-rig set; fill in rig-out/scores.csv)
     funkbox loop export-html --shader x.frag -o loop.html     (the loop as one web page that plays it live, WebGL2)
     funkbox loop write-shader --ports                       (rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag)
+    funkbox loop import-glsl STUDY.glsl --period 3          (a numbered study from a MIT shader collection, with its licence)
 
 A loop comes from one of: ``--recipe r.json`` (v2 recipe, or a funk v1 sidecar), ``--shader x.frag``, or a
 named look (``--preset NAME``, default liquid-disco, or ``--random`` for a whole random look from ``--seed``).
@@ -168,6 +169,83 @@ def cmd_write_shader(args) -> int:
     existed = dest.exists()
     dest.write_text(source, encoding="utf-8", newline="\n")
     print(f"{'overwrote' if existed else 'saved'} {dest}")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# import-glsl
+# --------------------------------------------------------------------------- #
+_LICENCE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md", "credit.md")
+
+
+def _study_root(src: Path) -> Path | None:
+    """The nearest folder above ``src`` that holds the project's LICENSE (the study's repository root)."""
+    for d in [src.resolve().parent, *src.resolve().parents]:
+        if (d / "LICENSE").is_file():
+            return d
+    return None
+
+
+def cmd_import_glsl(args) -> int:
+    import re
+
+    from funkbox.loops import glsl_import
+
+    src = Path(args.src)
+    if not src.is_file():
+        raise UsageError(f"no such file: {src}")
+    root = Path(args.licenses).resolve() if args.licenses else _study_root(src)
+    if root is None or not (root / "LICENSE").is_file():
+        raise UsageError("no LICENSE found above the study: give --licenses DIR (the source repository's root)")
+    name = args.name or re.sub(r"[^a-z0-9_]+", "_", src.stem.lower()).strip("_")
+    if not re.match(r"^[a-z0-9_\-]{1,40}$", name):
+        raise UsageError(f"bad shader name {name!r}: use 1-40 chars of a-z 0-9 _ - (give --name)")
+    licence_text = (root / "LICENSE").read_text(encoding="utf-8")
+    holder = re.search(r"Copyright \(c\)[^\n]*", licence_text)
+    licence = "MIT, " + (holder.group(0).strip() if holder else "see LICENSE")
+    try:
+        label = src.resolve().relative_to(root).as_posix()
+    except ValueError:
+        label = src.name
+    try:
+        imp = glsl_import.rewrite(
+            src.read_text(encoding="utf-8-sig"), source=label, period=args.period, licence=licence
+        )
+    except glsl_import.NotAStudy as e:
+        _err(f"{src}: {e}")
+        return 1
+    for n in imp.notes:
+        print(f"  {n}")
+    source = imp.text
+    from funkbox.gl.context import create_context
+    from funkbox.gl.loopcheck import validate_loop
+    from funkbox.gl.recipe import Layer, Recipe2, Settings2
+    from funkbox.gl.shader import ShaderSource
+
+    res = ShaderSource(source, name=name).compile(create_context())
+    if not res.ok:
+        for e in res.errors:
+            _err(f"{src} (rewritten): line {e['line'] or '?'}: {e['message']}")
+        _err("not saved")
+        return 1
+    if not args.no_check:
+        rep = validate_loop(
+            Recipe2(settings=Settings2(width=160, height=160, seed=1), palette="vapor", layers=[Layer(source=source)]),
+            size=160,
+        )
+        print(f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason}")
+        if not rep.ok:
+            _err("not saved: it does not loop over one period; check --period against the study's own cycle")
+            return 1
+    d = _shaders_dir()
+    lic = d / "licenses" / root.name
+    lic.mkdir(parents=True, exist_ok=True)
+    for f in _LICENCE_FILES:
+        if (root / f).is_file():
+            (lic / f).write_text((root / f).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    dest = d / f"{name}.frag"
+    dest.write_text(source, encoding="utf-8", newline="\n")
+    print(f"saved {dest}  (licence and notices: {lic})")
     return 0
 
 
@@ -686,3 +764,15 @@ def add_cli(sub) -> None:
     w.add_argument("--no-check", action="store_true")
     w.add_argument("--ports", action="store_true", help="rewrite shaders/{plasma,moire,warp,tunnel,blobs,rings}.frag")
     w.set_defaults(fn=cmd_write_shader)
+    im = lsub.add_parser(
+        "import-glsl",
+        help="import one numbered study (e.g. gokayfem/glsl-studies, MIT) as a loop shader, with its licence",
+    )
+    im.add_argument("src", help="the study's .glsl file (a numbered study with its own main)")
+    im.add_argument("--name", help="shader name (default: the file name)")
+    im.add_argument("--period", type=float, default=3.0, help="the study's own time cycle in seconds (default 3)")
+    im.add_argument(
+        "--licenses", help="the source repository's root, for LICENSE and the notices (default: found above SRC)"
+    )
+    im.add_argument("--no-check", action="store_true", help="save without the loop check")
+    im.set_defaults(fn=cmd_import_glsl)
