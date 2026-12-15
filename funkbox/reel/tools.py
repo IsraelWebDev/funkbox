@@ -128,6 +128,7 @@ def reel_templates() -> str:
         "caption styles: " + ", ".join(captions.list_styles()),
         "reveals: " + ", ".join(REVEALS),
         "anchors: " + ", ".join(ANCHORS),
+        'caption "fly": left|right|up|down slides the whole caption in from that frame edge over "fly_seconds" (0.1-5, default 0.6) with an ease-out, then holds; the text is unchanged',
         "motions: " + ", ".join(MOTION_TYPES) + "  (parallax needs the depth model, else Ken Burns; stills only)",
         '  frame: {"type":"frame", "to":[x,y,w,h], "from":[...], "at":[t0,t1], "ease":smooth|linear|in|out|hold}'
         '  or "keys":[{"rect":[x,y,w,h], "t":0..1 | "s":seconds, "ease":...}]; rects are fractions of the '

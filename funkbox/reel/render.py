@@ -637,7 +637,10 @@ class Renderer:
         hold = captions_mod.HOOK_SECONDS if span.index == 0 and self.hook_layout() is not None else 0.0
         t = local / self.fps - captions_mod.CAPTION_DELAY - hold  # shot 1's caption starts after the hook title
         timings = self.voice_timings(span, hold) if c.reveal == "words" else None
-        return captions_mod.render_caption(lay, c.reveal, t, span.vo_dur, span.duration, timings)
+        spr = captions_mod.render_caption(lay, c.reveal, t, span.vo_dur, span.duration, timings)
+        if spr is not None and c.fly != "none":  # slides in from an edge; the text itself is unchanged
+            spr = captions_mod.flown(spr, c.fly, t, c.fly_seconds, self.w, self.h)
+        return spr
 
     def voice_timings(self, span: ShotSpan, hold: float) -> list[tuple[float, float]] | None:
         """Word timings of a voiced shot's caption, from the transcript of its voice-over (see voice_timing). None

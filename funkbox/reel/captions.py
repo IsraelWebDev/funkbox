@@ -805,6 +805,19 @@ def _animate(arr, x, y, lay: Layout, bw: int, bh: int, m: int, t: float, anim: s
     return a, int(round(cx - (m + bw / 2) * s)), int(round(cy - (m + bh / 2) * s))
 
 
+def flown(spr: Sprite, direction: str, t: float, seconds: float, W: int, H: int) -> Sprite:
+    """``spr`` slid in from a frame edge: at ``t`` seconds after the caption starts it is ``direction`` off-frame,
+    and it reaches its place at ``seconds`` with an ease-out. Only the position moves; the pixels (the typed text)
+    are the same sprite, so the text audit and the copy lock see exactly what they saw before."""
+    if direction == "none" or spr is None:
+        return spr
+    p = min(1.0, max(0.0, t) / seconds)
+    e = 1.0 - (1.0 - p) ** 3  # ease-out cubic
+    h, w = spr.rgba.shape[:2]
+    x0, y0 = {"left": (-w, spr.y), "right": (W, spr.y), "up": (spr.x, -h), "down": (spr.x, H)}[direction]
+    return replace(spr, x=int(round(x0 + (spr.x - x0) * e)), y=int(round(y0 + (spr.y - y0) * e)))
+
+
 def render_caption(
     lay: Layout,
     reveal: str,

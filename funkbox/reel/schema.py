@@ -18,6 +18,7 @@ SAFE_AREAS = ("reels", "landscape", "none")
 MOTION_TYPES = ("none", "kenburns", "parallax", "frame")
 EASES = ("smooth", "linear", "in", "out", "hold")
 REVEALS = ("none", "typewriter", "words", "pop")
+FLY_FROM = ("none", "left", "right", "up", "down")  # a caption flies in from this edge; "none" = it stays put
 GRID_REVEALS = ("none", "sequence")  # grid source: all cells at once | one after another
 ANCHORS = ("top", "center", "bottom", "auto")  # "auto": the renderer picks from the frame (else bottom)
 TRANSITIONS = ("cut", "flash", "push", "crossfade", "zoom-punch", "auto")  # "auto": resolved per shot, see timeline
@@ -200,6 +201,8 @@ class CaptionSpec:
     reveal: str = "none"
     anchor: str = "bottom"
     highlight: tuple | None = None  # (colour, radius) of the word pill; see parse_highlight
+    fly: str = "none"  # left | right | up | down: the whole caption slides in from that frame edge, then holds
+    fly_seconds: float = 0.6  # how long the slide takes (ease-out), after the caption starts
 
 
 @dataclass
@@ -647,6 +650,8 @@ def _parse_caption(r: _R) -> CaptionSpec:
         style=r.s("style", "red-box", pattern=ID_RE) or "red-box",
         reveal=r.s("reveal", "none", REVEALS) or "none",
         anchor=r.s("anchor", "bottom", ANCHORS) or "bottom",
+        fly=r.s("fly", "none", FLY_FROM) or "none",
+        fly_seconds=r.num("fly_seconds", 0.6, lo=0.1, hi=5.0),
     )
     if r.raw("highlight", None) is not None:
         try:
