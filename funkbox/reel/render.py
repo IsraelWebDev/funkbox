@@ -1202,7 +1202,11 @@ def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
         "never_fully_typed": incomplete,
         "entries": entries,
     }
-    hidden = [{"shot": sh.id, "rects": [list(r) for r in sh.source.hide]} for sh in plan.reel.shots if sh.source.hide]
+    hidden = [
+        {"shot": sh.id, "rects": [list(r) for r in getattr(sh.source, "hide", ())]}
+        for sh in plan.reel.shots
+        if getattr(sh.source, "hide", ())
+    ]
     if hidden:  # regions blurred out of a source (source.hide), so a review can see what was covered
         doc["hidden"] = hidden
     path = out_dir / f"{name}.text_audit.json"
