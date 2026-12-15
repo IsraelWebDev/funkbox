@@ -7,7 +7,7 @@ checks every drawn string byte for byte against `copy.json`, so the motion never
 The background is a 3-second seamless loop of the mating screw threads study from
 [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT, Copyright (c) 2026 Gökay Aydoğan), imported
 with `funkbox loop import-glsl`. Its shader is `shaders/glsl_mating_screw_threads.frag` and its licence and third-party
-notices are in `shaders/licenses/glsl-studies/`. `bg_loop.mp4` is the render of that loop, 1080x1920.
+notices are in `shaders/licenses/glsl-studies/` (as `.txt`). `bg_loop.mp4` is the render of that loop, 1080x1920.
 
 ```bash
 python -m funkbox loop render --shader shaders/glsl_mating_screw_threads.frag --width 1080 --height 1920 --seconds 3 --name bg_loop

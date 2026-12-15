@@ -240,9 +240,11 @@ def cmd_import_glsl(args) -> int:
     d = _shaders_dir()
     lic = d / "licenses" / root.name
     lic.mkdir(parents=True, exist_ok=True)
-    for f in _LICENCE_FILES:
+    for f in _LICENCE_FILES:  # verbatim; .txt so their relative links to the upstream repo are not doc links here
         if (root / f).is_file():
-            (lic / f).write_text((root / f).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+            (lic / (Path(f).stem + ".txt")).write_text(
+                (root / f).read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
+            )
     dest = d / f"{name}.frag"
     dest.write_text(source, encoding="utf-8", newline="\n")
     print(f"saved {dest}  (licence and notices: {lic})")

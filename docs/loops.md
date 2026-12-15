@@ -176,7 +176,7 @@ python -m funkbox loop import-glsl path/to/glsl-studies/mechanical/lib/01_mating
   macros, `main` becomes `study_main` called from a `mainImage`, and the study's own colour output is `fragColor`.
   Uniforms funkbox does not provide (for example `uOpen`, `uCamMode`) stay declared and read as zero.
 - The result is compiled and loop-checked, and saved as `shaders/NAME.frag` with an attribution header. Its
-  repository's `LICENSE`, `THIRD_PARTY_NOTICES.md` and `credit.md` are copied to `shaders/licenses/REPO/`. The
+  repository's `LICENSE`, `THIRD_PARTY_NOTICES.md` and `credit.md` are copied verbatim to `shaders/licenses/REPO/` as `.txt`. The
   importer finds the licence by looking above the study, or take `--licenses DIR`.
 - Refused, with the reason: library modules with no `main` (import the study that includes them), Shadertoy files
   with `mainImage`, and files with `#include`. Slow studies can take a while to check: `--no-check` saves without it.

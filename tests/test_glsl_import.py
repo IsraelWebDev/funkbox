@@ -80,8 +80,8 @@ def test_import_saves_the_shader_and_its_licence(tmp_path, monkeypatch, gl):
     saved = (shaders / "ring_study.frag").read_text(encoding="utf-8")
     assert "Imported from" in saved and "demo/lib/01_ring.glsl" in saved
     lic = shaders / "licenses" / "upstream"
-    assert "Copyright (c) 2026 Test Author" in (lic / "LICENSE").read_text(encoding="utf-8")
-    assert (lic / "THIRD_PARTY_NOTICES.md").is_file()
+    assert "Copyright (c) 2026 Test Author" in (lic / "LICENSE.txt").read_text(encoding="utf-8")
+    assert (lic / "THIRD_PARTY_NOTICES.txt").is_file()
 
 
 def test_import_refuses_a_module_and_saves_nothing(tmp_path, monkeypatch):
