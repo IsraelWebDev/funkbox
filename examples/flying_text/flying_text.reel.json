@@ -7,7 +7,6 @@
     "safe_area": "reels"
   },
   "brand": {
-    "from": "bg.jpg",
     "primary": "#e0245e",
     "secondary": "#12141c",
     "text": "#ffffff",
@@ -21,25 +20,12 @@
     {
       "id": "s1",
       "source": {
-        "image": "bg.jpg"
+        "video": "bg_loop.mp4",
+        "loop": true
       },
       "duration": 3.0,
       "motion": {
-        "type": "kenburns",
-        "zoom": [
-          1.0,
-          1.12
-        ],
-        "pan": [
-          [
-            0.0,
-            0.0
-          ],
-          [
-            0.0,
-            -0.04
-          ]
-        ]
+        "type": "none"
       },
       "caption": {
         "copy_id": "hook",
@@ -53,25 +39,12 @@
     {
       "id": "s2",
       "source": {
-        "image": "bg.jpg"
+        "video": "bg_loop.mp4",
+        "loop": true
       },
       "duration": 3.0,
       "motion": {
-        "type": "kenburns",
-        "zoom": [
-          1.0,
-          1.12
-        ],
-        "pan": [
-          [
-            0.0,
-            0.0
-          ],
-          [
-            0.0,
-            -0.04
-          ]
-        ]
+        "type": "none"
       },
       "caption": {
         "copy_id": "p1",
@@ -85,25 +58,12 @@
     {
       "id": "s3",
       "source": {
-        "image": "bg.jpg"
+        "video": "bg_loop.mp4",
+        "loop": true
       },
       "duration": 3.0,
       "motion": {
-        "type": "kenburns",
-        "zoom": [
-          1.0,
-          1.12
-        ],
-        "pan": [
-          [
-            0.0,
-            0.0
-          ],
-          [
-            0.0,
-            -0.04
-          ]
-        ]
+        "type": "none"
       },
       "caption": {
         "copy_id": "p2",
@@ -117,25 +77,12 @@
     {
       "id": "s4",
       "source": {
-        "image": "bg.jpg"
+        "video": "bg_loop.mp4",
+        "loop": true
       },
       "duration": 3.0,
       "motion": {
-        "type": "kenburns",
-        "zoom": [
-          1.0,
-          1.12
-        ],
-        "pan": [
-          [
-            0.0,
-            0.0
-          ],
-          [
-            0.0,
-            -0.04
-          ]
-        ]
+        "type": "none"
       },
       "caption": {
         "copy_id": "p3",
