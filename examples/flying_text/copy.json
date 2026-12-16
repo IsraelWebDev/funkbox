@@ -1,0 +1,27 @@
+{
+  "brand_name": "funkbox",
+  "lines": {
+    "hook": {
+      "text": "שָׁלוֹם, funkbox",
+      "say": "Shalom, funkbox."
+    },
+    "p1": {
+      "text": "הטקסט נכנס מן הצד,\nובלי לשנות אות אחת."
+    },
+    "p2": {
+      "text": "בלי ענן, בלי חשבון,\nבלי מפתח API"
+    },
+    "p3": {
+      "text": "MIT · IsraelWebDev/funkbox\n3 צעדים, שמונה מתיחות"
+    },
+    "end_head": {
+      "text": "funkbox"
+    },
+    "end_sub": {
+      "text": "טקסט שנשאר מדויק"
+    },
+    "url": {
+      "text": "github.com/IsraelWebDev/funkbox"
+    }
+  }
+}
