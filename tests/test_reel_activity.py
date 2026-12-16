@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from funkbox import media
-from funkbox.reel.activity import active_mask, active_rect, active_windows, rect_of
+from funkbox.reel.activity import active_mask, active_rect, active_windows, idle_spans, idle_stretches, rect_of
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -138,3 +138,68 @@ def test_cli_windows_text_and_json(tmp_path):
     assert d["windows"][0]["focus"][0] < d["windows"][1]["focus"][0]
     r = run("--windows", "99")
     assert r.returncode != 0 and "too few" in (r.stderr + r.stdout)
+
+
+def test_idle_spans_from_samples():
+    frames = np.zeros((10, 4, 6), np.uint8)
+    frames[1, 0, 0] = 200  # moves 0->1 and 1->2, then still from sample 2 to 6
+    frames[7:, 1, 1] = 200  # moves 6->7, then still to the end (sample 9)
+    assert idle_spans(frames, fps=2, min_idle=1.0) == [(1.0, 3.0), (3.5, 4.5)]
+    assert idle_spans(frames, fps=2, min_idle=1.5) == [(1.0, 3.0)]
+    assert idle_spans(frames, fps=2, t0=10, min_idle=1.5) == [(11.0, 13.0)]
+    assert idle_spans(frames[:1], fps=2) == []
+    small = frames.copy()
+    small[1, 0, 0] = 5  # below the threshold: the whole clip is still
+    small[7:, 1, 1] = 5
+    assert idle_spans(small, fps=2, min_idle=1.0) == [(0.0, 4.5)]
+
+
+def _waiting_clip(path: Path, w=640, h=360, fps=12) -> Path:
+    """Typing for 1 s, a 2 s wait (a page loading), typing for 1 s again."""
+    rng = np.random.default_rng(3)
+    still = np.full((h, w, 3), 30, np.uint8)
+
+    def frames():
+        for i in range(4 * fps):
+            if fps <= i < 3 * fps:
+                yield still
+            else:
+                f = still.copy()
+                f[100:200, 100:300] = rng.integers(100, 255, (100, 200, 1), dtype=np.uint8)
+                yield f
+
+    media.encode(frames(), w, h, fps, path.with_suffix(""), mp4=True, gif=False, poster=False)
+    return path
+
+
+def test_idle_stretches_find_the_wait(tmp_path):
+    clip = _waiting_clip(tmp_path / "screen.mp4")
+    spans = idle_stretches(clip, fps=4)
+    assert len(spans) == 1
+    start, end = spans[0]
+    assert start == pytest.approx(1.0, abs=0.3) and end == pytest.approx(3.0, abs=0.3)
+    assert idle_stretches(clip, fps=4, min_idle=3) == []
+    assert idle_stretches(clip, trim=(2.0, 4.0), fps=4, min_idle=0.5)[0][0] == pytest.approx(2.0, abs=0.3)
+    with pytest.raises(ValueError):
+        idle_stretches(clip, min_idle=0)
+
+
+def test_cli_idle_text_and_json(tmp_path):
+    clip = _waiting_clip(tmp_path / "screen.mp4")
+    run = lambda *a: subprocess.run(  # noqa: E731
+        [sys.executable, "-m", "funkbox", "reel", "activity", str(clip), *a],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    r = run("--idle")
+    assert r.returncode == 0, r.stderr
+    assert "still for" in r.stdout and "1 still stretch(es)" in r.stdout
+    r = run("--idle", "--json")
+    assert r.returncode == 0, r.stderr
+    d = json.loads(r.stdout)
+    assert len(d["idle"]) == 1 and d["idle_seconds"] == pytest.approx(2.0, abs=0.5)
+    r = run("--idle", "--min-idle", "5")
+    assert r.returncode == 0 and "no still stretch" in r.stdout
+    r = run("--idle", "--min-idle", "0")
+    assert r.returncode != 0
