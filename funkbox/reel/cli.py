@@ -9,7 +9,7 @@ inbox/, get an ad).
     funkbox reel cutout photo.jpg -o inputs/brand/bottle.png
     funkbox reel beats music.mp3
     funkbox reel voices X.reel.json [--line hook] [--voices kokoro:af_heart,kokoro:bm_george]
-    funkbox reel activity clips/screen.mp4 [--trim 2 10]
+    funkbox reel activity clips/screen.mp4 [--trim 2 10] [--windows N | --idle]
     funkbox reel validate|storyboard|render --project glowmop
 
     funkbox project new "Glowmop"                 then put files in inbox/ (see: project shortcuts)
@@ -291,8 +291,26 @@ def cmd_voices(a) -> int:
 
 
 def cmd_activity(a) -> int:
-    from funkbox.reel.activity import active_rect, active_windows
+    from funkbox.reel.activity import active_rect, active_windows, idle_stretches
 
+    if a.idle:
+        try:
+            spans = idle_stretches(
+                a.clip, tuple(a.trim) if a.trim else None, fps=a.fps, threshold=a.threshold, min_idle=a.min_idle
+            )
+        except ValueError as e:
+            return _err(str(e))
+        total = round(sum(b - s for s, b in spans), 3)
+        if a.json:
+            print(json.dumps({"idle": [list(x) for x in spans], "idle_seconds": total}))
+            return 0
+        if not spans:
+            print(f"no still stretch of {a.min_idle:g} s or more; try a lower --min-idle or a higher --threshold")
+            return 0
+        for s, b in spans:
+            print(f"{s:7.2f}-{b:.2f}s  still for {b - s:.2f} s")
+        print(f"{len(spans)} still stretch(es), {total:.2f} s in all: trim them out, or speed-ramp through them")
+        return 0
     if a.windows:
         try:
             wins = active_windows(
@@ -679,6 +697,18 @@ def add_cli(sub) -> None:
         type=int,
         metavar="N",
         help="split the clip (or --trim) into N equal parts and print where it changes in each, in order",
+    )
+    p.add_argument(
+        "--idle",
+        action="store_true",
+        help="print the stretches where nothing changes (page loads, waits), as start-end seconds",
+    )
+    p.add_argument(
+        "--min-idle",
+        type=float,
+        default=1.0,
+        metavar="SECONDS",
+        help="with --idle: the shortest still stretch to list (default 1.0)",
     )
     p.add_argument("--json", action="store_true", help="print rect, focus, frames and changed as JSON")
     p.set_defaults(fn=cmd_activity)

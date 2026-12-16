@@ -247,7 +247,10 @@ hand. `--threshold` (grey levels, default 12) ignores smaller flicker; `--json` 
 `changed` (the fraction of the picture that changed). It only reads the clip. When the action moves (typing in one window, then
 output in another), `--windows 3` splits the clip (or the `--trim`) into three equal parts and prints where it
 changes in each, in order, with their start and end seconds (`--json`: a `windows` list): push in from one window's
-rect to the next, or split the shot at the window edges, each with its own `focus`.
+rect to the next, or split the shot at the window edges, each with its own `focus`. Screen recordings made by an agent (or
+by hand) hold still through page loads and waits: `--idle` lists each stretch of at least `--min-idle` seconds
+(default 1.0) where nothing changes, as start-end seconds with the total (`--json`: `idle` as `[start, end]` pairs and
+`idle_seconds`), so you can trim those seconds out or speed-ramp through them.
 
 **Grid sources (`"source": {"grid": ...}`).** Several clips side by side in one shot (before/after, a set of app screens),
 arriving one after another, each with a label from the copy deck:

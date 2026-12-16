@@ -8,6 +8,7 @@ no measuring by hand. It only reads the clip; nothing is written.
 
     python -m funkbox reel activity clips/screen.mp4 --trim 2 10
     python -m funkbox reel activity clips/screen.mp4 --windows 3   (where it changes in each third, in order)
+    python -m funkbox reel activity clips/screen.mp4 --idle        (the stretches where nothing changes)
 """
 
 from __future__ import annotations
@@ -139,6 +140,49 @@ def active_windows(
         Window(round(t0 + a / fps, 3), round(t0 + b / fps, 3), _activity(frames[a:b], threshold, margin))
         for a, b in zip(bounds, bounds[1:])
     ]
+
+
+def idle_spans(
+    frames: np.ndarray, fps: float, t0: float = 0.0, threshold: int = 12, min_idle: float = 1.0
+) -> list[tuple[float, float]]:
+    """The stretches of ``frames`` (sampled at ``fps``, the first at ``t0`` seconds) where no pixel's grey level moves
+    by more than ``threshold`` from one sample to the next, lasting at least ``min_idle`` seconds, as (start, end)
+    seconds in order. A stretch runs from the first still sample to the last one, so a wait that ends the clip ends
+    at its last sample."""
+    if len(frames) < 2:
+        return []
+    diff = np.abs(np.diff(frames.astype(np.int16), axis=0)) > threshold
+    still = ~diff.reshape(len(diff), -1).any(axis=1)  # still[i]: nothing moved from sample i to i + 1
+    spans, start = [], None
+    for i, s in enumerate([*still, False]):
+        if s and start is None:
+            start = i
+        elif not s and start is not None:
+            a, b = t0 + start / fps, t0 + i / fps
+            if b - a >= min_idle - 1e-9:
+                spans.append((round(a, 3), round(b, 3)))
+            start = None
+    return spans
+
+
+def idle_stretches(
+    path: str | Path,
+    trim: tuple[float, float] | None = None,
+    fps: float = 4.0,
+    threshold: int = 12,
+    min_idle: float = 1.0,
+) -> list[tuple[float, float]]:
+    """Where ``path`` (within ``trim``) holds still for ``min_idle`` seconds or more: on an agent's or a person's
+    screen recording, the page loads and waits between actions, ready to trim out or speed-ramp through. Times are
+    seconds in the clip (trim included)."""
+    if min_idle <= 0:
+        raise ValueError("min_idle must be more than 0 seconds")
+    path = Path(path)
+    info = probe_video(path)
+    w = min(SAMPLE_WIDTH, info.width) // 2 * 2
+    h = max(2, round(info.height * w / info.width) // 2 * 2)
+    frames = _gray_frames(path, trim, fps, w, h)
+    return idle_spans(frames, fps, trim[0] if trim else 0.0, threshold, min_idle)
 
 
 @lru_cache(maxsize=64)
