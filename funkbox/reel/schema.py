@@ -158,6 +158,7 @@ class Source:
     speed: tuple[float, float] = (1.0, 1.0)  # video playback speed at shot start / end (ramp)
     grid: Grid | None = None  # kind "grid" only
     mask_copy_id: str | None = None  # kind "funk2" only: the copy line that is the recipe's one text mask
+    hide: tuple[tuple[float, float, float, float], ...] = ()  # image/video: [x, y, w, h] regions blurred out
 
 
 @dataclass
@@ -472,6 +473,34 @@ def _parse_pad(r: _R, src: Source) -> None:
         src.pad = pad
 
 
+def _parse_hide(r: _R, kind: str) -> tuple[tuple[float, float, float, float], ...]:
+    """``hide``: a list of [x, y, w, h] rectangles (fractions of the source) blurred out of an image or video
+    before framing, motion and captions, e.g. a sign whose generated lettering came out garbled."""
+    v = r.raw("hide")
+    where = f"{r.path}.hide" if r.path else "hide"
+    if kind not in ("image", "video"):
+        r.errs.append(f"{where}: only an image or video source can hide a region")
+        return ()
+    if not isinstance(v, list) or not v:
+        r.errs.append(f"{where}: expected a non-empty list of [x, y, w, h] rectangles, got {v!r}")
+        return ()
+    out = []
+    for i, rect in enumerate(v):
+        if (
+            not isinstance(rect, list)
+            or len(rect) != 4
+            or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in rect)
+        ):
+            r.errs.append(f"{where}[{i}]: expected [x, y, w, h] numbers, got {rect!r}")
+            continue
+        x, y, w, h = (float(n) for n in rect)
+        if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > 1.0 + 1e-9 or y + h > 1.0 + 1e-9:
+            r.errs.append(f"{where}[{i}]: {rect!r} must lie inside the source (fractions 0-1, w and h above 0)")
+            continue
+        out.append((x, y, w, h))
+    return tuple(out)
+
+
 def _parse_source(r: _R, shot_id: str = "") -> Source:
     kinds = [k for k in ("image", "video", "color", "funk2", "grid") if r.has(k)]
     if len(kinds) != 1:
@@ -502,6 +531,8 @@ def _parse_source(r: _R, shot_id: str = "") -> Source:
         if kind != "funk2":
             r.errs.append(f"{r.path}.mask_copy_id: only a funk2 source takes a copy line as its text mask")
         src.mask_copy_id = mcid or None
+    if r.has("hide"):
+        src.hide = _parse_hide(r, kind)
     if r.has("speed"):
         sp = r.raw("speed")
         if isinstance(sp, (int, float)) and not isinstance(sp, bool):

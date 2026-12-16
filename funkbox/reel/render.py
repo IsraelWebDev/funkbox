@@ -347,7 +347,9 @@ class Renderer:
                 )
             stt.parallax_ok = d is not None
             if src.fit == "contain":
-                stt.image = self._contained(path, d)
+                stt.image = self._contained(path, d, src.hide)
+            elif src.hide:  # not cached by path: the pixels differ from the file's
+                stt.image = self.motion.upload(np.asarray(framing.hide_regions(Image.open(path), src.hide)), d)
             else:
                 stt.image = self.motion.load(path, d)
         cam = motionmod.camera(sh.motion, t, _camera_mode(sh.motion.type, stt.parallax_ok))
@@ -379,12 +381,17 @@ class Renderer:
         dur = (span.end_frame - span.start_frame) / self.fps
         idx = int(round(framing.source_time(local / self.fps, dur, src.speed) * rate))
         fr = stt.video.frame(idx)
+        if src.hide:
+            fr = np.asarray(framing.hide_regions(fr, src.hide))
         return framing.draw(fr, self._window(sh, span, local, dw, dh), self.w, self.h, src.pad)
 
     def _windowed_image(self, span: ShotSpan, sh: Shot, stt: _ShotState, local: int) -> np.ndarray:
         im = stt.extra.get("pil")
         if im is None:
-            im = stt.extra["pil"] = Image.open(self._res(sh.source.value)).convert("RGB")
+            im = Image.open(self._res(sh.source.value)).convert("RGB")
+            if sh.source.hide:
+                im = framing.hide_regions(im, sh.source.hide)
+            stt.extra["pil"] = im
         return framing.draw(im, self._window(sh, span, local, im.width, im.height), self.w, self.h, sh.source.pad)
 
     # ---- grid source: several clips side by side, each with its own label (see grid.py)
@@ -485,8 +492,10 @@ class Renderer:
         parallax_ok = stt is not None and stt.parallax_ok
         return motionmod.camera(sh.motion, t, _camera_mode(sh.motion.type, parallax_ok))
 
-    def _contained(self, path: Path, d: np.ndarray | None) -> motionmod.SourceTex:
+    def _contained(self, path: Path, d: np.ndarray | None, hide: tuple = ()) -> motionmod.SourceTex:
         im = Image.open(path).convert("RGB")
+        if hide:
+            im = framing.hide_regions(im, hide)
         sc = min(self.w / im.width, self.h / im.height)
         nw, nh = max(2, round(im.width * sc)), max(2, round(im.height * sc))
         canvas = Image.new("RGB", (self.w, self.h), (0, 0, 0))
@@ -1196,6 +1205,13 @@ def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
         "never_fully_typed": incomplete,
         "entries": entries,
     }
+    hidden = [
+        {"shot": sh.id, "rects": [list(r) for r in getattr(sh.source, "hide", ())]}
+        for sh in plan.reel.shots
+        if getattr(sh.source, "hide", ())
+    ]
+    if hidden:  # regions blurred out of a source (source.hide), so a review can see what was covered
+        doc["hidden"] = hidden
     path = out_dir / f"{name}.text_audit.json"
     path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     srt = out_dir / f"{name}.srt"

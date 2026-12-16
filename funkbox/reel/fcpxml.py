@@ -218,6 +218,8 @@ def export_timeline(src, base_dir=None, fmt: str | None = None) -> TimelineExpor
             sh.motion.type == "frame" and src_.kind not in ("image", "video")
         ):
             notes.append(f"{sh.id}: {sh.motion.type} motion not carried over")
+        if src_.kind in ("image", "video") and src_.hide:
+            notes.append(f"{sh.id}: hidden regions (source.hide) not carried over; the clip shows them")
         if src_.kind in ("image", "video") and src_.fit == "contain" and src_.pad != "#000000":
             notes.append(f"{sh.id}: padding {src_.pad!r} not carried over (the editor pads with black)")
         if sp.index > 0 and sh.transition_in not in ("cut", "none"):
