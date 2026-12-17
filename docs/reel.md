@@ -264,7 +264,10 @@ changes in each, in order, with their start and end seconds (`--json`: a `window
 rect to the next, or split the shot at the window edges, each with its own `focus`. Screen recordings made by an agent (or
 by hand) hold still through page loads and waits: `--idle` lists each stretch of at least `--min-idle` seconds
 (default 1.0) where nothing changes, as start-end seconds with the total (`--json`: `idle` as `[start, end]` pairs and
-`idle_seconds`), so you can trim those seconds out or speed-ramp through them.
+`idle_seconds`), so you can trim those seconds out or speed-ramp through them. Add `--shots` (with `--idle-speed N`, default 4) and it
+prints those shots for you: a JSON list that covers the clip (or the `--trim`) in order, each still stretch at N x and
+everything between at 1x, each with its `trim`, `speed` and length in seconds (whole frames at 30 fps, rounded down so no shot plays past
+its trim), ready to paste into a reel's `shots` (a piece shorter than 0.2 s on screen is left out).
 
 **Grid sources (`"source": {"grid": ...}`).** Several clips side by side in one shot (before/after, a set of app screens),
 arriving one after another, each with a label from the copy deck:

@@ -10,7 +10,15 @@ import numpy as np
 import pytest
 
 from funkbox import media
-from funkbox.reel.activity import active_mask, active_rect, active_windows, idle_spans, idle_stretches, rect_of
+from funkbox.reel.activity import (
+    active_mask,
+    active_rect,
+    active_windows,
+    idle_shots,
+    idle_spans,
+    idle_stretches,
+    rect_of,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -203,3 +211,51 @@ def test_cli_idle_text_and_json(tmp_path):
     assert r.returncode == 0 and "no still stretch" in r.stdout
     r = run("--idle", "--min-idle", "0")
     assert r.returncode != 0
+
+
+def test_idle_shots_cover_the_clip_in_order():
+    shots = idle_shots("rec.mp4", [(1.0, 5.0), (7.0, 9.0)], 0.0, 10.0, idle_speed=4)
+    assert [s["source"]["trim"] for s in shots] == [[0.0, 1.0], [1.0, 5.0], [5.0, 7.0], [7.0, 9.0], [9.0, 10.0]]
+    assert [s["source"].get("speed") for s in shots] == [None, 4.0, None, 4.0, None]
+    # whole frames at 30 fps, rounded down with half a frame to spare: never past the trim
+    assert [s["duration"] for s in shots] == [0.967, 0.967, 1.967, 0.467, 0.967]
+    assert all(
+        s["duration"] * s["source"].get("speed", 1.0) < s["source"]["trim"][1] - s["source"]["trim"][0] for s in shots
+    )
+    assert [s["id"] for s in shots] == ["act1", "wait2", "act3", "wait4", "act5"]
+    assert all(s["source"]["video"] == "rec.mp4" for s in shots)
+
+
+def test_idle_shots_clip_to_the_range_and_drop_slivers():
+    # a stretch that starts before the range and one that ends after it are cut to the range
+    shots = idle_shots("rec.mp4", [(0.0, 2.0), (8.0, 12.0)], 1.0, 10.0, idle_speed=2)
+    assert [s["source"]["trim"] for s in shots] == [[1.0, 2.0], [2.0, 8.0], [8.0, 10.0]]
+    # a 0.5 s wait at 4x would last 0.125 s on screen: below a shot's minimum, so it is left out
+    shots = idle_shots("rec.mp4", [(2.0, 2.5)], 0.0, 4.0, idle_speed=4)
+    assert [s["source"]["trim"] for s in shots] == [[0.0, 2.0], [2.5, 4.0]]
+    assert idle_shots("rec.mp4", [], 0.0, 3.0) == [
+        {"id": "act1", "source": {"video": "rec.mp4", "trim": [0.0, 3.0]}, "duration": 2.967}
+    ]
+    with pytest.raises(ValueError):
+        idle_shots("rec.mp4", [], 0.0, 3.0, idle_speed=0)
+    with pytest.raises(ValueError):
+        idle_shots("rec.mp4", [], 3.0, 3.0)
+
+
+def test_cli_idle_shots(tmp_path):
+    clip = _waiting_clip(tmp_path / "screen.mp4")
+    run = lambda *a: subprocess.run(  # noqa: E731
+        [sys.executable, "-m", "funkbox", "reel", "activity", str(clip), *a],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    r = run("--idle", "--shots", "--idle-speed", "4")
+    assert r.returncode == 0, r.stderr
+    shots = json.loads(r.stdout)
+    assert [s["source"].get("speed") for s in shots] == [None, 4.0, None]
+    assert shots[0]["source"]["trim"][0] == 0.0
+    assert shots[-1]["source"]["trim"][1] == pytest.approx(4.0, abs=0.2)
+    assert shots[1]["duration"] == pytest.approx(0.5, abs=0.1)
+    r = run("--shots")
+    assert r.returncode != 0 and "--idle" in r.stderr
