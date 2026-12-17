@@ -9,7 +9,7 @@ inbox/, get an ad).
     funkbox reel cutout photo.jpg -o inputs/brand/bottle.png
     funkbox reel beats music.mp3
     funkbox reel voices X.reel.json [--line hook] [--voices kokoro:af_heart,kokoro:bm_george]
-    funkbox reel activity clips/screen.mp4 [--trim 2 10] [--windows N | --idle]
+    funkbox reel activity clips/screen.mp4 [--trim 2 10] [--windows N | --idle [--shots [--idle-speed 4]]]
     funkbox reel validate|storyboard|render --project glowmop
 
     funkbox project new "Glowmop"                 then put files in inbox/ (see: project shortcuts)
@@ -291,8 +291,10 @@ def cmd_voices(a) -> int:
 
 
 def cmd_activity(a) -> int:
-    from funkbox.reel.activity import active_rect, active_windows, idle_stretches
+    from funkbox.reel.activity import active_rect, active_windows, idle_shots, idle_stretches
 
+    if a.shots and not a.idle:
+        return _err("--shots needs --idle")
     if a.idle:
         try:
             spans = idle_stretches(
@@ -301,6 +303,16 @@ def cmd_activity(a) -> int:
         except ValueError as e:
             return _err(str(e))
         total = round(sum(b - s for s, b in spans), 3)
+        if a.shots:
+            from funkbox.reel.framing import probe_video
+
+            start, end = (a.trim[0], a.trim[1]) if a.trim else (0.0, probe_video(Path(a.clip)).duration or 0.0)
+            try:
+                shots = idle_shots(a.clip, spans, start, end, idle_speed=a.idle_speed)
+            except ValueError as e:
+                return _err(str(e))
+            print(json.dumps(shots, indent=2))
+            return 0
         if a.json:
             print(json.dumps({"idle": [list(x) for x in spans], "idle_seconds": total}))
             return 0
@@ -709,6 +721,18 @@ def add_cli(sub) -> None:
         default=1.0,
         metavar="SECONDS",
         help="with --idle: the shortest still stretch to list (default 1.0)",
+    )
+    p.add_argument(
+        "--shots",
+        action="store_true",
+        help="with --idle: print reel shots (JSON) covering the clip in order, the still stretches sped up",
+    )
+    p.add_argument(
+        "--idle-speed",
+        type=float,
+        default=4.0,
+        metavar="N",
+        help="with --shots: the speed of each still stretch (default 4)",
     )
     p.add_argument("--json", action="store_true", help="print rect, focus, frames and changed as JSON")
     p.set_defaults(fn=cmd_activity)
