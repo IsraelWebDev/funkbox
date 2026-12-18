@@ -48,6 +48,7 @@ def test_presets_and_custom_canvas():
     assert schema.PRESETS == {
         "square": (1080, 1080),
         "insta-portrait": (1080, 1350),
+        "insta-grid": (1080, 1440),
         "story": (1080, 1920),
         "landscape": (1920, 1080),
         "twitter": (1600, 900),
