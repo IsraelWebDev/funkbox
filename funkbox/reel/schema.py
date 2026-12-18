@@ -49,6 +49,7 @@ FORMAT_PRESETS = {
     "16x9": (1920, 1080, "landscape"),
     "1x1": (1080, 1080, "landscape"),
     "4x5": (1080, 1350, "landscape"),
+    "3x4": (1080, 1440, "landscape"),  # the Instagram profile grid tile
 }
 #: what a shot may override per format (motion is replaced whole; the others are merged key by key)
 SHOT_FORMAT_KEYS = {
@@ -1102,7 +1103,7 @@ def _resolve_auto_focus(reel: Reel, base_dir: str | None, errs: list[str]) -> No
 
 
 def parse_formats(v: Any, errs: list[str]) -> list[Format]:
-    """``formats``: a list of preset ids ("9x16", "16x9", "1x1", "4x5") and/or {id, width, height, safe_area}."""
+    """``formats``: a list of preset ids ("9x16", "16x9", "1x1", "4x5", "3x4") and/or {id, width, height, safe_area}."""
     out: list[Format] = []
     if not isinstance(v, list) or not v:
         errs.append(f"formats: expected a non-empty list of presets {list(FORMAT_PRESETS)} or {{id, width, height}}")

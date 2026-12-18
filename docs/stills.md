@@ -52,7 +52,7 @@ glyph is an error naming the character, and the fallback (default: the bundled R
 Cyrillic) draws a text layer the main font cannot. Hebrew and other right-to-left text is laid out right to left; use
 `"align": "right"` for right-aligned blocks. See "Fonts by name" in docs/reel.md.
 
-Canvas: a preset (`square` 1080x1080, `insta-portrait` 1080x1350, `story` 1080x1920, `landscape` 1920x1080, `twitter`
+Canvas: a preset (`square` 1080x1080, `insta-portrait` 1080x1350, `insta-grid` 1080x1440 (3:4, the Instagram profile grid tile), `story` 1080x1920, `landscape` 1920x1080, `twitter`
 1600x900, `a4-150dpi` 1240x1754, and print sizes at 300 dpi: `card-5x7` 1500x2100, `card-4x6` 1200x1800, `a6-300dpi`
 1240x1748) or `width`/`height` (64..4096, rounded to even). `background` is a colour or
 `"transparent"` (PNG/WebP keep the alpha, JPG goes over white).
