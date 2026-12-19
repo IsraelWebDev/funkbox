@@ -16,6 +16,8 @@ repeat, so the hour stays a stream copy and still takes seconds.
 
 from __future__ import annotations
 
+import math
+
 import re
 import subprocess
 from dataclasses import dataclass
@@ -39,6 +41,11 @@ class Extended:
     audio: str | None
     size_bytes: int = 0  # the written file's size
     bitrate: str | None = None  # the --bitrate the loop was re-encoded to, if any
+
+    @property
+    def wraps(self) -> int:
+        """How many times the loop point (last frame into first) is seen: once between each two plays."""
+        return max(0, math.ceil(self.repeats - 1e-6) - 1)
 
 
 def parse_bitrate(text: str) -> int:

@@ -18,7 +18,7 @@ from funkbox.config import funk_home, funk_inputs, funk_out
 from funkbox.gl.context import gl_info as _gl_info
 from funkbox.gl.encode import render_recipe
 from funkbox.gl.engine import Engine
-from funkbox.gl.loopcheck import loop_check_entry, validate_loop
+from funkbox.gl.loopcheck import loop_check_entry, seam_words, validate_loop
 from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resample_params, resolve_recipe
 from funkbox.gl.shader import ShaderSource
 from funkbox.loops import presets as presets_mod
@@ -131,7 +131,7 @@ def _loop_line(rep) -> str:
     return (
         f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason} "
         f"(bad_px={rep.bad_pixel_frac:.4f}, seam_step={rep.seam_step:.2f}, "
-        f"typical_step={rep.typical_step:.2f})"
+        f"typical_step={rep.typical_step:.2f}); {seam_words(rep.seam_step, rep.typical_step)}"
     )
 
 
