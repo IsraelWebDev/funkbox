@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from funkbox.gl.loopcheck import SEAM_FACTOR, SEAM_SLACK, STATIC_STEP
+from funkbox.gl.loopcheck import SEAM_FACTOR, SEAM_SLACK, STATIC_STEP, seam_ratio
 from funkbox.loops.targets import TARGETS
 from funkbox.media import require_ffmpeg
 
@@ -104,13 +104,17 @@ def seam_rule(frames: np.ndarray) -> Rule:
     seam = _mad(frames[-1], frames[0])
     if typical < STATIC_STEP and seam < STATIC_STEP:
         return Rule("seam", "ok", "static: nothing moves, so it repeats without a jump")
+    ratio = seam_ratio(seam, typical)
+    times = f" ({ratio:.2f}x)" if ratio is not None else ""
     if seam > SEAM_FACTOR * typical + SEAM_SLACK:
         return Rule(
             "seam",
             "FAIL",
-            f"jumps at the loop point: last frame to first is a step of {seam:.2f} vs a typical {typical:.2f}",
+            f"jumps at the loop point: last frame to first is a step of {seam:.2f} vs a typical {typical:.2f}{times}",
         )
-    return Rule("seam", "ok", f"seamless: last frame to first is a step of {seam:.2f} vs a typical {typical:.2f}")
+    return Rule(
+        "seam", "ok", f"seamless: last frame to first is a step of {seam:.2f} vs a typical {typical:.2f}{times}"
+    )
 
 
 def check(path: Path, target: str, frames: np.ndarray | None = None) -> list[Rule]:

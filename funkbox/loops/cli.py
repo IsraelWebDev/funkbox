@@ -81,7 +81,7 @@ def cmd_list(args) -> int:
 # --------------------------------------------------------------------------- #
 def cmd_check(args) -> int:
     from funkbox.gl.context import create_context
-    from funkbox.gl.loopcheck import validate_loop
+    from funkbox.gl.loopcheck import seam_words, validate_loop
     from funkbox.gl.recipe import Layer, Recipe2, Settings2
     from funkbox.gl.shader import ShaderError, ShaderSource
 
@@ -115,7 +115,7 @@ def cmd_check(args) -> int:
         flag = "OK  " if rep.ok else "FAIL"
         print(
             f"{flag} {f}: {rep.reason} (bad_px={rep.bad_pixel_frac:.4f} seam={rep.seam_step:.2f} "
-            f"typical={rep.typical_step:.2f})"
+            f"typical={rep.typical_step:.2f}); {seam_words(rep.seam_step, rep.typical_step)}"
         )
         if not rep.ok:
             failed += 1
@@ -482,6 +482,8 @@ def cmd_extend(args) -> int:
         _err(str(e))
         return 1
     print(res.seam)
+    if res.wraps:
+        print(f"the loop point comes back {res.wraps} times in {res.seconds:g} s")
     tail = f", audio {res.audio}" if res.audio else ""
     rate = f", loop re-encoded at {res.bitrate}" if res.bitrate else ""
     print(f"{res.path}: {res.seconds:g} s, the loop {res.repeats:.1f} times, {human_bytes(res.size_bytes)}{rate}{tail}")
