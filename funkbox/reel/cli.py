@@ -10,6 +10,7 @@ inbox/, get an ad).
     funkbox reel beats music.mp3
     funkbox reel voices X.reel.json [--line hook] [--voices kokoro:af_heart,kokoro:bm_george]
     funkbox reel activity clips/screen.mp4 [--trim 2 10] [--windows N | --idle]
+    funkbox reel sources X.reel.json [--json]
     funkbox reel validate|storyboard|render --project glowmop
 
     funkbox project new "Glowmop"                 then put files in inbox/ (see: project shortcuts)
@@ -265,6 +266,20 @@ def cmd_beats(a) -> int:
     info = audio.detect_beats(a.music)
     print(f"tempo: {info.bpm:.1f} BPM, {len(info.beats)} beats in {info.duration:.1f}s")
     print("first beats (s): " + ", ".join(f"{b:.3f}" for b in info.beats[:12]))
+    return 0
+
+
+def cmd_sources(a) -> int:
+    from funkbox.reel import render
+    from funkbox.reel.sources import sources_ledger, table
+
+    plan = render.prepare(_reel_arg(a))
+    doc = sources_ledger(plan.reel, plan.spans, plan.reel.settings.fps)
+    if a.json:
+        print(json.dumps(doc, indent=2))
+    else:
+        for line in table(doc):
+            print(line)
     return 0
 
 
@@ -588,7 +603,7 @@ def add_cli(sub) -> None:
     rsub = ap.add_subparsers(
         dest="verb",
         required=True,
-        metavar="{validate,storyboard,still,render,variants,timeline,beats,activity,cutout,setup-models}",
+        metavar="{validate,storyboard,still,render,variants,timeline,beats,sources,activity,cutout,setup-models}",
     )
     p = rsub.add_parser("timeline", help="drag-and-drop timeline page for a reel (shared with Claude)")
     p.add_argument("reel", nargs="?")
@@ -678,6 +693,11 @@ def add_cli(sub) -> None:
     p = rsub.add_parser("beats", help="tempo and beat grid of a music file")
     p.add_argument("music")
     p.set_defaults(fn=cmd_beats)
+    p = rsub.add_parser("sources", help="what each shot is made from: file, sha256 and origin (no rendering)")
+    p.add_argument("reel", nargs="?")
+    p.add_argument("--project", help="a project's reel instead of a file")
+    p.add_argument("--json", action="store_true", help="print the ledger as JSON (as render --audit saves it)")
+    p.set_defaults(fn=cmd_sources)
     p = rsub.add_parser("voices", help="hear one copy line in several local voices before you render")
     p.add_argument("reel", nargs="?")
     p.add_argument("--project", help="a project's reel instead of a file")
