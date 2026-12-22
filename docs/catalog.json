@@ -2165,7 +2165,6 @@
           },
           "compare": {
             "default": false,
-            "title": "Compare",
             "type": "boolean"
           },
           "draft": {
