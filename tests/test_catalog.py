@@ -33,3 +33,26 @@ def test_readme_and_llms_txt_state_the_registry_tool_count():
     assert re.search(rf"one MCP server \(`funkbox`, {n} tools\)", readme), f"README.md does not say {n} tools"
     assert re.search(rf"\(`funkbox`, {n} tools\)", llms), f"llms.txt does not say {n} tools"
     assert "docs/catalog.json" in llms, "llms.txt should point at the catalog"
+
+
+def test_generated_titles_are_left_out_but_a_property_named_title_is_kept():
+    schema = {
+        "title": "poster_renderArguments",
+        "type": "object",
+        "properties": {
+            "title": {"title": "Title", "type": "string"},
+            "wait_s": {"title": "Wait S", "type": "number", "default": 0},
+            "items": {"type": "array", "items": {"title": "Item", "anyOf": [{"title": "A", "type": "string"}]}},
+        },
+        "$defs": {"title": {"title": "TitleModel", "type": "object"}},
+    }
+    assert catalog.strip_titles(schema) == {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "wait_s": {"type": "number", "default": 0},
+            "items": {"type": "array", "items": {"anyOf": [{"type": "string"}]}},
+        },
+        "$defs": {"title": {"type": "object"}},
+    }
+    assert not any(isinstance(t["input_schema"].get("title"), str) for t in catalog.build()["tools"])

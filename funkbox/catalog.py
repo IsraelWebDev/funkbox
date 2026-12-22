@@ -31,7 +31,26 @@ def registry_tools() -> list:
 
 def _schema(tool) -> dict:
     # mcp 2.x names the field input_schema; mcp 1.x uses inputSchema. The engine supports both.
-    return getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None) or {}
+    return strip_titles(getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None) or {})
+
+
+def strip_titles(schema):
+    """The schema without its generated ``title`` annotations ("Wait S", "apps_startArguments"). mcp up to 2.2
+    writes them and 2.3 on does not, so leaving them out keeps the catalog the same under every mcp version. A
+    property that is itself named ``title`` is kept: only the keyword is dropped, never a key of ``properties``."""
+    if isinstance(schema, list):
+        return [strip_titles(x) for x in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {}
+    for k, v in schema.items():
+        if k == "title" and isinstance(v, str):
+            continue
+        if k in ("properties", "$defs", "definitions", "patternProperties") and isinstance(v, dict):
+            out[k] = {name: strip_titles(sub) for name, sub in v.items()}
+        else:
+            out[k] = strip_titles(v)
+    return out
 
 
 def build() -> dict:
