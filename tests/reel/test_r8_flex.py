@@ -175,6 +175,14 @@ def test_materialize_applies_per_format_overrides():
         materialize(d, "1x1")
 
 
+def test_3x4_preset_is_the_instagram_grid_tile():
+    d = reel(formats=["9x16", "3x4"])
+    w = materialize(d, "3x4")
+    assert (w["settings"]["width"], w["settings"]["height"]) == (1080, 1440)
+    assert w["settings"]["safe_area"] == "landscape"
+    assert [f.id for f in parse_reel(d).formats] == ["9x16", "3x4"]
+
+
 def test_fixed_bpm_grid_needs_no_music():
     r = parse_reel(reel())
     from funkbox.reel import audio
