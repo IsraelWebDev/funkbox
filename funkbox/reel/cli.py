@@ -171,6 +171,11 @@ def cmd_render(a) -> int:
         if a.audit:
             print(f"text audit: {'OK' if out.audit_ok else 'PROBLEMS (see the JSON)'}")
         _print_beat_audit(out)
+    if getattr(a, "compare", False):
+        from funkbox.reel.compare import compare_outputs
+
+        cmp = compare_outputs(outs, name)
+        print(f"formats: {cmp}" if cmp else "formats: nothing to compare (the reel rendered fewer than two formats)")
     return 2 if any(o.audit_ok is False for o in outs) else 0  # every format's text audit, not only the last
 
 
@@ -654,6 +659,11 @@ def add_cli(sub) -> None:
     p.add_argument("--out", help="output folder (default FUNK_OUT / ./out)")
     p.add_argument("--no-audio", action="store_true")
     p.add_argument("--gif", action="store_true")
+    p.add_argument(
+        "--compare",
+        action="store_true",
+        help="also write <name>-formats.mp4: every rendered format side by side, labelled, in sync (one sign-off watch)",
+    )
     p.set_defaults(fn=cmd_render)
     p = rsub.add_parser("variants", help="render N variants of a reel from a vary file (each validated and audited)")
     p.add_argument("reel", nargs="?")
