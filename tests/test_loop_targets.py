@@ -123,3 +123,64 @@ def test_cli_refuses_what_square_cannot_take(tmp_path):
     assert r.returncode == 2 and "is not 1:1" in r.stderr, r.stderr
     r = _run(tmp_path, "--target", "square", "--gif")
     assert r.returncode == 2 and "MP4" in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize("name,size", [("signage", (1920, 1080)), ("signage-portrait", (1080, 1920))])
+def test_signage_defaults_to_full_hd_and_pulls_the_length_into_15_to_30_s(name, size):
+    st = apply_target(Settings2(width=540, height=540, seconds=4.0), name, explicit_size=False, explicit_seconds=False)
+    assert ((st.width, st.height), st.seconds) == (size, 15.0)
+    st = apply_target(Settings2(seconds=45.0), name, explicit_size=False, explicit_seconds=False)
+    assert st.seconds == 30.0
+    st = apply_target(Settings2(seconds=20.0), name, explicit_size=False, explicit_seconds=False)
+    assert st.seconds == 20.0  # already inside the window: left alone
+
+
+def test_signage_takes_hd_up_to_4k_in_its_own_orientation_only():
+    st = apply_target(
+        Settings2(width=3840, height=2160, seconds=30.0), "signage", explicit_size=True, explicit_seconds=True
+    )
+    assert (st.width, st.height) == (3840, 2160)
+    apply_target(
+        Settings2(width=720, height=1280, seconds=15.0), "signage-portrait", explicit_size=True, explicit_seconds=True
+    )
+    with pytest.raises(ValueError, match="is not 16:9"):
+        apply_target(
+            Settings2(width=1080, height=1920, seconds=20.0), "signage", explicit_size=True, explicit_seconds=False
+        )
+    with pytest.raises(ValueError, match="is not 9:16"):
+        apply_target(
+            Settings2(width=1920, height=1080, seconds=20.0),
+            "signage-portrait",
+            explicit_size=True,
+            explicit_seconds=False,
+        )
+    with pytest.raises(ValueError, match="short side"):
+        apply_target(
+            Settings2(width=640, height=360, seconds=20.0), "signage", explicit_size=True, explicit_seconds=False
+        )
+
+
+def test_signage_checks_a_length_given_on_purpose():
+    with pytest.raises(ValueError, match="8 s is outside 15-30 s"):
+        apply_target(Settings2(seconds=8.0), "signage", explicit_size=False, explicit_seconds=True)
+    with pytest.raises(ValueError, match="outside 15-30 s"):
+        check_seconds(31.0, "signage-portrait")
+    check_seconds(15.0, "signage")
+
+
+def test_cli_refuses_what_signage_cannot_take(tmp_path):
+    r = _run(tmp_path, "--target", "signage", "--seconds", "8")
+    assert r.returncode == 2 and "8 s is outside 15-30 s" in r.stderr, r.stderr
+    r = _run(tmp_path, "--target", "signage-portrait", "--width", "1920", "--height", "1080")
+    assert r.returncode == 2 and "is not 9:16" in r.stderr, r.stderr
+    r = _run(tmp_path, "--target", "signage", "--gif")
+    assert r.returncode == 2 and "MP4" in r.stderr, r.stderr
+
+
+def test_cli_renders_a_signage_loop_with_the_check_on(gl, tmp_path):
+    r = _run(tmp_path, "--target", "signage", "--name", "sg", "--size", "1280", "--fps", "2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    doc = json.loads((tmp_path / "out" / "sg.json").read_text(encoding="utf-8"))
+    w, h = doc["settings"]["width"], doc["settings"]["height"]
+    assert (w, h) == (1280, 720) and doc["settings"]["seconds"] == 15
+    assert doc["loop_check"]["status"] == "ok"

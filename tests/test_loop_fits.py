@@ -111,6 +111,19 @@ def test_square_has_no_length_or_size_rule(tmp_path):
 
 
 @needs_ffmpeg
+def test_signage_checks_16_9_and_a_15_to_30_s_length(tmp_path):
+    ok = _encode(tmp_path / "screen.mp4", _frames(150, 1280, 720, 1.0))  # 15 s at 10 fps
+    rules = check(ok, "signage")
+    assert passed(rules), [r.line() for r in rules]
+    short = _encode(tmp_path / "short.mp4", _frames(40, 1280, 720, 1.0))  # 4 s
+    r = _by_name(check(short, "signage"))
+    assert r["length"].status == "FAIL" and "needs 15-30 s" in r["length"].detail
+    r = _by_name(check(ok, "signage-portrait"))
+    assert r["shape"].status == "FAIL" and "needs 9:16" in r["shape"].detail
+    assert "audio" not in r  # the screen's own sound is the shop's business: no audio rule
+
+
+@needs_ffmpeg
 def test_unknown_target(tmp_path):
     f = _encode(tmp_path / "sq.mp4", _frames(12, 240, 240, 1.0))
     with pytest.raises(ValueError, match="unknown target"):

@@ -64,6 +64,13 @@ feeds and grids, loop check on. Unlike Canvas it has no length rule, so the leng
 `--size 720` gives 720x720; a non-square `--width/--height` stops with "is not 1:1", and `--gif`/`--no-mp4` are refused
 as with Canvas.
 
+**Store screens: `--target signage` / `--target signage-portrait`.** `funkbox loop render --preset frozen-kaleido
+--target signage` renders a loop for a screen in a shop, lobby or window: a 16:9 MP4 at 1920x1080 (`signage-portrait`:
+9:16 at 1080x1920), its length pulled into 15-30 s, the clip length signage guides recommend, loop check on, so the
+screen repeats it without a visible restart. A landscape file on a portrait screen leaves black bars, so render one
+per orientation. A size you give may be HD up to 4K (720-2160 px on the short side), e.g. `--size 3840`; a length
+outside 15-30 s stops with the rule it breaks. `loop fits --target signage` checks a finished file the same way.
+
 **Check a finished file: `loop fits`.** `funkbox loop fits my-canvas.mp4 --target canvas` checks any video file, made
 with funkbox or not, before you upload it: shape (9:16), short side (720-1080 px), length (3-8 s), MP4 and H.264, one
 `ok`/`FAIL` line each, and the seam: it decodes the file and compares the step from the last frame to the first with the

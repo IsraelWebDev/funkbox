@@ -35,6 +35,12 @@ class UsageError(Exception):
     """Bad command-line usage (exit code 2)."""
 
 
+def _target_names() -> list[str]:
+    from funkbox.loops.targets import TARGETS
+
+    return list(TARGETS)
+
+
 def _err(msg: str) -> None:
     print(msg, file=sys.stderr)
 
@@ -654,7 +660,7 @@ def add_cli(sub) -> None:
         "fits", help="check a finished video file against a --target's rules and that it loops without a jump"
     )
     ft.add_argument("file", help="the video file (any MP4, made with funkbox or not)")
-    ft.add_argument("--target", required=True, choices=["canvas", "square"])
+    ft.add_argument("--target", required=True, choices=_target_names())
     ft.add_argument("--json", action="store_true", help="print the result as JSON")
     ft.set_defaults(fn=cmd_fits)
 
@@ -711,9 +717,10 @@ def add_cli(sub) -> None:
     r.add_argument("--audio-meter", type=int, default=4, metavar="BEATS", help="beats per bar (default 4)")
     r.add_argument(
         "--target",
-        choices=["canvas", "square"],
+        choices=_target_names(),
         help="deliver for a place: canvas = Spotify Canvas (9:16, 720x1280 by default, 3-8 s, MP4); square = 1:1 "
-        "(1080x1080 by default, length unchanged, MP4); a size or length you give is checked against it",
+        "(1080x1080 by default, length unchanged, MP4); signage / signage-portrait = a store screen (16:9 1920x1080 "
+        "or 9:16 1080x1920 by default, 15-30 s, MP4); a size or length you give is checked against it",
     )
     r.add_argument(
         "--preview",

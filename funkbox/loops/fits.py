@@ -3,8 +3,9 @@ whether it loops without a jump, before you upload it. Works on any MP4, made wi
 
 One line per rule, each ``ok``, ``FAIL`` or ``warn``:
 
-- shape (9:16 for ``canvas``, 1:1 for ``square``), the short side (``canvas``: 720-1080 px), the length (``canvas``:
-  3-8 s), the container (MP4) and the video codec (H.264);
+- shape (9:16 for ``canvas``, 1:1 for ``square``, 16:9 for ``signage``, 9:16 for ``signage-portrait``), the short
+  side (``canvas``: 720-1080 px; ``signage``: 720-2160 px), the length (``canvas``: 3-8 s; ``signage``: 15-30 s), the
+  container (MP4) and the video codec (H.264);
 - an audio track is a ``warn`` for ``canvas`` (the song plays, not the clip's sound; upload guides report files with
   audio being turned away), never a FAIL;
 - the seam: the step from the last frame to the first, measured on the decoded file and judged as
