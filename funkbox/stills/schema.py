@@ -18,6 +18,7 @@ from funkbox.gl.recipe import BLEND_MODES
 PRESETS: dict[str, tuple[int, int]] = {
     "square": (1080, 1080),
     "insta-portrait": (1080, 1350),
+    "insta-grid": (1080, 1440),  # 3:4, the Instagram profile grid tile
     "story": (1080, 1920),
     "landscape": (1920, 1080),
     "twitter": (1600, 900),

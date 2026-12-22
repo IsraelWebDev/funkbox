@@ -323,7 +323,7 @@ the low band (kick range, up to 150 Hz), so off-beat hi-hats do not pull the gri
 low-band pulse the phase falls back to the whole spectrum. `funkbox reel storyboard` and `project auto` print
 the grid (BPM, beat count, first 8 beats) and each cut's distance in ms to the nearest beat, or `beat grid: none`.
 
-**Formats.** `"formats": ["9x16", "16x9"]` (presets `9x16`, `16x9`, `1x1`, `4x5`, or `{"id", "width", "height",
+**Formats.** `"formats": ["9x16", "16x9"]` (presets `9x16`, `16x9`, `1x1`, `4x5`, `3x4` (1080x1440, the Instagram profile grid tile), or `{"id", "width", "height",
 "safe_area"}`) renders the same edit at each size: `reel_render` / `project_render` write `<name>-9x16.mp4` and
 `<name>-16x9.mp4` (`format=` renders one; `reel_storyboard` and `reel_still` take `format=` too). To check every size before rendering, `funkbox reel storyboard X.reel.json --format all` (or
 `reel_storyboard(format="all")`) draws one sheet with a row per declared format, the same shots at the same tile
