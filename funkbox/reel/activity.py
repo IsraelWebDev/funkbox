@@ -13,6 +13,8 @@ no measuring by hand. It only reads the clip; nothing is written.
 
 from __future__ import annotations
 
+import math
+
 import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
@@ -183,6 +185,48 @@ def idle_stretches(
     h = max(2, round(info.height * w / info.width) // 2 * 2)
     frames = _gray_frames(path, trim, fps, w, h)
     return idle_spans(frames, fps, trim[0] if trim else 0.0, threshold, min_idle)
+
+
+def idle_shots(
+    clip: str,
+    spans: list[tuple[float, float]],
+    start: float,
+    end: float,
+    idle_speed: float = 4.0,
+    min_shot: float = 0.2,
+    fps: int = 30,
+) -> list[dict]:
+    """Reel shots that cover ``clip`` from ``start`` to ``end`` seconds in order: each still stretch in ``spans`` (as
+    ``idle_stretches`` returns them) plays at ``idle_speed``, everything between at 1x. Each shot carries its
+    ``trim``, its ``speed`` (left out at 1x) and its length in seconds, ready to paste into a reel's ``shots``. Lengths
+    are whole frames at ``fps``, rounded down with half a frame to spare, so a shot never plays past its trim when the
+    reel rounds its cuts to frames. A piece that would last less than ``min_shot`` seconds on screen (a reel shot's
+    minimum) is left out."""
+    if idle_speed <= 0:
+        raise ValueError("idle_speed must be more than 0")
+    if end <= start:
+        raise ValueError("end must be after start")
+    pieces, t = [], start
+    for a, b in sorted(spans):
+        a, b = max(a, start), min(b, end)
+        if b <= a:
+            continue
+        if a > t:
+            pieces.append((t, a, 1.0))
+        pieces.append((a, b, float(idle_speed)))
+        t = b
+    if end > t:
+        pieces.append((t, end, 1.0))
+    shots = []
+    for a, b, speed in pieces:
+        seconds = round(math.floor(((b - a) / speed - 0.5 / fps) * fps + 1e-9) / fps, 3)
+        if seconds < min_shot:
+            continue
+        src: dict = {"video": clip, "trim": [round(a, 3), round(b, 3)]}
+        if speed != 1.0:
+            src["speed"] = speed
+        shots.append({"id": f"{'wait' if speed != 1.0 else 'act'}{len(shots) + 1}", "source": src, "duration": seconds})
+    return shots
 
 
 @lru_cache(maxsize=64)
