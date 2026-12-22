@@ -1,329 +1,444 @@
 #!/usr/bin/env python3
-"""The day's music bed for a promo video: a style that changes every day, made by funkbox, reproducible.
+"""The day's song for a promo video: a genre that changes every day, arranged with a drop, written as a funkbox score.
 
-    python promo/music.py OUT.mp3 --seconds 30 --day 2026-11-16        # the day's style (see STYLES)
-    python promo/music.py OUT.mp3 --seconds 30 --day 2026-11-16 --style lofi-keys
-    python promo/music.py OUT.mp3 --seconds 22 --bpm 110 --seed 7    # the original synth bed (write())
+    python promo/music.py $STATE/days/2026-12-23                       # the day's genre, about 20 s
+    python promo/music.py $STATE/days/2026-12-23 --genre boom-bap      # a genre that suits the idea better
+    python promo/music.py $STATE/days/2026-12-23 --seconds 24 --seed 3 # longer, or another take on the same genre
 
-Styles rotate by date, so two days in a row never share one. Each style is a funkbox score (funkbox/music:
-General MIDI instruments from the GeneralUser GS SoundFont, fetched once, or the built-in bank when it cannot be
-fetched), drawn by funkbox.music.vary from the style's brief and the day's seed: tempo, key, scale, chords,
-instruments and drum pattern all vary inside the style. write() keeps the original numpy recipe (kick, off-beat
-hats, clap on 2 and 4, plucky bass, pad; as in examples/mimic/make_music.py); the daily run no longer uses it.
-All of it is rendered locally, so there is nothing to license.
+Writes <day>/song.music.json (plain text; the reel names it as audio.music and takes its beat grid from it, so cuts
+land on the beat) and puts the song's section map in assets.json under "music": where the drop lands, in beats, so
+the edit can hit it.
+
+Every song has the same dramatic shape and nothing else in common: an intro that holds back, a drop, a break, a bigger
+second drop and a last hit. GENRES gives each genre its own tempo, scale, chord loops, instruments and grooves. The
+melody is written new from the day's seed: a rhythm of the genre, chord tones on the strong beats, a phrase that
+repeats and then answers itself (A B A C). The same genre and seed always give the same song, and all of it is
+rendered on this computer, so there is nothing to license.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import math
+import json
 import random
-import subprocess
 import sys
-import wave
 from pathlib import Path
 
-import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-SR = 44100
-PROGRESSIONS = [  # (chords as MIDI triads, bass roots)
-    ([(57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59)], [45, 41, 43, 40]),  # Am F G Em
-    ([(60, 64, 67), (55, 59, 62), (57, 60, 64), (53, 57, 60)], [48, 43, 45, 41]),  # C G Am F
-    ([(62, 65, 69), (58, 62, 65), (60, 64, 67), (57, 60, 64)], [50, 46, 48, 45]),  # Dm Bb C Am
-    ([(64, 67, 71), (60, 64, 67), (62, 66, 69), (59, 62, 66)], [52, 48, 50, 47]),  # Em C D Bm
-]
+STEPS = 16  # one 4/4 bar in sixteenths
+SECONDS = 20.0
+SONG = "song.music.json"
 
-
-def _env(n: int, attack: float, decay: float) -> np.ndarray:
-    t = np.arange(n) / SR
-    return np.clip(t / max(attack, 1e-4), 0, 1) * np.exp(-t / decay)
-
-
-def _tone(freq: float, n: int) -> np.ndarray:
-    ph = (np.arange(n) * freq / SR) % 1.0
-    return 2.0 * ph - 1.0  # saw
-
-
-def _lowpass(x: np.ndarray, a: float) -> np.ndarray:
-    y = np.empty_like(x)
-    acc = 0.0
-    for i, v in enumerate(x):  # short buffers only (one note)
-        acc += a * (v - acc)
-        y[i] = acc
-    return y
-
-
-def _midi(n: float) -> float:
-    return 440.0 * 2 ** ((n - 69) / 12)
-
-
-def synth(seconds: float, bpm: float, seed: int) -> np.ndarray:
-    rng = np.random.default_rng(seed)
-    beat = 60.0 / bpm
-    bars = max(2, int(np.ceil(seconds / (4 * beat))))
-    chords, roots = PROGRESSIONS[seed % len(PROGRESSIONS)]
-    total = int(bars * 4 * beat * SR) + SR
-    mix = np.zeros((total, 2))
-
-    def add(sig, start, gain, pan=0.0):
-        i = int(start * SR)
-        j = min(total, i + len(sig))
-        mix[i:j, 0] += sig[: j - i] * gain * (1 - max(pan, 0))
-        mix[i:j, 1] += sig[: j - i] * gain * (1 + min(pan, 0))
-
-    t = np.arange(int(0.4 * SR)) / SR
-    kick = np.sin(2 * np.pi * np.cumsum(50 + 90 * np.exp(-t * 35)) / SR) * _env(len(t), 0.002, 0.18)
-    hat = rng.standard_normal(int(0.08 * SR))
-    hat = (hat - np.concatenate([[0], hat[:-1]])) * _env(len(hat), 0.001, 0.02)
-    clap = rng.standard_normal(int(0.25 * SR)) * _env(int(0.25 * SR), 0.002, 0.06)
-    note_n = int(beat / 2 * SR)
-    plucks = {
-        r: _lowpass(_tone(_midi(r), note_n), 0.08) * _env(note_n, 0.003, 0.12)
-        for r in set(roots) | {x + 12 for x in roots}
-    }
-    bar_n = int(4 * beat * SR)
-    pads = []
-    for ch in chords:
-        p = sum(_tone(_midi(m), bar_n) + 0.5 * _tone(_midi(m) * 1.004, bar_n) for m in ch) / 6.0
-        sm = np.convolve(p, np.ones(40) / 40, mode="same")  # cheap low-pass for long buffers
-        pads.append(sm * np.minimum(1.0, np.arange(bar_n) / (0.25 * SR)))
-    for bar in range(bars):
-        t0 = bar * 4 * beat
-        on = bar >= 1
-        for b in range(4):
-            if on or b == 0:
-                add(kick, t0 + b * beat, 0.9)
-            if on:
-                add(hat, t0 + b * beat + beat / 2, 0.5, 0.3)
-                if b in (1, 3):
-                    add(clap, t0 + b * beat, 0.45, -0.15)
-        root = roots[bar % 4]
-        for e in range(8):
-            add(plucks[root + (12 if e == 7 else 0)], t0 + e * beat / 2, 0.55)
-        add(pads[bar % 4], t0, 0.2, -0.2)
-        add(np.roll(pads[bar % 4], int(0.011 * SR)), t0, 0.2, 0.2)
-    end = int(seconds * SR)
-    mix = mix[:end]
-    fade = min(int(1.5 * SR), end // 3)
-    mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    return mix * (10 ** (-1 / 20) / max(1e-9, np.abs(mix).max()))
-
-
-def write(out: Path, seconds: float, bpm: float, seed: int) -> Path:
-    return _write_samples(out, synth(seconds, bpm, seed), SR)
-
-
-# --------------------------------------------------------------------------- the day's style
-#: style -> how to draw it. "brief" is a funkbox.music.vary brief (tempo band, keys, scales, swing, drums); "pad",
-#: "bass" and "arp" are General MIDI programs picked per role (an arp of the chord in eighths, or none).
-#: The order is the rotation: day N plays STYLE_ORDER[N % len], so neighbouring days always differ.
-STYLES: dict[str, dict] = {
-    "lofi-keys": {
-        "brief": {
-            "bpm_range": [80, 92],
-            "keys": ["D", "F", "A", "C"],
-            "scales": ["dorian", "minor"],
-            "drum_patterns": ["half-time"],
-            "swing": [0.2, 0.25],
+#: Patterns are one bar of sixteenths. Bass: 0 root, 2 third, 4 fifth, 6 seventh, 8 octave; chords and lead: x a new
+#: note; "-" holds the last note, "." is a rest. Pluck: 0-3 = chord tones going up. Drums as in funkbox scores.
+#: Where a list is given, the song's seed picks one.
+GENRES: dict[str, dict] = {
+    "french-house": {
+        "note": "French house: four-on-the-floor, off-beat hats, a bouncing synth bass and brass stabs",
+        "bpm": [120, 122, 124],
+        "keys": ["A", "C", "D", "F"],
+        "scale": "minor",
+        "chords": [(1, 6, 3, 7), (6, 7, 1, 1), (1, 3, 6, 4)],
+        "swing": 0.08,
+        "reverb": 0.18,
+        "bass": (39, 1, ["0.8.0-8..08.0.8.", "0-.80.8.0-.8.080"]),
+        "stab": (62, 4, ["..xx..x.x-..x..x", "..x-..x-...x..x-"]),
+        "lead": ([81, 80], 5, ["x--xx.x-.xx.x-x.", "x-x-..x-x--.x...", "x--xx-..x-x-x---"]),
+        "pluck": (11, 5, ["0213021302130213", "0.21.3.20.21.323"]),
+        "pad": (89, 4),
+        "drums": {
+            "kick": "X...x...X...x...",
+            "clap": "....X.......X...",
+            "hat": "x.oxx.oxx.oxx.ox",
+            "openhat": "..x...x...x...x.",
         },
-        "pad": [4, 5],
-        "bass": [33, 32],
-        "arp": [11, 8],
-        "reverb": 0.4,
-        "note": "lo-fi keys: electric piano chords, swung half-time drums, finger bass",
+        "lift": {"tamb": "o.x.o.x.o.x.o.x."},
     },
-    "bright-pop": {
-        "brief": {
-            "bpm_range": [108, 120],
-            "keys": ["C", "G", "D", "E"],
-            "scales": ["major", "mixolydian"],
-            "drum_patterns": ["straight"],
-            "swing": [0.0],
+    "drum-and-bass": {
+        "note": "drum and bass: a fast broken beat under wide pads, with a long, low bass",
+        "bpm": [170, 172, 174],
+        "keys": ["F", "G", "E"],
+        "scale": "minor",
+        "chords": [(1, 1, 6, 7), (1, 6, 4, 5), (6, 6, 7, 1)],
+        "swing": 0.0,
+        "reverb": 0.3,
+        "bass": (38, 1, ["0-----..0-4---8-", "0---..0-..8---6-"]),
+        "stab": (90, 4, ["x-----....x-....", "x--...x--......."]),
+        "lead": ([82, 98], 5, ["x-----x---x-----", "x---x---..x-x---", "x-x---x-----x---"]),
+        "pluck": (11, 5, ["0.2.1.3.0.2.1.3.", "0..1..2..3..2.1."]),
+        "pad": (89, 4),
+        "drums": {
+            "kick": "X.........X.....",
+            "snare": "....X..o.o..X..o",
+            "hat": "x.x.x.x.x.x.x.x.",
+            "ride": "x...x...x...x...",
         },
-        "pad": [48, 89],
-        "bass": [38, 39],
-        "arp": [80, 81],
+        "lift": {"shaker": "xoxoxoxoxoxoxoxo"},
+    },
+    "synthwave": {
+        "note": "synthwave: a pumping octave bass, big snares and a soaring saw lead",
+        "bpm": [100, 104, 108],
+        "keys": ["E", "A", "F#"],
+        "scale": "minor",
+        "chords": [(1, 6, 3, 7), (6, 7, 1, 3), (1, 4, 6, 7)],
+        "swing": 0.0,
+        "reverb": 0.35,
+        "bass": (39, 1, ["0.0.8.0.0.0.8.0.", "0080008000800080"]),
+        "stab": (90, 4, ["x-------x-------", "x-----x---x-----"]),
+        "lead": ([81, 84], 5, ["x-----x-x---x---", "x---x-x-----x-x-", "x-x-x---x-------"]),
+        "pluck": (80, 5, ["0123012301230123", "0212321202123212"]),
+        "pad": (50, 4),
+        "drums": {
+            "kick": "X...x...X...x...",
+            "snare": "....X.......X...",
+            "hat": "x.x.x.x.x.x.x.x.",
+        },
+        "lift": {"openhat": "..x...x...x...x.", "tom-lo": ".............x.x"},
+    },
+    "amapiano": {
+        "note": "amapiano: a rolling log-drum bass, shakers and electric piano, with a kalimba melody",
+        "bpm": [110, 112, 114],
+        "keys": ["C", "F", "G"],
+        "scale": "dorian",
+        "chords": [(1, 4, 1, 7), (2, 5, 1, 1), (4, 1, 7, 1)],
+        "swing": 0.1,
         "reverb": 0.25,
-        "note": "bright pop: strings or warm pad, synth bass, a square-lead arpeggio, straight four",
-    },
-    "funk-shuffle": {
-        "brief": {
-            "bpm_range": [96, 108],
-            "keys": ["E", "A", "G", "Bb"],
-            "scales": ["dorian", "mixolydian"],
-            "drum_patterns": ["shuffle"],
-            "swing": [0.1, 0.2],
+        "bass": (36, 1, ["..0..0..8..4..0.", "0..0..8-..0.4.8."]),
+        "stab": (4, 4, ["x--...x--....x-.", "..x--.x-...x--.."]),
+        "lead": ([108, 12], 5, ["x.x..x.x..x.x...", "..x.x..x.x..x.x.", "x..x..x...x.x..."]),
+        "pluck": (4, 5, ["0..2..1...3..2..", "..0.2...1.3...2."]),
+        "pad": (89, 4),
+        "drums": {
+            "kick": "X...x...x...x...",
+            "rim": "...x..x....x..x.",
+            "shaker": "xoxoxoxoxoxoxoxo",
         },
-        "pad": [16, 4],
-        "bass": [36, 34],
-        "arp": [27, None],
+        "lift": {"clap": "....X.......X...", "openhat": "..x...x...x...x."},
+    },
+    "boom-bap": {
+        "note": "boom-bap: swung, dusty drums, upright bass, electric piano and a muted horn",
+        "bpm": [88, 90, 94],
+        "keys": ["D", "G", "Bb"],
+        "scale": "dorian",
+        "chords": [(1, 4, 1, 5), (2, 5, 1, 6), (1, 1, 4, 4)],
+        "swing": 0.24,
+        "reverb": 0.15,
+        "bass": (32, 1, ["0-----.0..0-4-6-", "0--.0.8-..4-..0."]),
+        "stab": (4, 4, ["x-------..x-----", "..x---..x---..x-"]),
+        "lead": ([59, 73, 66], 5, ["..x-x-x-..x---..", "x-x---..x-xx-...", "..x---x-x-------"]),
+        "pluck": (11, 5, ["0---2---1---3---", "0..1..3.2...1..."]),
+        "pad": (4, 4),
+        "drums": {
+            "kick": "X......x..x.....",
+            "snare": "....X.......X..o",
+            "hat": "x.x.x.x.x.x.x.xo",
+        },
+        "lift": {"openhat": "......x.........", "tamb": "....x.......x..."},
+    },
+    "klezmer-funk": {
+        "note": "klezmer funk: a clarinet tune in freygish over a tuba bass, off-beat accordion and hand drums",
+        "bpm": [124, 126, 130],
+        "keys": ["D", "E", "A"],
+        "scale": "freygish",
+        "chords": [(1, 1, 4, 1), (1, 7, 1, 2), (4, 1, 7, 1)],
+        "swing": 0.05,
         "reverb": 0.2,
-        "note": "funk shuffle: organ or electric piano, slap bass, clean guitar, shuffled hats",
-    },
-    "cinematic": {
-        "brief": {
-            "bpm_range": [90, 100],
-            "keys": ["D", "C", "A"],
-            "scales": ["minor", "harmonic-minor"],
-            "drum_patterns": ["half-time", "straight"],
-            "swing": [0.0],
+        "bass": (58, 2, ["0-..4-..0-..4-4.", "0-..4-.00-..2-4-"]),
+        "stab": (21, 4, ["..x...x...x...x.", "..xx..x...xx..x."]),
+        "lead": ([71], 5, ["x.xxx.x.x.xxx-..", "xxx.x-x.xxx.x---", "x-xxx.xxx-------"]),
+        "pluck": (15, 5, ["0.1.2.1.0.1.2.3.", "0012001200120032"]),
+        "pad": (21, 4),
+        "drums": {
+            "kick": "X.....x.X.....x.",
+            "snare": "...x..x....x..x.",
+            "hat": "x.x.x.x.x.x.x.x.",
         },
-        "pad": [48, 49],
-        "bass": [43, 32],
-        "arp": [46, 10],
-        "reverb": 0.5,
-        "note": "cinematic: string ensemble, contrabass, harp or music-box arpeggio",
+        "lift": {"tamb": "x.x.x.x.x.x.x.xx", "clap": "....X.......X..."},
     },
-    "ambient-pulse": {
-        "brief": {
-            "bpm_range": [76, 86],
-            "keys": ["F", "Eb", "Ab"],
-            "scales": ["major", "pentatonic"],
-            "drum_patterns": ["half-time"],
-            "swing": [0.0],
+    "surf-rock": {
+        "note": "surf rock: galloping drums, crunchy guitars and a twangy lead over a descending chord loop",
+        "bpm": [148, 152, 156],
+        "keys": ["E", "A", "D"],
+        "scale": "harmonic-minor",
+        "chords": [(1, 1, 4, 5), (1, 6, 4, 5), (4, 1, 5, 1)],
+        "swing": 0.0,
+        "reverb": 0.4,
+        "bass": (34, 1, ["0.0.0.0.4.4.4.4.", "0.0.8.0.0.0.4.6."]),
+        "stab": (29, 3, ["x--x--x-x--x--x-", "x-..x-x-..x-x-.."]),
+        "lead": ([27, 26], 4, ["x.xxx.xxx.x.x-..", "x-x-x.xxx---x-x-", "xxxxx-x-x-------"]),
+        "pluck": (27, 4, ["0.0.1.1.2.2.1.1.", "0...2...1...3..."]),
+        "pad": (16, 4),
+        "drums": {
+            "kick": "X..x..x.X..x..x.",
+            "snare": "....X.X.....X...",
+            "ride": "x.x.x.x.x.x.x.x.",
         },
-        "pad": [88, 91, 95],
-        "bass": [38, 87],
-        "arp": [98, 11],
-        "reverb": 0.6,
-        "note": "ambient pulse: wide synth pads, a soft half-time beat, a glassy arpeggio",
+        "lift": {"crash": "X...............", "tom-lo": "..............xx"},
+    },
+    "chiptune": {
+        "note": "chiptune: square waves only, racing arpeggios and a sing-along tune in a major key",
+        "bpm": [138, 140, 144],
+        "keys": ["C", "G", "D"],
+        "scale": "major",
+        "chords": [(1, 5, 6, 4), (6, 4, 1, 5), (4, 5, 6, 1)],
+        "swing": 0.0,
+        "reverb": 0.08,
+        "bass": (80, 2, ["0.0.8.0.0.0.8.8.", "0.8.0.8.4.8.0.8."]),
+        "stab": (80, 4, ["..x...x...x...x.", "x.....x.....x..."]),
+        "lead": ([80], 5, ["x-x-x-x.x---x-x-", "x---x-x-x-x-x---", "x-xxx-x-x-------"]),
+        "pluck": (80, 5, ["0123012301230123", "0102010301020103"]),
+        "pad": (80, 3),
+        "drums": {
+            "kick": "X...x...X...x...",
+            "snare": "....X.......X...",
+            "hat": "x.x.x.x.x.x.x.x.",
+        },
+        "lift": {"openhat": "..x...x...x...x."},
     },
 }
-STYLE_ORDER = list(STYLES)
-SOUNDFONT = "GeneralUser GS"  # sampled instruments, fetched once; "builtin" needs nothing (tests use it)
+GENRE_ORDER = list(GENRES)
+SOUNDFONT = "GeneralUser GS"  # sampled instruments, fetched once; a score falls back to the built-in bank by itself
+#: gain per part, dB: the tune and the groove in front, the chords behind
+GAIN = {"bass": 0, "stab": -7, "lead": -4, "harmony": -10, "pluck": -9, "pad": -11, "drums": 2}
 
 
-def day_style(day: str | None, seed: int) -> str:
-    """The style for a day folder name (YYYY-MM-DD): a rotation by date, so consecutive days never repeat."""
+def day_genre(day: str | None, seed: int) -> str:
+    """The genre for a day folder name (YYYY-MM-DD): a rotation by date, so none returns for a week."""
     try:
         n = dt.date.fromisoformat(day or "").toordinal()
     except ValueError:
         n = seed
-    return STYLE_ORDER[n % len(STYLE_ORDER)]
+    return GENRE_ORDER[n % len(GENRE_ORDER)]
 
 
-def style_score(style: str, seconds: float, seed: int, soundfont: str | None = None) -> dict:
-    """A funkbox score in ``style``, long enough for ``seconds`` (whole bars), drawn from the style and seed."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from funkbox.music.vary import generate
-
-    st = STYLES[style]
-    brief = {**st["brief"], "programs": [0]}  # roles are set below, per style
-    hi = st["brief"]["bpm_range"][1]  # enough whole bars at the fastest tempo the style can draw
-    bars = max(4, math.ceil(seconds * hi / 240.0) + 1)
-    score = generate(brief, seed, 1, bars=bars, name=f"promo-{style}")[0]
-    rng = random.Random(f"promo-music|{style}|{seed}")
-    score["soundfont"], score["reverb"] = soundfont or SOUNDFONT, st["reverb"]
-    tracks = {t["name"]: t for t in score["tracks"]}
-    tracks["pad"]["program"] = rng.choice(st["pad"])
-    tracks["bass"]["program"] = rng.choice(st["bass"])
-    arp = rng.choice(st["arp"])
-    if arp is not None:  # the pad's chord, broken into eighths an octave up: ^d ^d+2 ^d+4 ^d+2 x2 per bar
-        chords = [c.strip()[1:].split("]")[0].split() for c in tracks["pad"]["notes"].split("|")]
-        bars_txt = []
-        for ch in chords:
-            a, b, c = ch
-            bars_txt.append(f"{a}/8 {b} {c} {b} {a} {b} {c} {b}")
-        score["tracks"].insert(
-            2, {"name": "arp", "program": arp, "octave": 5, "velocity": 50, "pan": 0.25, "notes": " | ".join(bars_txt)}
-        )
-    return score
+def plan(bars: int) -> list[str]:
+    """The section of every bar: intro, drop, break, drop2, end."""
+    if bars < 6:
+        raise ValueError(f"a song needs at least 6 bars to have a drop and a break (got {bars})")
+    intro, brk = max(1, round(bars * 0.2)), 1 if bars < 12 else 2
+    main = bars - intro - brk - 1
+    first = (main + 1) // 2
+    return ["intro"] * intro + ["drop"] * first + ["break"] * brk + ["drop2"] * (main - first) + ["end"]
 
 
-def _write_samples(out: Path, x: np.ndarray, sr: int) -> Path:
-    out = Path(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    wav = out.with_suffix(".wav")
-    with wave.open(str(wav), "wb") as w:
-        w.setnchannels(2)
-        w.setsampwidth(2)
-        w.setframerate(sr)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-    if out.suffix.lower() == ".wav":
-        return wav
-    from funkbox.media import require_ffmpeg
+def _line(pattern: str, token) -> str:
+    """One bar of sixteenths as score notes; ``token(i, ch)`` names the note that starts on step ``i``."""
+    out, ringing = [], False
+    for i, ch in enumerate(pattern):
+        if ch == "-" and ringing:
+            out.append("~")
+        elif ch in ".-":
+            out.append("r")
+            ringing = False
+        else:
+            out.append(token(i, ch))
+            ringing = True
+    out[0] = _sixteenth(out[0])
+    return " ".join(out)
 
-    subprocess.run([require_ffmpeg(), "-y", "-loglevel", "error", "-i", str(wav), "-b:a", "160k", str(out)], check=True)
-    wav.unlink()
+
+def _sixteenth(tok: str) -> str:
+    """The length goes on a bar's first token and carries over; it comes before an accent (``^1/16!``)."""
+    return f"{tok[:-1]}/16{tok[-1]}" if tok[-1] in "!?" else f"{tok}/16"
+
+
+def _chord(root: int) -> str:
+    return f"[^{root} ^{root + 2} ^{root + 4}]"
+
+
+def _near(degree: int, root: int) -> int:
+    """The chord tone (root, third, fifth, in any octave) closest to ``degree``."""
+    return min((d for d in range(1, 16) if (d - root) % 7 in (0, 2, 4)), key=lambda d: (abs(d - degree), d))
+
+
+def _phrase(rng: random.Random, rhythms: list[str], chords: tuple[int, ...]) -> list[str]:
+    """A four-bar tune, A B A C: chord tones on the beat, steps between, home on the last note."""
+    a, b, c = rhythms[0], rhythms[1], rhythms[-1]
+    moves = {k: [rng.choice((-2, -1, -1, 1, 1, 2)) for _ in range(STEPS)] for k in "ABC"}
+    start = rng.choice((5, 7, 8))
+    out = []
+    for name, rhythm, root in zip("ABAC", (a, b, a, c), chords):
+        d, notes = start, {}
+        hits = [i for i, ch in enumerate(rhythm) if ch == "x"]
+        for i in hits:
+            step = moves[name][i]
+            d += step if 2 <= d + step <= 12 else -step  # turn round at the edge of the range
+            if i % 4 == 0 or rhythm[i + 1 : i + 2] == "-":
+                d = _near(d, root)
+            said = list(notes.values())
+            if said[-2:] == [d, d]:  # never the same note three times running
+                d += 2 if d < 9 else -2
+            notes[i] = d
+        if name == "C":
+            notes[hits[-1]] = _near(8, root)
+        out.append(_line(rhythm, lambda i, ch, n=notes: f"^{n[i]}" + ("!" if i == 0 else "")))
     return out
 
 
-def write_style(out: Path, seconds: float, seed: int, style: str) -> tuple[Path, dict]:
-    """Render the bed in ``style``; returns the file and what was drawn (style, bpm, key, scale, programs)."""
-    st = STYLES[style]
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from funkbox.music.score import ScoreError, render
+def _up(bar: str, by: int) -> str:
+    """A bar of the tune moved ``by`` scale degrees."""
+    return " ".join(f"^{int(_digits(t)) + by}{t[1 + len(_digits(t)) :]}" if t[0] == "^" else t for t in bar.split())
 
-    try:
-        score = style_score(style, seconds, seed)
-        m = render(score)
-    except (ScoreError, OSError) as e:  # the sampled bank could not be fetched: the built-in one needs nothing
-        print(f"music: {e}; using the built-in instruments", file=sys.stderr)
-        score = style_score(style, seconds, seed, soundfont="builtin")
-        m = render(score)
-    sr = 48000
-    x = m.audio[: int(seconds * sr)].astype(np.float64)
-    fade = min(int(1.5 * sr), len(x) // 3)
-    x[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    x *= 10 ** (-1 / 20) / max(1e-9, np.abs(x).max())
-    info = {
-        "style": style,
-        "bpm": score["bpm"],
-        "key": score["key"],
-        "scale": score["scale"],
-        "programs": {t["name"]: t["program"] for t in score["tracks"] if "program" in t},
-        "soundfont": m.soundfont,
-        "note": st["note"],
+
+def _digits(tok: str) -> str:
+    n = 1
+    while n < len(tok) and tok[n].isdigit():
+        n += 1
+    return tok[1:n]
+
+
+def compose(genre: str, seed: int, seconds: float = SECONDS, soundfont: str | None = None) -> tuple[dict, dict]:
+    """(score, info) for a song of about ``seconds`` (whole bars) in ``genre``. Same arguments, same song."""
+    g = GENRES[genre]
+    rng = random.Random(f"promo-song|{genre}|{seed}")
+    bpm, key, chords = rng.choice(g["bpm"]), rng.choice(g["keys"]), rng.choice(g["chords"])
+    bars = max(6, round(seconds * bpm / 240))
+    sections = plan(bars)
+    root = [chords[i % 4] for i in range(bars - 1)] + [1]  # ends at home
+    part = {k: rng.choice(g[k][2]) for k in ("bass", "stab", "pluck")}
+    rhythms = list(g["lead"][2])
+    rng.shuffle(rhythms)
+    if not rhythms[-1].endswith("---"):  # the answer ends on a long note when the genre has one
+        rhythms.sort(key=lambda r: len(r) - len(r.rstrip("-")))
+    tune = _phrase(rng, rhythms, chords)
+
+    rest, tracks = "r/1", {k: [] for k in ("bass", "stab", "lead", "harmony", "pluck", "pad")}
+    intro = sections.count("intro")
+    for i, (sec, r) in enumerate(zip(sections, root)):
+        low = {"0": r, "2": r + 2, "4": r + 4, "6": r + 6, "8": r + 7}
+        bar = dict.fromkeys(tracks, rest)
+        if sec in ("drop", "drop2"):
+            bar["bass"] = _line(part["bass"], lambda k, ch, low=low: f"^{low[ch]}" + ("!" if k == 0 else ""))
+            bar["stab"] = _line(part["stab"], lambda k, ch, r=r: _chord(r))
+            bar["lead"] = tune[i % 4]
+            if sec == "drop2":  # bigger: the tune in harmony, the pluck and pad under it
+                bar["harmony"] = _up(tune[i % 4], 2)
+        if sec in ("intro", "break", "drop2"):
+            bar["pluck"] = _line(part["pluck"], lambda k, ch, r=r: f"^{r + 2 * int(ch) + (int(ch) == 3)}")
+            bar["pad"] = f"{_chord(r)}/1"
+        if sec == "intro" and intro > 1 and i == intro - 1:  # the bass walks in before the drop
+            bar["bass"] = _line("0...0...0.0.0000", lambda k, ch, r=r: f"^{r}?")
+        if sec == "end":
+            bar.update({k: f"{_chord(1)}/1!" for k in ("stab", "pad")}, bass="^1/1!", lead="^8/1!")
+        for k, v in bar.items():
+            tracks[k].append(v)
+
+    out = []
+    for name, bar_list in tracks.items():
+        src = "lead" if name == "harmony" else name
+        program, octave = g[src][0], g[src][1]
+        if src == "lead":
+            program = out[-1]["program"] if name == "harmony" else rng.choice(program)
+        pan = {"stab": -0.25, "lead": 0.05, "harmony": -0.15, "pluck": 0.3}.get(name, 0)
+        velocity = {"bass": 104, "stab": 80, "lead": 92, "harmony": 72, "pluck": 72, "pad": 60}[name]
+        out.append(
+            {
+                "name": name,
+                "program": program,
+                "octave": octave,
+                "velocity": velocity,
+                "pan": pan,
+                "gain_db": GAIN[name],
+            }
+            | {"notes": " | ".join(bar_list)}
+        )
+    out.append(
+        {"name": "drums", "drums": True, "velocity": 108, "gain_db": GAIN["drums"], "pattern": _drums(g, sections)}
+    )
+    score = {
+        "name": f"promo-{genre}",
+        "bpm": bpm,
+        "meter": 4,
+        "key": key,
+        "scale": g["scale"],
+        "bars": bars,
+        "swing": g["swing"],
+        "reverb": g["reverb"],
+        "soundfont": soundfont or SOUNDFONT,
+        "tracks": out,
     }
-    return _write_samples(out, x, sr), info
+    return score, {
+        "style": genre,
+        "note": g["note"],
+        "seed": seed,
+        "bpm": bpm,
+        "key": key,
+        "scale": g["scale"],
+        "beats": bars * 4,
+        "seconds": round(bars * 240 / bpm, 2),
+        "sections": section_map(sections, bpm),
+        "tune": tune,
+    }
 
 
-TEMPO_TOLERANCE = 1.5  # BPM: the reel's beat detector must hear the tempo the score was written at
-MAX_TRIES = 6
-CLASSIC_BPM = (96, 110)  # the original bed's fallback band: the detector hears it reliably here
+def _drums(g: dict, sections: list[str]) -> dict[str, str]:
+    off, last = "." * STEPS, len(sections) - 1
+    names = sorted({*g["drums"], *g["lift"], "snare", "hat", "crash", "kick"})
+    rows = {n: [] for n in names}
+    for i, sec in enumerate(sections):
+        bar = dict.fromkeys(names, off)
+        turn = i < last and sections[i + 1] != sec  # the bar before a new section
+        if sec in ("drop", "drop2"):
+            bar.update(g["drums"])
+            if sec == "drop2":
+                bar.update(g["lift"])
+            if sections[i - 1] != sec:
+                bar["crash"] = "X" + off[1:]
+            elif turn:  # a fill out of the section
+                bar["snare"] = bar["snare"][:12] + "xxXX"
+        elif sec == "intro":
+            bar["hat"] = "o.o.o.o.x.x.x.x." if turn else "....o...o...o.o."
+        elif sec == "break":
+            bar["hat"] = "o...o...o...o..."
+        if sec in ("intro", "break") and turn:  # the roll that makes the drop land
+            bar["snare"] = "........o.o.xxXX"
+        if sec == "end":
+            bar["kick"] = bar["crash"] = "X" + off[1:]
+        for n in names:
+            rows[n].append(bar[n])
+    return {n: "".join(r) for n, r in rows.items() if set("".join(r)) != {"."}}
 
 
-def day_track(out: Path, seconds: float, seed: int, day: str | None = None, style: str | None = None):
-    """The day's music bed: ``style`` or the day's rotation pick. Returns (path, info).
+def section_map(sections: list[str], bpm: float) -> list[dict]:
+    """Each section once: where it starts and how long it is, in beats, and its start in seconds."""
+    out: list[dict] = []
+    for i, sec in enumerate(sections):
+        if out and out[-1]["name"] == sec:
+            out[-1]["beats"] += 4
+        else:
+            out.append({"name": sec, "at_beat": i * 4, "beats": 4, "at_s": round(i * 240 / bpm, 2)})
+    return out
 
-    The reel snaps cuts to the beat grid it detects in this file, and shot lengths are counted in beats, so a bed
-    whose tempo is heard at double or half speed would change every shot's length. A draw the detector does not
-    hear at its written tempo is redrawn (seed, seed+1, ...; still reproducible); info["tries"] says how many."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from funkbox.reel.audio import detect_beats
 
-    style = style or day_style(day, seed)
-    heard = 0.0
-    for k in range(MAX_TRIES):
-        path, info = write_style(out, seconds, seed + k, style)
-        heard = float(detect_beats(path).bpm)
-        if abs(heard - info["bpm"]) <= TEMPO_TOLERANCE:
-            return path, {**info, "tries": k + 1}
-    # Last resort (seen only with the built-in bank): the original synth bed, at a tempo the detector hears.
-    print(f"music: no {style} bed was heard at its own tempo (last {heard:.1f}); using synth-classic", file=sys.stderr)
-    for k in range(MAX_TRIES):
-        bpm = random.Random(f"{seed + k}-bpm").randint(*CLASSIC_BPM)
-        path = write(out, seconds, bpm, seed + k)
-        if abs(float(detect_beats(path).bpm) - bpm) <= TEMPO_TOLERANCE:
-            note = "synth classic: the original synthesized kick, hats, clap, plucky bass and pad"
-            return path, {"style": "synth-classic", "bpm": bpm, "note": note, "tries": MAX_TRIES + k + 1}
-    raise RuntimeError(f"music: no bed in {2 * MAX_TRIES} draws was heard at its own tempo")
+def write(day: Path, seed: int, genre: str | None = None, seconds: float = SECONDS, soundfont: str | None = None):
+    """Write the day's score and return (path, info)."""
+    score, info = compose(genre or day_genre(day.name, seed), seed, seconds, soundfont)
+    day.mkdir(parents=True, exist_ok=True)
+    path = day / SONG
+    path.write_text(json.dumps(score, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path, info
+
+
+def day_seed(name: str) -> int:
+    digits = name.replace("-", "")
+    return int(digits) if digits.isdigit() else 7
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("out")
-    ap.add_argument("--seconds", type=float, default=22.0)
-    ap.add_argument(
-        "--bpm", type=float, default=None, help="the original synth bed at this tempo (styles draw their own)"
-    )
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--day", default=None, help="YYYY-MM-DD: pick that day's style")
-    ap.add_argument("--style", choices=STYLE_ORDER, default=None)
+    ap.add_argument("day")
+    ap.add_argument("--genre", choices=GENRE_ORDER, default=None, help="default: the day's place in the rotation")
+    ap.add_argument("--seconds", type=float, default=SECONDS)
+    ap.add_argument("--seed", type=int, default=None, help="another take: a new tune, key and groove")
     a = ap.parse_args()
-    if a.bpm is not None and a.style is None and a.day is None:
-        print(write(Path(a.out), a.seconds, a.bpm, a.seed))
-    else:
-        path, info = day_track(Path(a.out), a.seconds, a.seed, a.day, a.style)
-        print(path, info)
+    d = Path(a.day)
+    p, inf = write(d, day_seed(d.name) if a.seed is None else a.seed, a.genre, a.seconds)
+    man_path = d / "assets.json"
+    if man_path.is_file():  # the edit and the lint read the section map from here
+        man = json.loads(man_path.read_text(encoding="utf-8"))
+        man["music"], man["bpm"] = inf, inf["bpm"]
+        man_path.write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8")
+    print(p)
+    print(json.dumps({k: v for k, v in inf.items() if k != "tune"}, indent=1))

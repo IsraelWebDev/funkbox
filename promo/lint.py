@@ -19,6 +19,10 @@
 7. Voiceover: when reel.json turns it on, the text audit used a real local voice (Kokoro, one of the approved voices,
    or Piper; never the test stub), every spoken line is exact, and heard.json (promo/hear.py) is for this exact
    final.mp4 and heard every line back as written.
+8. The picture and the song (visual_problems; a promo the owner queued is exempt, its video is theirs): several
+   different sources and techniques, no source hogging the screen, at least one look written today, stock material
+   and endings that rest between uses, a song genre not heard in the last days, cuts that hit the drop, and the
+   repo's name on screen at the end.
 """
 
 from __future__ import annotations
@@ -84,7 +88,7 @@ def caption_problems(day: Path) -> list[str]:
         return [f"reel.json does not load ({e}); run funkbox reel validate"]
     copy = _json(day / "copy.json").get("lines", {})
     W, H = reel.settings.width, reel.settings.height
-    fonts = captions.Fonts(validate._res(reel.brand.font_caption, reel), validate._res(reel.brand.font_display, reel))
+    fonts = captions.fonts_for(reel.brand, reel.base_dir)
     try:  # shot lengths only matter for keys given in seconds
         spans = {
             s.index: s.end - s.start
@@ -352,6 +356,217 @@ def voiceover_problems(day: Path) -> list[str]:
     return out
 
 
+# --------------------------------------------------------------------------- 8. the picture and the song
+MIN_SHOTS, MIN_SOURCES, MIN_TECHNIQUES = 7, 5, 3  # a voiceover day may use fewer, longer shots (MIN_SHOTS_VOICE)
+MIN_SHOTS_VOICE = 5
+MAX_SHARE = 0.45  # of the video's length, for any one source
+STOCK_GAP, GENRE_GAP, ENDING_GAP = 3, 4, 2  # days
+LOOK_SIMILAR = 0.85  # two shaders whose code matches this much are the same look with other numbers
+DROP_SLACK = 0.06  # s: a cut sits on a frame, the drop on a beat
+REPO = "israelwebdev/funkbox"
+TECHNIQUES = {
+    "flying caption": lambda s: (s.get("caption") or {}).get("fly", "none") != "none",
+    "word highlight": lambda s: bool((s.get("caption") or {}).get("highlight")),
+    "moving picture inside the words": lambda s: bool(_src(s).get("mask_copy_id")),
+    "split screen": lambda s: "grid" in _src(s),
+    "3D photo (parallax)": lambda s: (s.get("motion") or {}).get("type") == "parallax",
+    "push-in": lambda s: (s.get("motion") or {}).get("type") == "frame",
+    "callout": lambda s: bool(s.get("callouts")),
+    "drawn arrow or mark": lambda s: bool(s.get("annotations")),
+    "speed ramp": lambda s: isinstance(_src(s).get("speed"), list),
+    "product shot": lambda s: bool(s.get("product")),
+    "animated poster": lambda s: "poster" in Path(str(_src(s).get("video", ""))).stem,
+    "voiceover": lambda s: bool(s.get("vo")),
+}
+
+
+def _src(shot: dict) -> dict:
+    return shot.get("source") or {}
+
+
+def shot_source(shot: dict) -> str:
+    """What a shot shows, as one name: the file, a grid, or a colour. Two trims of one file are one source."""
+    src = _src(shot)
+    if "grid" in src:
+        return "grid:" + "+".join(sorted(_cells(src)))
+    return next((Path(str(src[k])).name for k in ("video", "image", "funk2", "color") if src.get(k)), "?")
+
+
+def _cells(src: dict) -> list[str]:
+    return [Path(str(c.get("video", "?"))).name for c in (src.get("grid") or {}).get("cells", [])]
+
+
+def files_used(reel: dict) -> set[str]:
+    out = set()
+    for s in reel.get("shots", []):
+        out |= set(_cells(_src(s))) if "grid" in _src(s) else {shot_source(s)}
+    return out
+
+
+def ending(reel: dict) -> str:
+    """How a reel ends: its end card's template, or the picture its last shot shows."""
+    if reel.get("end_card"):
+        return "end card " + str(reel["end_card"].get("template", "brand-split"))
+    shots = reel.get("shots") or [{}]
+    return "a shot of " + shot_source(shots[-1])
+
+
+def stock() -> set[str]:
+    """File names that every day's asset pack can hold: fine to use, dull to use every day."""
+    import assets
+    import looks
+
+    return (
+        {f"look-{n}.mp4" for n in looks.bundled()}
+        | {f"{k}{Path(rel).suffix}" for k, (rel, _) in assets.STILLS.items()}
+        | {f"{c[0]}.png" for c in assets.CARDS}
+        | {"demo-ad.mp4"}
+    )
+
+
+def _code(p: Path) -> str:
+    """A shader without comments and spacing."""
+    t = re.sub(r"/\*.*?\*/|//[^\n]*", "", p.read_text(encoding="utf-8"), flags=re.S)
+    return re.sub(r"\s+", "", t)
+
+
+def look_problems(day: Path, reel: dict, earlier: list[Path]) -> list[str]:
+    from difflib import SequenceMatcher
+
+    import looks
+
+    own = {p.stem: p for p in sorted((day / "looks").glob("*.frag"))}
+    shown = [n for n in own if f"look-{n}.mp4" in files_used(reel)]
+    if not shown:
+        return ["no look written for today is on screen: write looks/NAME.frag and render it with promo/looks.py"]
+    known = [(f"promo/looks/{n}", looks.BUNDLED / f"{n}.frag") for n in looks.bundled()]
+    known += [(f"shaders/{p.stem}", p) for p in sorted((HERE.parent / "shaders").glob("*.frag"))]
+    known += [(f"{d.name}'s {p.stem}", p) for d in earlier for p in sorted((d / "looks").glob("*.frag"))]
+    codes = [(label, _code(p)) for label, p in known]
+    out = []
+    for n in shown:
+        mine = _code(own[n])
+        for label, theirs in codes:
+            m = SequenceMatcher(None, mine, theirs, autojunk=False)
+            if m.quick_ratio() >= LOOK_SIMILAR and m.ratio() >= LOOK_SIMILAR:
+                out.append(f"look {n!r} is {label} with small changes; write a different one")
+                break
+    return out
+
+
+def visual_problems(day: Path) -> list[str]:
+    reel, brief = _json(day / "reel.json"), _json(day / "brief.json")
+    if not reel.get("shots") or brief.get("queued_as"):
+        return []
+    sys.path.insert(0, str(HERE))
+    shots, voiced = reel["shots"], bool((reel.get("audio") or {}).get("voiceover"))
+    earlier = [day.parent / b["_day"] for b in earlier_briefs(day)]  # newest first
+    out = []
+
+    least = MIN_SHOTS_VOICE if voiced else MIN_SHOTS
+    if len(shots) < least:
+        out.append(f"{len(shots)} shots: use at least {least}")
+    names = {shot_source(s) for s in shots}
+    if len(names) < MIN_SOURCES:
+        out.append(f"only {len(names)} different sources ({', '.join(sorted(names))}): show at least {MIN_SOURCES}")
+    used = [t for t, has in TECHNIQUES.items() if any(has(s) for s in shots)]
+    if len(used) < MIN_TECHNIQUES:
+        rest = ", ".join(t for t in TECHNIQUES if t not in used)
+        out.append(
+            f"only {len(used)} technique(s) ({', '.join(used) or 'none'}); use {MIN_TECHNIQUES}. Not used: {rest}"
+        )
+
+    out += look_problems(day, reel, earlier)
+    repeats, stk = {}, stock()
+    for d in earlier[:STOCK_GAP]:
+        for f in files_used(reel) & files_used(_json(d / "reel.json")) & stk:
+            repeats.setdefault(f, d.name)
+    out += [f"{f} was on screen on {d}; rest it for {STOCK_GAP} days" for f, d in sorted(repeats.items())]
+    for d in earlier[:ENDING_GAP]:
+        if ending(_json(d / "reel.json")) == ending(reel):
+            out.append(f"the video ends on {ending(reel)}, like {d.name}; end it another way")
+            break
+
+    lines = _json(day / "copy.json").get("lines", {})
+    last = shots[-1]
+    ids = list(((reel.get("end_card") or {}).get("copy") or {}).values())
+    if not reel.get("end_card"):
+        ids = [(last.get("caption") or {}).get("copy_id"), *(c.get("copy_id") for c in last.get("callouts") or [])]
+    said = [re.sub(r"\s+", "", str((lines.get(i) or {}).get("text", ""))).lower() for i in ids]
+    if not any(REPO in t for t in said):
+        out.append("the ending does not show IsraelWebDev/funkbox: put it on the end card, or in the last shot's text")
+    return out + song_problems(day, reel, earlier, voiced) + share_problems(day, shots, voiced)
+
+
+def song_problems(day: Path, reel: dict, earlier: list[Path], voiced: bool) -> list[str]:
+    import music
+
+    if Path(str((reel.get("audio") or {}).get("music", ""))).name != music.SONG:
+        return [f'audio.music must be the day\'s song, "{music.SONG}"']
+    song = _json(day / "assets.json").get("music") or {}
+    return [
+        f"{song.get('style')} was the song on {d.name}; pick another genre (promo/music.py --genre)"
+        for d in earlier[:GENRE_GAP]
+        if song.get("style") and (_json(d / "assets.json").get("music") or {}).get("style") == song["style"]
+    ][:1]
+
+
+def legibility_problems(reel) -> list[str]:
+    """Outlined captions (a style with a stroke and no box, such as bold-pop) carry their own contrast: the letters
+    against their outline. brand.from can pick a dark text colour, which on a dark outline reads as a black blot."""
+    from funkbox.reel import captions
+    from funkbox.reel.brand import contrast, rgb_to_hex
+
+    out = []
+    for name in sorted({s.caption.style for s in reel.shots if s.caption}):
+        st = captions.load_style(name)
+        if getattr(st, "box", None) or not getattr(st, "stroke", 0):
+            continue
+        ink, edge = (captions.colour(c, reel.brand) for c in (st.color, st.stroke_color))
+        if contrast(ink, edge) < 4.5:
+            out.append(
+                f"{name} captions are {rgb_to_hex(ink)} on a {rgb_to_hex(edge)} outline: unreadable. Set brand.text and "
+                "brand.secondary yourself (white and near-black) and leave brand.from out"
+            )
+    return out
+
+
+def share_problems(day: Path, shots: list[dict], voiced: bool) -> list[str]:
+    """What needs the resolved timeline: one source's screen time, the cut on the drop, the video's length."""
+    from funkbox.reel import audio, timeline, validate
+
+    try:
+        reel = validate.load_reel(day / "reel.json")
+        spans = timeline.build_timeline(reel, beats=audio.beat_grid_for(reel))
+    except Exception as e:  # noqa: BLE001 - reel validate reports it properly
+        return [f"reel.json's timeline does not resolve ({e}); run funkbox reel validate"]
+    fps, total = reel.settings.fps, max(s.end for s in spans)
+    out = legibility_problems(reel)
+    screen: dict[str, float] = {}
+    for s in spans:
+        if s.kind == "shot":
+            k = shot_source(shots[s.index])
+            screen[k] = screen.get(k, 0) + s.end - s.start
+    out += [
+        f"{k} is on screen for {v / total:.0%} of the video (at most {MAX_SHARE:.0%})"
+        for k, v in screen.items()
+        if v / total > MAX_SHARE
+    ]
+    song = _json(day / "assets.json").get("music") or {}
+    drop = next((x for x in song.get("sections", []) if x["name"] == "drop"), None)
+    if voiced or not drop:
+        return out  # a spoken line sets its own shot's length
+    at = drop["at_beat"] * 60 / song["bpm"]
+    if min(abs(s.start - at) for s in spans) > DROP_SLACK + 1 / fps:
+        out.append(f"no cut lands on the drop (beat {drop['at_beat']}, {at:.2f} s): start a new shot there")
+    if not song["seconds"] - 1 <= total <= song["seconds"] + 2.5:
+        out.append(
+            f"the video is {total:.1f} s but the song's last hit rings out at {song['seconds']} s: fit the shots "
+            f"to its {song['beats']} beats, or write a longer song (promo/music.py --seconds)"
+        )
+    return out
+
+
 def check(day: Path) -> list[str]:
     return (
         caption_problems(day)
@@ -362,6 +577,7 @@ def check(day: Path) -> list[str]:
         + approval_problems(day)
         + trend_problems(day)
         + timing_problems(day)
+        + visual_problems(day)
     )
 
 

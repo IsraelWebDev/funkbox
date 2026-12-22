@@ -27,9 +27,11 @@ takes a video by URL. Private works too, and X then gets a link to the Short.
 | `PLAYBOOK.md` | the daily steps the run follows |
 | `FACTS.md` | the only claims a promo may make (edit it when funkbox changes) |
 | `REVIEW.md` | the reviewer's checklist |
-| `assets.py`, `music.py` | the day's asset pack: fresh loops, the demo ad, real stills, code cards from real files, and a music bed whose style rotates daily (funkbox scores) |
+| `assets.py` | the day's asset pack: the song, one bundled look, the demo ad, real stills, code cards from real files |
+| `music.py` | writes the day's song as a funkbox score: eight genres in rotation, each with its own groove and a new melody, arranged as intro, drop, break, second drop, ending |
+| `looks.py`, `looks/` | renders a look (one shader file) as a seamless loop at the song's tempo; `looks/` holds five examples, and each run writes new ones into its day folder |
 | `measure.py` | renders the day's video and records numbers a promo may quote (render time and machine, counts, what changed) in `measured.json` |
-| `lint.py` | mechanical checks before review: captions clear of card text, a new format, selling point and hook each day, product feedback written, every claim citing a real fact |
+| `lint.py` | mechanical checks before review: captions clear of card text, a new format, selling point and hook each day, a video that does not look or sound like the last ones, product feedback written, every claim citing a real fact |
 | `review.py` | writes the verdict, bound to the sha256 of the exact video and caption |
 | `hear.py` | on a voiceover day, transcribes each spoken line of `final.mp4` locally (faster-whisper) and writes `heard.json`; lint fails a line not heard as written, since the reviewer cannot listen |
 | `post.py` | posts. Refuses without a matching PASS; each promo once per platform and at most once per platform per day; X and Instagram only after the Short is up; Instagram is a Reel through Buffer, off until `PROMO_INSTAGRAM=1`; dry-runs a platform without credentials |
@@ -48,7 +50,8 @@ takes a video by URL. Private works too, and X then gets a link to the Short.
 - **Claims:** every claim must come from `FACTS.md` or the run's `measured.json`, so claims can be specific ("rendered
   in 87 seconds on a 2-core CPU with no GPU") and still checked.
 - **Variety:** each day picks a format and a selling point it has not used recently (`lint.py` enforces it), and
-  writes product feedback from that day's research to the state repo's `feedback.jsonl`.
+  writes product feedback from that day's research to the state repo's `feedback.jsonl`. The picture and the song vary
+  too: a shader written that day, several sources and techniques, and rest days for stock material, genres and endings.
 - **Limits in code:** `post.py` enforces the posting rules above, the caption limits, and no URL in the reviewed X
   text (it appends one link itself: the repo when the video is attached, the Short otherwise).
 - **Kill switch:** see below.

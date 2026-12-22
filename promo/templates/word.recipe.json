@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "settings": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "seconds": 2,
+    "seed": 7,
+    "beats": 4
+  },
+  "palette": {
+    "name": "vapor",
+    "cycles": 1
+  },
+  "layers": [
+    {
+      "type": "shader",
+      "shader": "looks/ONE.frag"
+    },
+    {
+      "type": "shader",
+      "source": "vec4 effect(vec2 p){ return vec4(vec3(0.03,0.03,0.06),1.0); }",
+      "blend": "multiply",
+      "opacity": 0.7
+    },
+    {
+      "type": "shader",
+      "source": "vec4 effect(vec2 p){ float k=exp(-5.0*iBeat.x); float s=step(0.0,sin(40.0*(p.y+0.4*p.x)-iPhase*4.0)); return vec4(mix(mix(vec3(1.0,0.95,0.85),vec3(1.0,0.76,0.12),s),vec3(1.0),k),1.0); }",
+      "mask": {
+        "size": 0.2,
+        "font": "Rubik:900",
+        "align": "center"
+      },
+      "bevel": {
+        "width": 14,
+        "strength": 0.6,
+        "angle": 135
+      }
+    }
+  ]
+}
