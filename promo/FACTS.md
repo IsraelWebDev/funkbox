@@ -45,6 +45,11 @@ of the same video) or as the "under N" bound in M-render's `say_rough`, which su
 - F9. Short product and app video ads: 9:16, 16:9 (and 1:1, 4:5) from one edit.
 - F10. Ads use stills (parallax, Ken Burns), clips and screen recordings with push-ins and speed ramps.
 - F11. Cuts can follow a beat grid (e.g. 110 BPM); music is ducked under a local voiceover (Kokoro af_heart by default when installed, otherwise Piper).
+- F28. A shader loop is drawn by code: one plain-text GLSL file, no camera, no footage, no video model. Claude can write
+  a new one from a description, and the loop check then proves it repeats.
+- F29. Loops can follow a beat: a shader knows where it is in the beat and the bar, so its motion hits every beat.
+- F30. Music is written as a plain-text score (notes, chords, drum patterns) and played by sampled instruments on your own
+  computer; a reel takes its beat grid from the score, so cuts land on the beat.
 
 ## The copy lock
 - F12. Claude can only propose wording; the user approves it, and the approved copy is hash-locked.
@@ -59,7 +64,7 @@ of the same video) or as the "under N" bound in M-render's `say_rough`, which su
 - F18. Every promo on this channel is made with funkbox; a second AI agent reviews it before it posts, and the code
   that does this is in the repo (promo/).
 - F19. The promos use no video-generation model: motion comes from shaders, parallax, push-ins and edits; stills come
-  from FastSD or real files.
+  from FastSD or real files. Say "no camera" or "no footage" only when the video shows no screen recording.
 
 ## Measured each run (measured.json; cite the M-key)
 - M-render (this video's render time and machine), M-machine (CPU cores, GPU or none), M-video (length, size),

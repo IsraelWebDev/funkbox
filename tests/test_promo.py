@@ -2,7 +2,6 @@
 
 import json
 import sys
-import wave
 from pathlib import Path
 
 import pytest
@@ -239,17 +238,6 @@ def test_buffer_proxy_mode_and_failures(day, monkeypatch):
     monkeypatch.setattr(post, "_http", FakeBuffer(chans=[]))
     with pytest.raises(post.PostError, match="no twitter channel"):
         post.buffer_post("x", GOOD_CAP, "l")
-
-
-def test_music_is_seeded_and_the_right_length(tmp_path):
-    import music
-
-    a = music.write(tmp_path / "a.wav", 6.0, 110, 3)
-    b = music.write(tmp_path / "b.wav", 6.0, 110, 3)
-    c = music.write(tmp_path / "c.wav", 6.0, 110, 4)
-    assert a.read_bytes()[44:] == b.read_bytes()[44:] != c.read_bytes()[44:]
-    with wave.open(str(a)) as w:
-        assert abs(w.getnframes() / w.getframerate() - 6.0) < 0.01
 
 
 def test_code_cards_show_real_lines(tmp_path):
@@ -836,67 +824,223 @@ def test_trend_shape_is_linted(tmp_path):
 
 
 # --------------------------------------------------------------------------- the day's music and key image
-def test_music_style_rotates_so_neighbouring_days_differ():
+def test_the_genre_rotates_so_none_returns_for_a_week():
     import datetime as dt
 
     import music
 
     days = [(dt.date(2026, 11, 25) + dt.timedelta(n)).isoformat() for n in range(40)]  # across a month end
-    styles = [music.day_style(d, 0) for d in days]
-    assert all(a != b for a, b in zip(styles, styles[1:]))
-    assert set(styles) == set(music.STYLE_ORDER)
-    assert music.day_style("not-a-date", 3) == music.STYLE_ORDER[3 % len(music.STYLE_ORDER)]
+    got = [music.day_genre(d, 0) for d in days]
+    assert all(len(set(got[i : i + 8])) == 8 for i in range(len(got) - 7))
+    assert music.day_genre("not-a-date", 3) == music.GENRE_ORDER[3]
 
 
-def test_every_style_draws_a_valid_score_inside_its_brief():
+def test_every_genre_composes_valid_arranged_songs():
     import music
     from funkbox.music.score import check
 
-    for name, st in music.STYLES.items():
-        for seed in (1, 20261116):
-            sc = music.style_score(name, 30.0, seed, soundfont="builtin")
+    for name, g in music.GENRES.items():
+        assert all(len(p) == 16 for k in ("bass", "stab", "lead", "pluck") for p in g[k][2]), name
+        assert all(len(p) == 16 for k in ("drums", "lift") for p in g[k].values()), name
+        for seed in range(12):
+            sc, info = music.compose(name, seed)
             assert check(sc) == [], name
-            lo, hi = st["brief"]["bpm_range"]
-            assert lo <= sc["bpm"] <= hi and sc["bars"] * 4 * 60 / sc["bpm"] >= 30.0
-            progs = {t["name"]: t.get("program") for t in sc["tracks"]}
-            assert progs["pad"] in st["pad"] and progs["bass"] in st["bass"]
-            assert progs.get("arp") in st["arp"]
-    a = music.style_score("lofi-keys", 30.0, 5, soundfont="builtin")
-    assert a == music.style_score("lofi-keys", 30.0, 5, soundfont="builtin")  # reproducible
-    assert a != music.style_score("lofi-keys", 30.0, 6, soundfont="builtin")
+            assert sc["bpm"] in g["bpm"] and abs(info["seconds"] - music.SECONDS) < 2.5
+            assert [x["name"] for x in info["sections"]] == ["intro", "drop", "break", "drop2", "end"]
+            assert sum(x["beats"] for x in info["sections"]) == info["beats"] == sc["bars"] * 4
+            for t in sc["tracks"]:  # every part covers the whole song: nothing drifts or repeats early
+                if t.get("drums"):
+                    assert {len(row) for row in t["pattern"].values()} == {16 * sc["bars"]}
+                else:
+                    assert t["notes"].count("|") == sc["bars"] - 1
+    a, b = music.compose("boom-bap", 5), music.compose("boom-bap", 5)
+    assert a == b and a != music.compose("boom-bap", 6)  # reproducible, and another seed is another take
 
 
-def test_day_track_is_heard_at_its_own_tempo_and_reproducible(tmp_path, monkeypatch):
+def test_boom_bap_keeps_a_low_bass_and_a_whole_loop_in_each_drop():
+    # The first version swung its off-beats against straight sixteenths, leapt octaves in the bass and dropped into
+    # the middle of a phrase.
     import music
-    from funkbox.reel.audio import detect_beats
 
-    monkeypatch.setattr(music, "SOUNDFONT", "builtin")  # no download in tests
-    a, info = music.day_track(tmp_path / "a.wav", 12.0, 20261116, style="funk-shuffle")
-    b, again = music.day_track(tmp_path / "b.wav", 12.0, 20261116, style="funk-shuffle")
-    assert info == again and a.read_bytes()[44:] == b.read_bytes()[44:]
-    assert info["style"] == "funk-shuffle" and info["soundfont"] == "builtin" and info["tries"] >= 1
-    assert abs(detect_beats(a).bpm - info["bpm"]) <= music.TEMPO_TOLERANCE
-    with wave.open(str(a)) as w:
-        assert abs(w.getnframes() / w.getframerate() - 12.0) < 0.01
+    assert music.GENRES["boom-bap"]["swing"] <= 0.05
+    for seed in range(40):
+        score, info = music.compose("boom-bap", seed)
+        tracks = {t["name"]: t["notes"] for t in score["tracks"] if "notes" in t}
+        beats = {x["name"]: x for x in info["sections"]}
+        assert beats["drop"]["beats"] == 8 and beats["drop"]["at_beat"] % 8 == 0
+        assert "8" not in "".join(music.GENRES["boom-bap"]["bass"][2])  # no octave jumps
+        assert set(tracks["harmony"].split(" | ")) == {"r/1"}
+        drop = tracks["stab"].split(" | ")[beats["drop"]["at_beat"] // 4]
+        assert drop.split("]")[0].count("^") == 4  # sevenths, not triads
 
 
-def test_day_track_falls_back_to_the_classic_bed_when_a_style_is_misheard(tmp_path, monkeypatch):
+def test_the_tune_never_sticks_on_one_note():
     import music
-    from funkbox.reel import audio
 
-    monkeypatch.setattr(music, "SOUNDFONT", "builtin")
-    real = audio.detect_beats
-    calls = []
+    for name in music.GENRES:
+        for seed in range(40):
+            notes = [t[1:].split("/")[0].rstrip("!?") for t in music.compose(name, seed)[1]["tune"][0].split()]
+            notes = [n for n in notes if n.isdigit()]
+            assert not any(a == b == c for a, b, c in zip(notes, notes[1:], notes[2:])), (name, seed)
 
-    def deaf_to_styles(path):  # every styled draw is "heard" at the wrong tempo; the classic bed is heard right
-        calls.append(path)
-        info = real(path)
-        return info if len(calls) > music.MAX_TRIES else type("B", (), {"bpm": info.bpm * 2 / 3})()
 
-    monkeypatch.setattr(audio, "detect_beats", deaf_to_styles)
-    path, info = music.day_track(tmp_path / "c.wav", 12.0, 7, style="lofi-keys")
-    assert info["style"] == "synth-classic" and music.CLASSIC_BPM[0] <= info["bpm"] <= music.CLASSIC_BPM[1]
-    assert info["tries"] > music.MAX_TRIES
+def test_a_song_holds_back_and_then_drops():
+    import music
+    import numpy as np
+    from funkbox.music.score import SR, render
+
+    score, info = music.compose("french-house", 7, soundfont="builtin")
+    x = np.asarray(render(score).audio)
+
+    def level(name):
+        s = next(q for q in info["sections"] if q["name"] == name)
+        a = int(s["at_beat"] * 60 / info["bpm"] * SR)
+        return 20 * np.log10(np.sqrt((x[a : a + int(s["beats"] * 60 / info["bpm"] * SR)] ** 2).mean()))
+
+    assert level("drop") > level("intro") + 3 and level("drop2") > level("break") + 1
+
+
+def test_the_song_file_carries_its_tempo_to_the_reel(tmp_path):
+    import music
+
+    path, info = music.write(tmp_path / "2026-12-23", 1, "surf-rock")
+    assert path.name == music.SONG and json.loads(path.read_text())["bpm"] == info["bpm"]
+    drop = info["sections"][1]
+    assert drop["at_s"] == round(drop["at_beat"] * 60 / info["bpm"], 2)
+
+
+# --------------------------------------------------------------------------- looks and the picture rules
+def test_bundled_looks_loop_on_the_beat(gl, tmp_path, monkeypatch):
+    import looks
+
+    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
+    monkeypatch.setenv("FUNK_OUT", str(tmp_path))
+    day = tmp_path / "2026-12-23"
+    assert len(looks.bundled()) >= 5
+    for name in looks.bundled():
+        got = looks.render(day, name, 120, size=(90, 160))
+        assert got["seconds"] == 2.0 and got["new"] is False and (day / got["path"]).is_file()
+
+
+def test_a_look_that_jumps_is_refused(gl, tmp_path, monkeypatch):
+    import looks
+
+    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
+    monkeypatch.setenv("FUNK_OUT", str(tmp_path))
+    day = tmp_path / "2026-12-23"
+    (day / "looks").mkdir(parents=True)
+    (day / "looks" / "jump.frag").write_text("vec4 effect(vec2 p){ return vec4(vec3(iLoop), 1.0); }")
+    with pytest.raises(looks.LookError):
+        looks.render(day, "jump", 120, size=(90, 160))
+    with pytest.raises(looks.LookError, match="no look"):
+        looks.find(day, "missing")
+
+
+def _picture_day(d, ending="look-c", music_style="boom-bap", frag="vec4 effect(vec2 p){ return vec4(p, 0.5, 1.0); }"):
+    """A day whose reel satisfies rule 8 (its loops are not rendered: only names and code are read here)."""
+    _brief(d)
+    (d / "looks").mkdir()
+    (d / "looks" / "mine.frag").write_text(frag)
+
+    def shot(video, **kw):
+        return {"source": {"video": f"assets/{video}.mp4"}, "duration": 2.0, **kw}
+
+    cells = [{"video": f"assets/{n}.mp4"} for n in ("look-mine", "look-b")]
+    reel = {
+        "audio": {"music": "song.music.json"},
+        "shots": [
+            shot("look-mine", caption={"copy_id": "hook", "fly": "up"}),
+            shot("look-b", motion={"type": "frame"}),
+            {"source": {"grid": {"cols": 1, "rows": 2, "cells": cells}}, "duration": 2.0},
+            shot("clip"),
+            shot("look-mine"),
+            shot("look-b"),
+            shot(ending, caption={"copy_id": "url"}),
+        ],
+    }
+    (d / "reel.json").write_text(json.dumps(reel))
+    (d / "copy.json").write_text(
+        json.dumps({"lines": {"hook": {"text": "x"}, "url": {"text": "IsraelWebDev\n/funkbox"}}})
+    )
+    (d / "assets.json").write_text(json.dumps({"assets": [], "music": {"style": music_style}}))
+    return reel
+
+
+def _picture_problems(d, monkeypatch, reel=None):
+    import lint
+
+    if reel is not None:
+        (d / "reel.json").write_text(json.dumps(reel))
+    monkeypatch.setattr(lint, "share_problems", lambda *a: [])  # needs real files; tested on its own
+    return "\n".join(lint.visual_problems(d))
+
+
+def test_lint_refuses_one_loop_with_captions_on_it(tmp_path, monkeypatch):
+    d = tmp_path / "days" / "2026-12-23"
+    good = _picture_day(d)
+    assert _picture_problems(d, monkeypatch) == ""
+    dull = {
+        "audio": {"music": "assets/music.mp3"},
+        "shots": [{"source": {"video": "assets/loop-kaleido.mp4"}} for _ in range(4)],
+        "end_card": {"template": "brand-split", "copy": {"headline": "hook"}},
+    }
+    said = _picture_problems(d, monkeypatch, dull)
+    for needle in (
+        "4 shots",
+        "only 1 different source",
+        "technique",
+        "no look written for today",
+        "does not show",
+        "song",
+    ):
+        assert needle in said, needle
+    # a promo the owner queued is theirs: its picture is not judged
+    _brief(d, queued_as="20261222-120000-owner")
+    assert _picture_problems(d, monkeypatch, dull) == ""
+    assert good["shots"]
+
+
+def test_lint_rests_stock_genres_endings_and_old_looks(tmp_path, monkeypatch):
+    days = tmp_path / "days"
+    _picture_day(days / "2026-12-22", ending="demo-ad")
+    d = days / "2026-12-23"
+    _picture_day(d, ending="demo-ad")
+    said = _picture_problems(d, monkeypatch)
+    assert "demo-ad.mp4 was on screen on 2026-12-22" in said
+    assert "ends on a shot of demo-ad.mp4, like 2026-12-22" in said
+    assert "boom-bap was the song on 2026-12-22" in said
+    assert "look 'mine' is 2026-12-22's mine" in said
+    e = days / "2026-12-24"
+    ring = "vec4 effect(vec2 q){ float r = length(q); return vec4(vec3(step(0.5, fract(r * 9.0 - iLoop))), 1.0); }"
+    _picture_day(e, music_style="synthwave", frag=ring)
+    assert _picture_problems(e, monkeypatch) == ""
+
+
+def test_lint_wants_the_cut_on_the_drop_and_no_source_hogging(tmp_path, monkeypatch):
+    import lint
+
+    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
+
+    d = tmp_path / "2026-12-23"
+    d.mkdir()
+    (d / "copy.json").write_text(json.dumps({"brand_name": "f", "lines": {"a": {"text": "hello"}}}))
+    song = {"bpm": 120, "beats": 16, "seconds": 8.0, "sections": [{"name": "drop", "at_beat": 4}]}
+    (d / "assets.json").write_text(json.dumps({"music": song}))
+
+    def problems(lengths, brand=None, voiced=False):
+        shots = [{"source": {"color": f"#0000{i:02x}"}, "duration": s} for i, s in enumerate(lengths, 16)]
+        shots[0]["caption"] = {"copy_id": "a", "style": "bold-pop"}
+        reel = {"version": 3, "copy": "copy.json", "brand": brand or {}, "shots": shots}
+        (d / "reel.json").write_text(json.dumps(reel))
+        return "\n".join(lint.share_problems(d, shots, voiced))
+
+    assert problems([2.0, 2.0, 2.0, 2.0]) == ""
+    assert "no cut lands on the drop" in problems([3.0, 3.0, 2.0])
+    assert "no cut lands on the drop" not in problems([3.0, 3.0, 2.0], voiced=True)
+    assert "is on screen for 50%" in problems([2.0, 4.0, 2.0])
+    assert "last hit rings out" in problems([2.0, 1.0, 1.0, 1.0])
+    # what brand.from did to a real day: near-black letters with a near-black outline
+    assert "unreadable" in problems([2.0, 2.0, 2.0, 2.0], brand={"text": "#111111", "secondary": "#161125"})
 
 
 def test_key_image_is_seeded_and_skips_a_dull_one(tmp_path):

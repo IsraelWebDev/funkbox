@@ -4,11 +4,12 @@
     python promo/assets.py $STATE/days/2026-10-29 [--seed N]
 
 Writes into <day>/assets/ and prints assets.json, a manifest the agent picks shots from:
-- loops: two fresh shader loops (a preset look each, seeded by the day), 720x1280 mp4
+- song: the day's song as a score, <day>/song.music.json, a genre that rotates daily (promo/music.py)
+- look: one bundled look (promo/looks/, a different one each day), rendered at the song's tempo. It is a stand-in:
+  the day's own looks are written by the agent and rendered with promo/looks.py
 - demo: the GLOWMOP demo ad (examples/mimic/preview.mp4)
 - stills: FastSD scenes, poster variations, the storyboard sheet, the social preview (real outputs)
 - cards: code / command "screenshots" drawn from REAL repo files (so what is shown exists), 1080x1920 PNG
-- music: the day's music bed, a style that rotates daily (promo/music.py)
 """
 
 from __future__ import annotations
@@ -28,16 +29,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "promo"))
 
-PRESETS = [
-    "acid-plasma",
-    "pop-moire",
-    "liquid-disco",
-    "hypno-tunnel",
-    "lava-lamp",
-    "op-art",
-    "frozen-kaleido",
-    "party-poster",
-]
 STILLS = {
     "fastsd-scenes": ("docs/gallery/fastsd-scenes.jpg", "six FastSD scenes generated on an Intel iGPU"),
     "poster-variations": ("docs/gallery/poster-variations.jpg", "one poster in four palettes, exact text"),
@@ -189,10 +180,21 @@ def make_key_image(a: Path, candidates: list[Path], seed: int) -> Path | None:
     return out
 
 
+def day_look(day: str, seed: int) -> str:
+    """The bundled look for a day folder name: a rotation by date, so none returns before the others had a turn."""
+    import looks
+
+    names = looks.bundled()
+    try:
+        n = dt.date.fromisoformat(day).toordinal()
+    except ValueError:
+        n = seed
+    return names[n % len(names)]
+
+
 def build(day: Path, seed: int) -> dict:
     a = day / "assets"
     a.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(seed)
     man: dict = {"day": day.name, "seed": seed, "assets": []}
 
     def add(kind, path, note, **kw):
@@ -200,41 +202,25 @@ def build(day: Path, seed: int) -> dict:
             {"id": Path(path).stem, "kind": kind, "path": Path(path).relative_to(day).as_posix(), "note": note, **kw}
         )
 
-    for preset in rng.sample(PRESETS, 2):
-        s = rng.randint(1, 999)
-        r = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "funkbox",
-                "loop",
-                "render",
-                "--preset",
-                preset,
-                "--seed",
-                str(s),
-                "--width",
-                "720",
-                "--height",
-                "1280",
-                "--seconds",
-                "4",
-                "--no-png",
-                "--set",
-                "text=",
-                "--name",
-                f"loop-{preset}",
-                "--out-dir",
-                str(a),
-            ],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode == 0 and (a / f"loop-{preset}.mp4").is_file():
-            add("video", a / f"loop-{preset}.mp4", f"seamless shader loop, preset {preset} seed {s}, 4 s", seconds=4)
-        else:
-            print(f"loop {preset} failed: {r.stderr[-400:]}", file=sys.stderr)
+    import looks
+    import music
+
+    path, info = music.write(day, seed)
+    man["bpm"], man["music"] = info["bpm"], info
+    drop = next(x for x in info["sections"] if x["name"] == "drop")
+    add(
+        "music",
+        path,
+        f"the day's song, {info['note']}; {info['bpm']} BPM, {info['beats']} beats, the drop on beat "
+        f"{drop['at_beat']} (leave audio.bpm out of reel.json: the beat grid comes from this score)",
+        bpm=info["bpm"],
+        style=info["style"],
+    )
+    look = day_look(day.name, seed)
+    try:
+        man["assets"].append(looks.render(day, look, info["bpm"], seed=seed % 997))
+    except looks.LookError as e:
+        print(f"look {look} failed: {e}", file=sys.stderr)
     shutil.copy2(ROOT / "examples/mimic/preview.mp4", a / "demo-ad.mp4")
     add(
         "video",
@@ -264,23 +250,11 @@ def build(day: Path, seed: int) -> dict:
             text_rect=box,
         )
     cands = [a / f"{sid}.jpg" for sid in ("scene-dog", "scene-machine") if (a / f"{sid}.jpg").is_file()]
-    cands += [day / x["path"] for x in man["assets"] if x["kind"] == "video" and x["id"].startswith("loop-")]
+    cands += [day / x["path"] for x in man["assets"] if x["kind"] == "video" and x["id"].startswith("look-")]
     key = make_key_image(a, cands, seed)
     if key is not None:
         add("image", key, "the day's key image: its colours are the day's palette (reel brand.from)")
         man["key_image"] = key.relative_to(day).as_posix()
-    import music
-
-    path, info = music.day_track(a / "music.mp3", 30.0, seed, day=day.name)
-    man["bpm"], man["music"] = info["bpm"], info
-    add(
-        "music",
-        path,
-        f"the day's music bed, style {info['style']} ({info['note']}), {info['bpm']} BPM, 30 s "
-        "(leave audio.bpm out of reel.json: the grid is detected from this file)",
-        bpm=info["bpm"],
-        style=info["style"],
-    )
     (day / "assets.json").write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8")
     return man
 
@@ -292,12 +266,8 @@ if __name__ == "__main__":
     ap.add_argument("day", nargs="?", default=str(state.DAYS / dt.datetime.now(dt.timezone.utc).date().isoformat()))
     ap.add_argument("--seed", type=int, default=None)
     x = ap.parse_args()
-    d = Path(x.day)
-    digits = d.name.replace("-", "")
-    if x.seed is not None:
-        seed = x.seed
-    elif digits.isdigit():
-        seed = int(digits)
-    else:
-        seed = 7
+    d = Path(x.day).resolve()
+    import music
+
+    seed = music.day_seed(d.name) if x.seed is None else x.seed
     print(json.dumps(build(d, seed), indent=2))

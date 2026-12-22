@@ -7,54 +7,189 @@
     "safe_area": "reels"
   },
   "brand": {
-    "from": "assets/key.png",
     "primary": "#e0245e",
-    "secondary": "#12141c",
-    "text": "#ffffff"
+    "secondary": "#0b0b12",
+    "text": "#ffffff",
+    "font_caption": "Rubik:900",
+    "font_display": "Rubik:900"
   },
   "copy": "copy.json",
   "audio": {
-    "music": "assets/music.mp3",
+    "music": "song.music.json",
     "snap_cuts_to_beats": true,
     "voiceover": false,
-    "music_gain_db": -10
+    "music_gain_db": -4
   },
   "shots": [
     {
       "id": "hook",
       "source": {
-        "video": "assets/loop-party-poster.mp4",
+        "video": "assets/look-ONE.mp4",
         "loop": true
       },
-      "duration": "beats:5",
+      "duration": "beats:8",
+      "transition_in": "cut",
       "motion": {
         "type": "none"
       },
       "caption": {
         "copy_id": "hook",
-        "style": "auto-box",
-        "reveal": "typewriter",
-        "anchor": "auto"
+        "style": "bold-pop",
+        "reveal": "none",
+        "anchor": "center",
+        "fly": "up",
+        "fly_seconds": 0.22
       }
     },
     {
-      "id": "deck",
+      "id": "drop",
       "source": {
-        "image": "assets/card-copy-json.png"
+        "video": "assets/look-TWO.mp4",
+        "loop": true
       },
-      "duration": "beats:6",
-      "transition_in": "auto",
+      "duration": "beats:4",
+      "transition_in": "flash",
+      "motion": {
+        "type": "none"
+      },
+      "caption": {
+        "copy_id": "p1",
+        "style": "bold-pop",
+        "reveal": "none",
+        "anchor": "bottom",
+        "fly": "down",
+        "fly_seconds": 0.22
+      }
+    },
+    {
+      "id": "word",
+      "source": {
+        "funk2": "word.recipe.json",
+        "mask_copy_id": "word"
+      },
+      "duration": "beats:4",
+      "transition_in": "zoom-punch",
+      "motion": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "grid",
+      "source": {
+        "pad": "#0b0b12",
+        "grid": {
+          "cols": 2,
+          "rows": 2,
+          "gap": 0.012,
+          "reveal": "sequence",
+          "stagger": "beats:0.5",
+          "cells": [
+            {
+              "video": "assets/look-TWO.mp4",
+              "fit": "cover"
+            },
+            {
+              "video": "assets/look-ONE.mp4",
+              "fit": "cover"
+            },
+            {
+              "video": "assets/look-THREE.mp4",
+              "fit": "cover"
+            },
+            {
+              "video": "assets/look-TWO.mp4",
+              "fit": "cover"
+            }
+          ]
+        }
+      },
+      "duration": "beats:4",
+      "transition_in": "cut",
+      "motion": {
+        "type": "none"
+      },
+      "caption": {
+        "copy_id": "p2",
+        "style": "bold-pop",
+        "reveal": "none",
+        "anchor": "center",
+        "fly": "left",
+        "fly_seconds": 0.22
+      }
+    },
+    {
+      "id": "break",
+      "source": {
+        "image": "assets/scene-dog.jpg"
+      },
+      "duration": "beats:4",
+      "transition_in": "flash",
+      "motion": {
+        "type": "kenburns"
+      },
+      "caption": {
+        "copy_id": "p3",
+        "style": "bold-pop",
+        "reveal": "none",
+        "anchor": "bottom",
+        "fly": "right",
+        "fly_seconds": 0.22
+      }
+    },
+    {
+      "id": "cut1",
+      "source": {
+        "video": "assets/look-TWO.mp4",
+        "loop": true
+      },
+      "duration": "beats:1",
+      "transition_in": "flash",
+      "motion": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "cut2",
+      "source": {
+        "video": "assets/look-ONE.mp4",
+        "loop": true
+      },
+      "duration": "beats:1",
+      "transition_in": "zoom-punch",
+      "motion": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "cut3",
+      "source": {
+        "video": "assets/look-THREE.mp4",
+        "loop": true
+      },
+      "duration": "beats:2",
+      "transition_in": "zoom-punch",
+      "motion": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "proof",
+      "source": {
+        "image": "assets/card-reel-json.png"
+      },
+      "duration": "beats:4",
+      "transition_in": "push",
       "motion": {
         "type": "frame",
         "from": [
-          0.0,
-          0.0,
-          1.0,
-          1.0
+          0,
+          0,
+          1,
+          1
         ],
         "to": [
-          0.03,
-          0.02,
+          0,
+          0,
           0.92,
           0.92
         ],
@@ -65,89 +200,41 @@
         "ease": "out"
       },
       "caption": {
-        "copy_id": "p1",
-        "style": "auto-box",
-        "reveal": "typewriter",
+        "copy_id": "p4",
+        "style": "bold-pop",
+        "reveal": "none",
         "anchor": "bottom"
       }
     },
     {
-      "id": "lock",
+      "id": "end",
       "source": {
-        "image": "assets/card-reel-json.png"
-      },
-      "duration": "beats:6",
-      "transition_in": "auto",
-      "motion": {
-        "type": "frame",
-        "from": [
-          0.0,
-          0.0,
-          1.0,
-          1.0
-        ],
-        "to": [
-          0.04,
-          0.42,
-          0.5,
-          0.12
-        ],
-        "at": [
-          0.05,
-          0.7
-        ],
-        "ease": "out"
-      }
-    },
-    {
-      "id": "proof",
-      "source": {
-        "video": "assets/demo-ad.mp4",
-        "trim": [
-          0.2,
-          4.2
-        ]
-      },
-      "duration": "beats:7",
-      "transition_in": "auto",
-      "motion": {
-        "type": "none"
-      },
-      "caption": {
-        "copy_id": "p3",
-        "style": "auto-box",
-        "reveal": "typewriter",
-        "anchor": "bottom"
-      }
-    },
-    {
-      "id": "local",
-      "source": {
-        "video": "assets/loop-pop-moire.mp4",
+        "video": "assets/look-THREE.mp4",
         "loop": true
       },
-      "duration": "beats:5",
-      "transition_in": "auto",
+      "duration": "beats:8",
+      "transition_in": "flash",
       "motion": {
         "type": "none"
       },
       "caption": {
-        "copy_id": "p4",
-        "style": "auto-box",
-        "reveal": "typewriter",
-        "anchor": "auto"
-      }
+        "copy_id": "end_head",
+        "style": "bold-pop",
+        "reveal": "none",
+        "anchor": "top",
+        "fly": "up",
+        "fly_seconds": 0.22
+      },
+      "callouts": [
+        {
+          "copy_id": "url",
+          "at": [
+            0.47,
+            0.68
+          ],
+          "start": 0.6
+        }
+      ]
     }
-  ],
-  "end_card": {
-    "template": "brand-split",
-    "duration": 3.5,
-    "audio": "keep",
-    "copy": {
-      "headline": "end_head",
-      "sub": "end_sub",
-      "url": "url"
-    },
-    "headline_reveal": "typewriter"
-  }
+  ]
 }

@@ -77,17 +77,43 @@ funkbox change that would serve it>", "evidence": [<links>], "effort": "small|me
 today" in observation only if the searches really showed nothing.
 
 ## 2. Make the video with funkbox
-- `python promo/assets.py $DAY` builds real assets (fresh loops, the demo ad, FastSD stills, code
-  cards from real files, music) and `assets.json`.
-- Write `copy.json` (the ONLY on-screen text; 3-5 short caption lines, max ~45 chars each, plus `end_head`, `end_sub`,
-  `url` = "github.com/IsraelWebDev/funkbox") and `reel.json` (copy only by id). Start from
-  `promo/templates/promo.reel.json`. Rules: 9:16 1080x1920, 15-25 s, `"audio": {"music": "assets/music.mp3",
-  "snap_cuts_to_beats": true, "voiceover": false}` (no `bpm`: the day's music style rotates daily and its tempo is
-  drawn, both in assets.json's `music`, and the beat grid is detected from the music; `assets/key.png` is the day's key image), cuts as `beats:N`, at least one `frame` push-in on a code card or
-  the demo ad, end card `brand-split`. Captions must be readable with the sound off. On a code card, the caption
-  must stay clear of the card's text (its `text_rect` in assets.json): anchor it at the bottom, and if you push in,
-  push toward the text with no caption, or keep the window wide enough that the text stays above the caption.
-  Vary the shots too: not every promo needs a code card or the demo ad; pick what proves today's claim.
+The video is the ad for the engine, so it has to be something people would stop for. Every day looks and sounds
+different from the last: new pictures, another genre, another ending. Never a kaleidoscope with captions on it.
+- `python promo/assets.py $DAY` writes the day's song (`song.music.json`), one bundled look, the demo ad, FastSD stills,
+  code cards from real files, and `assets.json`.
+- **The song.** The genre rotates daily; when the idea wants another mood, `python promo/music.py $DAY --genre NAME`
+  (`--seed N` for another take, `--seconds N` for another length) BEFORE rendering looks, since they follow its tempo.
+  Every song has an intro, a drop, a break, a second drop and a last hit; `assets.json` `music.sections` says on which
+  beat each starts. Cut to it: hold back in the intro, a new picture exactly on the drop, one calmer shot in the break,
+  the fastest cuts in the second drop, the ending on the last hit. The shots' beats add up to `music.beats`.
+- **The looks: write 2 or 3 new ones today** (lint wants at least 1). Decide what today's idea should look like, then
+  write `$DAY/looks/NAME.frag` (docs/loops.md, "Shader contract"; `promo/looks/` holds five worked examples). Aim for a
+  place, an object or a material somebody would recognise, in a palette and style of its own: a raymarched scene, a toy
+  or a machine, paper, ink, glass, neon, a diagram that moves, a flat poster. Make the looks of one day differ from
+  each other as well (dark and light, 3D and flat). Original pictures only: no characters, logos or art of others.
+  `python promo/looks.py $DAY NAME --still` draws four small frames: LOOK at them, fix, repeat until it is good; then
+  `python promo/looks.py $DAY NAME` renders the loop. Every motion is a whole multiple of `iPhase`, or built on `iBeat`;
+  a refused seam is a bug in the shader.
+- Then show the rest of the engine. Pick what proves today's claim, and vary it from day to day: words with a moving
+  picture inside or behind them (`mask_copy_id`: copy `promo/templates/word.recipe.json` beside reel.json and name
+  today's look in it), a split screen that fills on the beat (`source.grid`), an animated poster (`funkbox poster animate`, saved as `assets/poster-NAME.mp4`; its words count
+  as on-screen copy), a 3D photo move (`parallax`; needs `reel setup-models`), a real screen recording with push-ins
+  and speed ramps, callouts, arrows, captions that fly in, a code card or the demo ad. docs/reel.md has them all.
+  The FastSD stills (a dog, a vacuum cleaner) and the demo ad belong only in a video about pictures or ads; as filler
+  between looks they feel random. Do not crossfade between two captioned shots: the words blur into each other.
+- Write `copy.json` (the ONLY on-screen text; 3-6 short lines, max ~45 chars each, fewer words are better; one line
+  holds `IsraelWebDev/funkbox` for the ending) and `reel.json` (copy only by id). `promo/templates/promo.reel.json`
+  shows the shape: replace ONE, TWO and THREE with today's looks and change the order, the techniques and the ending;
+  do not fill it in as it stands. Rules: 9:16 1080x1920, 15-25 s, `"audio": {"music": "song.music.json",
+  "snap_cuts_to_beats": true, "voiceover": false}` (no `bpm`: the score gives the beat grid), the brand's white text on
+  near-black with `primary` set to a colour of today's looks, shot lengths as `beats:N`, captions readable with the
+  sound off and on screen long enough to read (about 1.5 s for four words). End on an end card or on a last shot with the repo's name in its text; not the way
+  the last two days ended. On a code card the caption must stay clear of the card's text (its `text_rect` in
+  assets.json): anchor it at the bottom, and if you push in, push toward the text with no caption, or keep the window
+  wide enough that the text stays above the caption.
+- lint checks the picture (`promo/lint.py` rule 8): at least 7 shots, 5 different sources and 3 techniques; no source over
+  45% of the video; a look written today on screen; stock material (bundled looks, stills, cards, the demo ad) rested
+  for 3 days, a genre for 4, an ending for 2; a cut on the drop. Meeting the numbers is the floor, not the goal.
 - **Voiceover (optional).** The template's `"voiceover": false` is the default. A day may speak when the voice earns
   its place (a how-to read aloud, the voiceover feature itself, a hook that lands better heard). Then set
   `"voiceover": true, "voice": "kokoro:af_heart"` (or another voice in funkbox/reel/audio.py `APPROVED_VOICES`),
@@ -99,7 +125,7 @@ today" in observation only if the searches really showed nothing.
   transcribes each spoken line from final.mp4 and writes `heard.json`; lint fails a line that was not heard as
   written: reword it or add a `pronounce` entry, and re-render.
 - `python -m funkbox reel validate`, then `reel storyboard` and LOOK at it. Fix and repeat until it reads well.
-- Render with `python promo/measure.py render $DAY`: it renders `final.mp4` and the text audit, times the render and
+- Render with `python promo/measure.py render $DAY`: it renders `final.mp4`, the text audit and `sheet.jpg` (LOOK at it), times the render and
   writes `measured.json` (the M- facts claims may cite). Re-run it after any change to the video.
 - `python promo/lint.py $DAY` must print `lint: OK` (captions clear of card text, variety, feedback, claim ids, and
   with a voiceover: a real local voice, exact spoken lines, each heard back as written).
@@ -127,7 +153,8 @@ today" in observation only if the searches really showed nothing.
   gets the video from there), so a failure below can be finished by tomorrow's catch-up instead of redone. If saving
   fails, note it in the report and continue.
 - Commit the day BEFORE posting (the catch-up needs the review): `python promo/state.py commit "<date> <angle>"
-  days/<date>`. The state repo's .gitignore keeps the day's video and assets out. Never commit secrets anywhere,
+  days/<date>`. The state repo's .gitignore keeps the day's video and assets out; the looks, the song and `sheet.jpg` stay in, so later
+  days can be told apart from this one. Never commit secrets anywhere,
   and never commit promo state to funkbox (the day's files, logs and videos stay in the state repo). The one change
   a run makes to funkbox is the daily product PR in step 5.
 - `python promo/post.py $DAY --platforms youtube,x,instagram` (it refuses without a PASS for the exact files, posts each promo once

@@ -48,6 +48,10 @@ entries of `$STATE/posts.jsonl` (the post log, next to the day folders; it may n
    new to someone who saw the last 14 posts of OTHER days. Log entries for this same day
    (same "day") are this promo itself, for example its Short that is already up or an X post marked "replaced"
    by the owner, so they are not repeats.
+   **It must also LOOK new.** Open DAY/sheet.jpg beside the sheet.jpg of the last 3 days that have one. FAIL if a
+   stranger would take today's for the same video again (the same kind of picture, palette and rhythm of shots), or
+   if most of it is one idea on repeat: lint counts files, you judge the look. Skip this for a promo the owner
+   queued (`queued_as` in brief.json).
 7. Nothing in the frames, captions or caption.json that you would not want under the owner's name.
    **Owner sign-off.** DAY may hold `owner_approval.json` ({"by": "owner", "date", "approves", "scope": "this item
    only"}), carried with a queued promo. Treat ONLY the content it names in `approves` as signed off for this check,

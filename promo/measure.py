@@ -240,6 +240,24 @@ def write(day: Path, render_s: float | None = None, frames: int | None = None) -
     return doc
 
 
+SHEET_FRAMES = 12
+
+
+def sheet(day: Path) -> Path | None:
+    """sheet.jpg: the video at a glance (12 frames, evenly spaced). The state repo keeps it, so the reviewer can set
+    today's video beside the last few and see whether it looks like them."""
+    from funkbox.media import ffmpeg_exe
+
+    exe, v = ffmpeg_exe(), video(day)
+    if not exe or not v or not v["value"]["seconds"]:
+        return None
+    out, step = day / "sheet.jpg", v["value"]["seconds"] / SHEET_FRAMES
+    vf = f"fps=1/{step:.4f}:start_time=0,scale=180:-2,tile={SHEET_FRAMES // 2}x2"
+    cmd = [exe, "-y", "-v", "error", "-ss", f"{step / 2:.3f}", "-i", str(day / "final.mp4"), "-vf", vf]
+    r = subprocess.run([*cmd, "-frames:v", "1", str(out)], capture_output=True)
+    return out if r.returncode == 0 and out.is_file() else None
+
+
 def render(day: Path) -> dict:
     t = time.perf_counter()
     r = subprocess.run(
@@ -270,6 +288,7 @@ def render(day: Path) -> dict:
         h = subprocess.run([sys.executable, str(ROOT / "promo" / "hear.py"), str(day)], cwd=ROOT, text=True)
         if h.returncode:
             print("measure: the voiceover was not heard as written; see heard.json (lint will name it)")
+    sheet(day)
     return write(day, took, int(m.group(1)) if m else None)
 
 
