@@ -16,16 +16,13 @@
               "fastsd",
               "gimp"
             ],
-            "title": "Service",
             "type": "string"
           },
           "wait_s": {
             "default": 0,
-            "title": "Wait S",
             "type": "number"
           }
         },
-        "title": "apps_startArguments",
         "type": "object"
       },
       "name": "apps_start"
@@ -35,7 +32,6 @@
       "description": "Which local services are running (FastSD, GIMP's MCP port), the inputs folder, the image backend.",
       "input_schema": {
         "properties": {},
-        "title": "apps_statusArguments",
         "type": "object"
       },
       "name": "apps_status"
@@ -47,7 +43,6 @@
         "properties": {
           "force": {
             "default": false,
-            "title": "Force",
             "type": "boolean"
           },
           "service": {
@@ -57,11 +52,9 @@
               "fastsd",
               "gimp"
             ],
-            "title": "Service",
             "type": "string"
           }
         },
-        "title": "apps_stopArguments",
         "type": "object"
       },
       "name": "apps_stop"
@@ -73,31 +66,25 @@
         "properties": {
           "casual": {
             "default": false,
-            "title": "Casual",
             "type": "boolean"
           },
           "copy": {
             "default": "",
-            "title": "Copy",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "ops": {
             "items": {},
-            "title": "Ops",
             "type": "array"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           }
         },
@@ -105,7 +92,6 @@
           "path",
           "ops"
         ],
-        "title": "image_editArguments",
         "type": "object"
       },
       "name": "image_edit"
@@ -121,12 +107,10 @@
               "none",
               "fastsd_scene"
             ],
-            "title": "Fallback",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "orientation": {
@@ -136,7 +120,6 @@
               "portrait",
               "square"
             ],
-            "title": "Orientation",
             "type": "string"
           },
           "people": {
@@ -148,18 +131,15 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "People"
+            "default": null
           },
           "query": {
-            "title": "Query",
             "type": "string"
           }
         },
         "required": [
           "query"
         ],
-        "title": "image_findArguments",
         "type": "object"
       },
       "name": "image_find"
@@ -178,56 +158,45 @@
               "story",
               "wide"
             ],
-            "title": "Aspect",
             "type": "string"
           },
           "confirm_slow": {
             "default": false,
-            "title": "Confirm Slow",
             "type": "boolean"
           },
           "n": {
             "default": 1,
-            "title": "N",
             "type": "integer"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "negative_prompt": {
             "default": "",
-            "title": "Negative Prompt",
             "type": "string"
           },
           "prompt": {
             "default": "",
-            "title": "Prompt",
             "type": "string"
           },
           "recipe": {
             "default": "",
-            "title": "Recipe",
             "type": "string"
           },
           "seed": {
             "default": -1,
-            "title": "Seed",
             "type": "integer"
           },
           "steps": {
             "default": 1,
-            "title": "Steps",
             "type": "integer"
           },
           "transparent": {
             "default": false,
-            "title": "Transparent",
             "type": "boolean"
           }
         },
-        "title": "image_generateArguments",
         "type": "object"
       },
       "name": "image_generate"
@@ -253,35 +222,28 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Aspect"
+            "default": null
           },
           "confirm_slow": {
             "default": false,
-            "title": "Confirm Slow",
             "type": "boolean"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "prompt": {
-            "title": "Prompt",
             "type": "string"
           },
           "seed": {
             "default": -1,
-            "title": "Seed",
             "type": "integer"
           },
           "strength": {
             "default": 0.5,
-            "title": "Strength",
             "type": "number"
           }
         },
@@ -289,7 +251,6 @@
           "path",
           "prompt"
         ],
-        "title": "image_restyleArguments",
         "type": "object"
       },
       "name": "image_restyle"
@@ -301,17 +262,14 @@
         "properties": {
           "colors": {
             "default": 6,
-            "title": "Colors",
             "type": "integer"
           },
           "detail": {
             "default": 1024,
-            "title": "Detail",
             "type": "integer"
           },
           "font": {
             "default": "Rubik:700",
-            "title": "Font",
             "type": "string"
           },
           "lift_text": {
@@ -327,17 +285,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Lift Text"
+            "default": null
           },
           "max_letter": {
             "default": 0.12,
-            "title": "Max Letter",
             "type": "number"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "palette": {
@@ -350,16 +305,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Palette"
+            "default": null
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "smooth": {
             "default": 1.0,
-            "title": "Smooth",
             "type": "number"
           },
           "texts": {
@@ -372,19 +324,16 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Texts"
+            "default": null
           },
           "tolerance": {
             "default": 0.8,
-            "title": "Tolerance",
             "type": "number"
           }
         },
         "required": [
           "path"
         ],
-        "title": "image_traceArguments",
         "type": "object"
       },
       "name": "image_trace"
@@ -396,18 +345,15 @@
         "properties": {
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "image_upscaleArguments",
         "type": "object"
       },
       "name": "image_upscale"
@@ -418,14 +364,12 @@
       "input_schema": {
         "properties": {
           "name": {
-            "title": "Name",
             "type": "string"
           }
         },
         "required": [
           "name"
         ],
-        "title": "loop_get_shaderArguments",
         "type": "object"
       },
       "name": "loop_get_shader"
@@ -437,16 +381,13 @@
         "properties": {
           "bench_frames": {
             "default": 0,
-            "title": "Bench Frames",
             "type": "integer"
           },
           "video_seconds": {
             "default": 20.0,
-            "title": "Video Seconds",
             "type": "number"
           }
         },
-        "title": "loop_gl_infoArguments",
         "type": "object"
       },
       "name": "loop_gl_info"
@@ -456,7 +397,6 @@
       "description": "Everything you can use: v2 shaders with their @param ranges, post passes, blend modes,\nlayer types, plus the v1 presets/effects/palettes.",
       "input_schema": {
         "properties": {},
-        "title": "loop_listArguments",
         "type": "object"
       },
       "name": "loop_list"
@@ -489,8 +429,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Look"
+            "default": null
           },
           "recipe": {
             "anyOf": [
@@ -650,21 +589,17 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Recipe"
+            "default": null
           },
           "size": {
             "default": 448,
-            "title": "Size",
             "type": "integer"
           },
           "t": {
             "default": 0.25,
-            "title": "T",
             "type": "number"
           }
         },
-        "title": "loop_previewArguments",
         "type": "object"
       },
       "name": "loop_preview"
@@ -676,7 +611,6 @@
         "properties": {
           "apng": {
             "default": false,
-            "title": "Apng",
             "type": "boolean"
           },
           "audio_bars": {
@@ -688,17 +622,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Audio Bars"
+            "default": null
           },
           "audio_loop": {
             "default": false,
-            "title": "Audio Loop",
             "type": "boolean"
           },
           "audio_meter": {
             "default": 4,
-            "title": "Audio Meter",
             "type": "integer"
           },
           "audio_start": {
@@ -710,17 +641,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Audio Start"
+            "default": null
           },
           "blur": {
             "default": 1,
-            "title": "Blur",
             "type": "integer"
           },
           "gif": {
             "default": false,
-            "title": "Gif",
             "type": "boolean"
           },
           "look": {
@@ -746,17 +674,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Look"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "preview": {
             "default": false,
-            "title": "Preview",
             "type": "boolean"
           },
           "recipe": {
@@ -917,16 +842,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Recipe"
+            "default": null
           },
           "webm": {
             "default": false,
-            "title": "Webm",
             "type": "boolean"
           }
         },
-        "title": "loop_renderArguments",
         "type": "object"
       },
       "name": "loop_render"
@@ -959,8 +881,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Look"
+            "default": null
           },
           "palettes": {
             "anyOf": [
@@ -971,8 +892,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Palettes"
+            "default": null
           },
           "recipe": {
             "anyOf": [
@@ -1132,16 +1052,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Recipe"
+            "default": null
           },
           "seeds": {
             "default": "1-6",
-            "title": "Seeds",
             "type": "string"
           }
         },
-        "title": "loop_sheetArguments",
         "type": "object"
       },
       "name": "loop_sheet"
@@ -1174,12 +1091,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Look"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "preset": {
@@ -1196,7 +1111,6 @@
               "card-4x6",
               "a6-300dpi"
             ],
-            "title": "Preset",
             "type": "string"
           },
           "recipe_or_shader": {
@@ -1360,16 +1274,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Recipe Or Shader"
+            "default": null
           },
           "t": {
             "default": 0.25,
-            "title": "T",
             "type": "number"
           }
         },
-        "title": "loop_stillArguments",
         "type": "object"
       },
       "name": "loop_still"
@@ -1381,15 +1292,12 @@
         "properties": {
           "check": {
             "default": true,
-            "title": "Check",
             "type": "boolean"
           },
           "name": {
-            "title": "Name",
             "type": "string"
           },
           "source": {
-            "title": "Source",
             "type": "string"
           }
         },
@@ -1397,7 +1305,6 @@
           "name",
           "source"
         ],
-        "title": "loop_write_shaderArguments",
         "type": "object"
       },
       "name": "loop_write_shader"
@@ -1409,7 +1316,6 @@
         "properties": {
           "name": {
             "default": "music",
-            "title": "Name",
             "type": "string"
           },
           "score": {
@@ -1421,14 +1327,12 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Score"
+            ]
           }
         },
         "required": [
           "score"
         ],
-        "title": "music_renderArguments",
         "type": "object"
       },
       "name": "music_render"
@@ -1447,17 +1351,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Fps"
+            "default": null
           },
           "gif": {
             "default": false,
-            "title": "Gif",
             "type": "boolean"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1469,17 +1370,14 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "scale": {
             "default": 1.0,
-            "title": "Scale",
             "type": "number"
           },
           "seconds": {
@@ -1491,19 +1389,16 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Seconds"
+            "default": null
           },
           "svg": {
             "default": false,
-            "title": "Svg",
             "type": "boolean"
           }
         },
         "required": [
           "poster"
         ],
-        "title": "poster_animateArguments",
         "type": "object"
       },
       "name": "poster_animate"
@@ -1522,8 +1417,7 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Candidate"
+            ]
           },
           "fit": {
             "default": "cover",
@@ -1531,21 +1425,17 @@
               "cover",
               "stretch"
             ],
-            "title": "Fit",
             "type": "string"
           },
           "name": {
             "default": "compare",
-            "title": "Name",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reference": {
-            "title": "Reference",
             "type": "string"
           }
         },
@@ -1553,7 +1443,6 @@
           "candidate",
           "reference"
         ],
-        "title": "poster_compareArguments",
         "type": "object"
       },
       "name": "poster_compare"
@@ -1565,7 +1454,6 @@
         "properties": {
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1577,19 +1465,16 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "poster"
         ],
-        "title": "poster_export_oraArguments",
         "type": "object"
       },
       "name": "poster_export_ora"
@@ -1609,17 +1494,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Keep Inside"
+            "default": null
           },
           "name": {
             "default": "fit",
-            "title": "Name",
             "type": "string"
           },
           "params": {
             "additionalProperties": true,
-            "title": "Params",
             "type": "object"
           },
           "poster": {
@@ -1631,21 +1513,17 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reference": {
-            "title": "Reference",
             "type": "string"
           },
           "rounds": {
             "default": 4,
-            "title": "Rounds",
             "type": "integer"
           }
         },
@@ -1654,7 +1532,6 @@
           "reference",
           "params"
         ],
-        "title": "poster_fitArguments",
         "type": "object"
       },
       "name": "poster_fit"
@@ -1666,12 +1543,10 @@
         "properties": {
           "equal_size": {
             "default": true,
-            "title": "Equal Size",
             "type": "boolean"
           },
           "name": {
             "default": "inside",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1683,17 +1558,14 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "specs": {
             "items": {},
-            "title": "Specs",
             "type": "array"
           }
         },
@@ -1701,7 +1573,6 @@
           "poster",
           "specs"
         ],
-        "title": "poster_fit_insideArguments",
         "type": "object"
       },
       "name": "poster_fit_inside"
@@ -1711,7 +1582,6 @@
       "description": "Canvas presets, layer types, blend modes, filters, effects, export formats and the edit operations.",
       "input_schema": {
         "properties": {},
-        "title": "poster_presetsArguments",
         "type": "object"
       },
       "name": "poster_presets"
@@ -1723,7 +1593,6 @@
         "properties": {
           "max_side": {
             "default": 720,
-            "title": "Max Side",
             "type": "integer"
           },
           "poster": {
@@ -1735,19 +1604,16 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "poster"
         ],
-        "title": "poster_previewArguments",
         "type": "object"
       },
       "name": "poster_preview"
@@ -1767,12 +1633,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Formats"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1784,19 +1648,16 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "poster"
         ],
-        "title": "poster_renderArguments",
         "type": "object"
       },
       "name": "poster_render"
@@ -1812,7 +1673,6 @@
               "canvas",
               "content"
             ],
-            "title": "Fit To",
             "type": "string"
           },
           "formats": {
@@ -1825,12 +1685,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Formats"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1842,17 +1700,14 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "sizes": {
             "items": {},
-            "title": "Sizes",
             "type": "array"
           }
         },
@@ -1860,7 +1715,6 @@
           "poster",
           "sizes"
         ],
-        "title": "poster_sizesArguments",
         "type": "object"
       },
       "name": "poster_sizes"
@@ -1872,7 +1726,6 @@
         "properties": {
           "name": {
             "default": "var",
-            "title": "Name",
             "type": "string"
           },
           "poster": {
@@ -1884,17 +1737,14 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Poster"
+            ]
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "vary": {
             "additionalProperties": true,
-            "title": "Vary",
             "type": "object"
           }
         },
@@ -1902,7 +1752,6 @@
           "poster",
           "vary"
         ],
-        "title": "poster_variationsArguments",
         "type": "object"
       },
       "name": "poster_variations"
@@ -1913,16 +1762,13 @@
       "input_schema": {
         "properties": {
           "draft_sha256": {
-            "title": "Draft Sha256",
             "type": "string"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           },
           "user_confirmed_in_chat": {
             "default": false,
-            "title": "User Confirmed In Chat",
             "type": "boolean"
           }
         },
@@ -1930,7 +1776,6 @@
           "project",
           "draft_sha256"
         ],
-        "title": "project_approve_copyArguments",
         "type": "object"
       },
       "name": "project_approve_copy"
@@ -1949,8 +1794,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Bpm"
+            "default": null
           },
           "clip_share": {
             "anyOf": [
@@ -1961,8 +1805,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Clip Share"
+            "default": null
           },
           "cta_ids": {
             "anyOf": [
@@ -1976,8 +1819,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Cta Ids"
+            "default": null
           },
           "formats": {
             "anyOf": [
@@ -1991,12 +1833,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Formats"
+            "default": null
           },
           "length_s": {
             "default": 20.0,
-            "title": "Length S",
             "type": "number"
           },
           "music": {
@@ -2008,8 +1848,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Music"
+            "default": null
           },
           "pace": {
             "default": "fast",
@@ -2017,16 +1856,13 @@
               "fast",
               "calm"
             ],
-            "title": "Pace",
             "type": "string"
           },
           "product_every": {
             "default": 2,
-            "title": "Product Every",
             "type": "integer"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           },
           "style": {
@@ -2039,14 +1875,12 @@
               "lower-third",
               "red-box"
             ],
-            "title": "Style",
             "type": "string"
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_auto_reelArguments",
         "type": "object"
       },
       "name": "project_auto_reel"
@@ -2057,14 +1891,12 @@
       "input_schema": {
         "properties": {
           "project": {
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_brandArguments",
         "type": "object"
       },
       "name": "project_brand"
@@ -2075,14 +1907,12 @@
       "input_schema": {
         "properties": {
           "project": {
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_copy_diffArguments",
         "type": "object"
       },
       "name": "project_copy_diff"
@@ -2094,23 +1924,19 @@
         "properties": {
           "move": {
             "default": true,
-            "title": "Move",
             "type": "boolean"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           },
           "source": {
             "default": "",
-            "title": "Source",
             "type": "string"
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_ingestArguments",
         "type": "object"
       },
       "name": "project_ingest"
@@ -2120,7 +1946,6 @@
       "description": "List projects with their status (new, ingested, branded, copy-drafted, copy-approved, reel-built, rendered).",
       "input_schema": {
         "properties": {},
-        "title": "project_listArguments",
         "type": "object"
       },
       "name": "project_list"
@@ -2131,14 +1956,12 @@
       "input_schema": {
         "properties": {
           "name": {
-            "title": "Name",
             "type": "string"
           }
         },
         "required": [
           "name"
         ],
-        "title": "project_newArguments",
         "type": "object"
       },
       "name": "project_new"
@@ -2157,16 +1980,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Brand Name"
+            "default": null
           },
           "lines": {
             "additionalProperties": true,
-            "title": "Lines",
             "type": "object"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           },
           "pronounce": {
@@ -2179,15 +1999,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pronounce"
+            "default": null
           }
         },
         "required": [
           "project",
           "lines"
         ],
-        "title": "project_propose_copyArguments",
         "type": "object"
       },
       "name": "project_propose_copy"
@@ -2199,23 +2017,19 @@
         "properties": {
           "draft": {
             "default": true,
-            "title": "Draft",
             "type": "boolean"
           },
           "format": {
             "default": "",
-            "title": "Format",
             "type": "string"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_renderArguments",
         "type": "object"
       },
       "name": "project_render"
@@ -2234,8 +2048,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Font Caption"
+            "default": null
           },
           "font_display": {
             "anyOf": [
@@ -2246,8 +2059,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Font Display"
+            "default": null
           },
           "font_fallback": {
             "anyOf": [
@@ -2258,8 +2070,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Font Fallback"
+            "default": null
           },
           "primary": {
             "anyOf": [
@@ -2270,11 +2081,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Primary"
+            "default": null
           },
           "project": {
-            "title": "Project",
             "type": "string"
           },
           "secondary": {
@@ -2286,8 +2095,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Secondary"
+            "default": null
           },
           "text": {
             "anyOf": [
@@ -2298,14 +2106,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Text"
+            "default": null
           }
         },
         "required": [
           "project"
         ],
-        "title": "project_set_brandArguments",
         "type": "object"
       },
       "name": "project_set_brand"
@@ -2316,11 +2122,9 @@
       "input_schema": {
         "properties": {
           "file": {
-            "title": "File",
             "type": "string"
           },
           "project": {
-            "title": "Project",
             "type": "string"
           }
         },
@@ -2328,7 +2132,6 @@
           "project",
           "file"
         ],
-        "title": "project_set_productArguments",
         "type": "object"
       },
       "name": "project_set_product"
@@ -2340,16 +2143,13 @@
         "properties": {
           "path": {
             "default": "",
-            "title": "Path",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           }
         },
-        "title": "reel_copy_linesArguments",
         "type": "object"
       },
       "name": "reel_copy_lines"
@@ -2361,7 +2161,6 @@
         "properties": {
           "audit": {
             "default": true,
-            "title": "Audit",
             "type": "boolean"
           },
           "compare": {
@@ -2371,22 +2170,18 @@
           },
           "draft": {
             "default": false,
-            "title": "Draft",
             "type": "boolean"
           },
           "format": {
             "default": "",
-            "title": "Format",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
@@ -2402,11 +2197,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Reel"
+            "default": null
           }
         },
-        "title": "reel_renderArguments",
         "type": "object"
       },
       "name": "reel_render"
@@ -2418,12 +2211,10 @@
         "properties": {
           "format": {
             "default": "",
-            "title": "Format",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
@@ -2439,21 +2230,17 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Reel"
+            "default": null
           },
           "shot_id": {
             "default": "",
-            "title": "Shot Id",
             "type": "string"
           },
           "t": {
             "default": 0.5,
-            "title": "T",
             "type": "number"
           }
         },
-        "title": "reel_stillArguments",
         "type": "object"
       },
       "name": "reel_still"
@@ -2465,12 +2252,10 @@
         "properties": {
           "format": {
             "default": "",
-            "title": "Format",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
@@ -2486,11 +2271,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Reel"
+            "default": null
           }
         },
-        "title": "reel_storyboardArguments",
         "type": "object"
       },
       "name": "reel_storyboard"
@@ -2500,7 +2283,6 @@
       "description": "Caption styles, end-card templates (with their copy slots), reveals, motions, transitions, anchors.",
       "input_schema": {
         "properties": {},
-        "title": "reel_templatesArguments",
         "type": "object"
       },
       "name": "reel_templates"
@@ -2516,21 +2298,17 @@
               "open",
               "changes"
             ],
-            "title": "Action",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
             "default": "",
-            "title": "Reel",
             "type": "string"
           }
         },
-        "title": "reel_timelineArguments",
         "type": "object"
       },
       "name": "reel_timeline"
@@ -2542,7 +2320,6 @@
         "properties": {
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
@@ -2558,11 +2335,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Reel"
+            "default": null
           }
         },
-        "title": "reel_validateArguments",
         "type": "object"
       },
       "name": "reel_validate"
@@ -2574,17 +2349,14 @@
         "properties": {
           "draft": {
             "default": true,
-            "title": "Draft",
             "type": "boolean"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "project": {
             "default": "",
-            "title": "Project",
             "type": "string"
           },
           "reel": {
@@ -2600,17 +2372,14 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Reel"
+            "default": null
           },
           "sheet": {
             "default": false,
-            "title": "Sheet",
             "type": "boolean"
           },
           "sheet_video": {
             "default": false,
-            "title": "Sheet Video",
             "type": "boolean"
           },
           "vary": {
@@ -2623,11 +2392,9 @@
                 "type": "string"
               }
             ],
-            "default": "",
-            "title": "Vary"
+            "default": ""
           }
         },
-        "title": "reel_variantsArguments",
         "type": "object"
       },
       "name": "reel_variants"
@@ -2639,28 +2406,23 @@
         "properties": {
           "cols": {
             "default": 6,
-            "title": "Cols",
             "type": "integer"
           },
           "every_s": {
             "default": 2.0,
-            "title": "Every S",
             "type": "number"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_contact_sheetArguments",
         "type": "object"
       },
       "name": "video_contact_sheet"
@@ -2672,38 +2434,31 @@
         "properties": {
           "fillers": {
             "default": "default",
-            "title": "Fillers",
             "type": "string"
           },
           "keep_s": {
             "default": 0.25,
-            "title": "Keep S",
             "type": "number"
           },
           "min_pause_s": {
             "default": 0.6,
-            "title": "Min Pause S",
             "type": "number"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "words": {
             "default": "",
-            "title": "Words",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_cutplanArguments",
         "type": "object"
       },
       "name": "video_cutplan"
@@ -2715,37 +2470,30 @@
         "properties": {
           "aspect": {
             "default": "9:16",
-            "title": "Aspect",
             "type": "string"
           },
           "cuts": {
             "items": {},
-            "title": "Cuts",
             "type": "array"
           },
           "frame": {
             "default": "pad",
-            "title": "Frame",
             "type": "string"
           },
           "grade": {
             "default": "funky",
-            "title": "Grade",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "preview": {
             "default": false,
-            "title": "Preview",
             "type": "boolean"
           },
           "stabilize": {
             "default": "auto",
-            "title": "Stabilize",
             "type": "string"
           },
           "target_mb": {
@@ -2757,19 +2505,16 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Target Mb"
+            "default": null
           },
           "transition": {
             "default": "flash",
-            "title": "Transition",
             "type": "string"
           }
         },
         "required": [
           "cuts"
         ],
-        "title": "video_editArguments",
         "type": "object"
       },
       "name": "video_edit"
@@ -2781,17 +2526,14 @@
         "properties": {
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "paths": {
             "items": {},
-            "title": "Paths",
             "type": "array"
           },
           "seg_s": {
             "default": 3.0,
-            "title": "Seg S",
             "type": "number"
           },
           "target_s": {
@@ -2804,14 +2546,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Target S"
+            "default": null
           }
         },
         "required": [
           "paths"
         ],
-        "title": "video_highlightsArguments",
         "type": "object"
       },
       "name": "video_highlights"
@@ -2822,14 +2562,12 @@
       "input_schema": {
         "properties": {
           "folder": {
-            "title": "Folder",
             "type": "string"
           }
         },
         "required": [
           "folder"
         ],
-        "title": "video_importArguments",
         "type": "object"
       },
       "name": "video_import"
@@ -2840,14 +2578,12 @@
       "input_schema": {
         "properties": {
           "path": {
-            "title": "Path",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_infoArguments",
         "type": "object"
       },
       "name": "video_info"
@@ -2859,23 +2595,19 @@
         "properties": {
           "cutplan": {
             "default": "",
-            "title": "Cutplan",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_reportArguments",
         "type": "object"
       },
       "name": "video_report"
@@ -2887,28 +2619,23 @@
         "properties": {
           "min_shot": {
             "default": 0.25,
-            "title": "Min Shot",
             "type": "number"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "threshold": {
             "default": 0.3,
-            "title": "Threshold",
             "type": "number"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_scenesArguments",
         "type": "object"
       },
       "name": "video_scenes"
@@ -2926,7 +2653,6 @@
               "center",
               "bottom"
             ],
-            "title": "Anchor",
             "type": "string"
           },
           "brand": {
@@ -2939,8 +2665,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Brand"
+            "default": null
           },
           "cues": {
             "anyOf": [
@@ -2952,21 +2677,17 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Cues"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "srt": {
             "default": "",
-            "title": "Srt",
             "type": "string"
           },
           "style": {
@@ -2979,19 +2700,16 @@
               "lower-third",
               "red-box"
             ],
-            "title": "Style",
             "type": "string"
           },
           "words": {
             "default": "",
-            "title": "Words",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_subtitlesArguments",
         "type": "object"
       },
       "name": "video_subtitles"
@@ -3003,38 +2721,31 @@
         "properties": {
           "language": {
             "default": "",
-            "title": "Language",
             "type": "string"
           },
           "model": {
             "default": "",
-            "title": "Model",
             "type": "string"
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "prompt": {
             "default": "",
-            "title": "Prompt",
             "type": "string"
           },
           "script": {
             "default": "",
-            "title": "Script",
             "type": "string"
           }
         },
         "required": [
           "path"
         ],
-        "title": "video_transcribeArguments",
         "type": "object"
       },
       "name": "video_transcribe"
@@ -3046,7 +2757,6 @@
         "properties": {
           "accurate": {
             "default": true,
-            "title": "Accurate",
             "type": "boolean"
           },
           "duration": {
@@ -3061,8 +2771,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Duration"
+            "default": null
           },
           "end": {
             "anyOf": [
@@ -3076,16 +2785,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "End"
+            "default": null
           },
           "name": {
             "default": "",
-            "title": "Name",
             "type": "string"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "start": {
@@ -3096,15 +2802,13 @@
               {
                 "type": "string"
               }
-            ],
-            "title": "Start"
+            ]
           }
         },
         "required": [
           "path",
           "start"
         ],
-        "title": "video_trimArguments",
         "type": "object"
       },
       "name": "video_trim"
