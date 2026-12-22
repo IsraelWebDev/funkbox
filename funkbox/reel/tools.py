@@ -243,12 +243,15 @@ def reel_render(
     audit: bool = True,
     project: str = "",
     format: str = "",
+    compare: bool = False,
 ) -> list:
     """Render the reel (or project=<name>) to <out>/<name>.mp4 (a project renders into its own out/ folder and
     name defaults to the project name). Use draft=true first (540 px wide, 24fps, no depth model).
     A reel with `formats` renders every format as <name>-<format>.mp4 (format=<id> renders just one).
     Also writes <name>.text_audit.json proving every drawn string equals its copy entry, and, when the reel snaps
-    its cuts to beats, <name>.beat_audit.json with every cut's distance from the beat in ms."""
+    its cuts to beats, <name>.beat_audit.json with every cut's distance from the beat in ms.
+    compare=true (with two or more formats) also writes <name>-formats.mp4: every format side by side, labelled,
+    in sync, so one watch signs off every shape."""
     name = _out_name(name, project)
     out_dir = projmod.project_dir(project) / "out" if project else None
 
@@ -257,7 +260,14 @@ def reel_render(
         _plan(reel, project or None, format)  # validates + checks the length limit
         return render.render_formats(src, name, fmt=format or None, out_dir=out_dir, draft=draft, audit=audit)
 
-    return _render_result(on_gl(go), audit)
+    outs = on_gl(go)
+    res = _render_result(outs, audit)
+    if compare:
+        from .compare import compare_outputs
+
+        cmp = compare_outputs(outs if isinstance(outs, list) else [outs], name)
+        res[0] += f"\nformats: {cmp}" if cmp else "\nformats: nothing to compare (fewer than two formats rendered)"
+    return res
 
 
 def _vary_arg(vary: dict | str) -> dict:
