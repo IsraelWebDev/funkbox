@@ -1073,7 +1073,8 @@ def render_reel(
     plan: Plan | None = None,
 ) -> RenderOutput:
     """Render a reel to ``<out_dir>/<name>.mp4`` (+ poster PNG, optional text audit JSON; with ``audit``, a reel
-    that snaps its cuts to beats also gets ``<name>.beat_audit.json``).
+    that snaps its cuts to beats also gets ``<name>.beat_audit.json``, and every reel gets ``<name>.sources.json``,
+    what each shot was made from).
 
     ``draft``: 540 px wide, 24 fps, no depth model (parallax degrades to Ken Burns).
     """
@@ -1126,6 +1127,9 @@ def render_reel(
             if brep is not None:
                 paths["beat_audit"] = brep["path"]
                 beat_ok = brep["ok"]
+            from .sources import write_sources
+
+            paths["sources"] = write_sources(reel, r.spans, fps, name, out_dir)["path"]
         frames, W, Hh = r.total_frames, r.w, r.h
     finally:
         r.release()

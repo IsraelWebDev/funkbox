@@ -26,6 +26,7 @@ python -m funkbox reel cutout photo.jpg -o inputs/brand/bottle.png --neural   # 
 python -m funkbox reel beats music.mp3
 python -m funkbox reel voices examples/voiceover_demo/demo.reel.json --line hook   # hear one line in each approved voice
 python -m funkbox reel activity clips/screen.mp4 --trim 2 10   # where a recording changes: a frame rect to push in on
+python -m funkbox reel sources X.reel.json                  # what each shot is made from: file, sha256, origin
 ```
 ### Layered still (ORA)
 
@@ -387,3 +388,14 @@ cannot place become named gaps) and prints a `not carried over:` line for each.
 ## Beat audit
 
 When a reel sets `audio.snap_cuts_to_beats`, a render with the audit on (`--audit`; always on for `reel_render` and project renders) also writes `<name>.beat_audit.json` next to the text audit. It holds the tempo, where the beat grid came from (`"fixed"` for `audio.bpm`, `"score"` for a `*.music.json`, `"detected"` for beats found in the music file), and one entry per cut: the frame, the cut time, the nearest beat and the signed distance in ms (positive means the cut is after the beat). These are the distances the storyboard prints. `ok` is false when any cut is more than 30 ms from a beat, and `over` lists those cuts; a cut that could not snap (no beat within 0.25 s, or a voiceover line that needs the time) shows up there. A cut sits on a frame, so it can be up to half a frame off a beat (`frame_ms` is the frame length). A failed beat audit is reported in the render output but does not change the exit code. A reel that does not snap its cuts gets no beat audit.
+
+## Sources ledger
+
+A render with the audit on also writes `<name>.sources.json`: what every shot was made from, for an honest "how this
+was made" note. One row per shot, then the end card, with its time span (`start_s`, `end_s`), the source `kind`, the
+`file`, its `sha256`, `trim` and `loop` when set, and an `origin`. A video that funkbox's loop renderer made has its
+recipe beside it (`loop.mp4` + `loop.json`), so its origin names the shader, the seed and the seam check
+(`shader loop: shaders/plasma.frag, seed 73, seam: seamless`); a colour shot says so; any other file is `supplied`:
+funkbox did not make it and does not guess how it was made (a picture you generated elsewhere is yours to label).
+`funkbox reel sources X.reel.json` prints the same rows as a table without rendering (`--json` prints the file's
+content).
