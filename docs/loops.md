@@ -47,6 +47,9 @@ wraps, frame 0 blends with the end of the loop, so the seam stays seamless. Film
 
 `loop render` runs the loop check first and refuses a broken loop (`--no-check` to override). Every render writes
 `<name>.json`: a recipe with the shader source inlined, so it reproduces the render even if the `.frag` changes later.
+Its `loop_check` entry keeps the seam numbers, and `seam_ratio` says them in one: the step from the last frame to the
+first as a multiple of an ordinary frame-to-frame step (about 1.0 means the wrap moves like any other frame; the check
+fails above 2.5x). `loop check` prints the same line: `the step at the loop point is 0.99x an ordinary frame-to-frame step`.
 Older sidecars written by funk v1 load too (they become shader-layer recipes). Defaults: 540x540, 30 fps, 4 s.
 
 **Spotify Canvas: `--target canvas`.** `funkbox loop render --preset lava-lamp --target canvas` renders a Canvas-ready
@@ -64,7 +67,8 @@ as with Canvas.
 **Check a finished file: `loop fits`.** `funkbox loop fits my-canvas.mp4 --target canvas` checks any video file, made
 with funkbox or not, before you upload it: shape (9:16), short side (720-1080 px), length (3-8 s), MP4 and H.264, one
 `ok`/`FAIL` line each, and the seam: it decodes the file and compares the step from the last frame to the first with the
-typical step between frames, with the loop check's thresholds, so a clip that jumps back at the wrap fails. An audio
+typical step between frames, with the loop check's thresholds, so a clip that jumps back at the wrap fails; the
+seam line ends with that ratio, e.g. `(0.96x)`. An audio
 track is a `warn` for Canvas (the song plays, not the clip), and the file size is printed. `--target square` checks
 1:1, MP4, H.264 and the seam. `--json` prints the result as JSON; the exit code is 1 when any rule FAILs.
 
@@ -73,7 +77,9 @@ and repeat it rather than rendering an hour: `funkbox loop extend loop.mp4 --min
 clip's seam first, as `loop fits` does, and refuses a clip that jumps at the join (`--force` repeats it anyway); then
 it repeats the video with a stream copy (no re-encode, so an hour takes seconds). The clip's own sound is dropped.
 `--audio mix.mp3` lays one continuous audio file under the whole video, never cut where the picture repeats; with no
-`--minutes`/`--seconds`, the video runs as long as the audio. The default output is `<loop>-extended.mp4`. It prints
+`--minutes`/`--seconds`, the video runs as long as the audio. The default output is `<loop>-extended.mp4`. After
+the seam line it says how often that join is seen (`the loop point comes back 899 times in 3600 s` for a 4 s loop over
+an hour), since one visible jump there is seen that many times. It prints
 the projected size before writing (`size: about 21.8 GB`) and warns above 4 GB: a stream copy keeps the loop's own
 bitrate, so a 24 MB, 4 s loop becomes about 21.8 GB an hour. `--bitrate 8M` re-encodes only the short loop once (H.264,
 one keyframe per loop) and then repeats it, so the hour is still a stream copy: that 4 s loop at `--bitrate 8M` made

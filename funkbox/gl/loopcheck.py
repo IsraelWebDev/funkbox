@@ -32,6 +32,22 @@ class LoopReport:
         return dict(self.__dict__)
 
 
+def seam_ratio(seam_step: float, typical_step: float) -> float | None:
+    """The seam step as a multiple of the typical frame-to-frame step (1.0: the wrap moves like any other frame);
+    None when nothing moves, where a ratio means nothing."""
+    if typical_step < STATIC_STEP:
+        return None
+    return round(seam_step / typical_step, 2)
+
+
+def seam_words(seam_step: float, typical_step: float) -> str:
+    """One plain line for the seam: how big the jump at the loop point is next to an ordinary step."""
+    r = seam_ratio(seam_step, typical_step)
+    if r is None:
+        return "nothing moves, so the loop point cannot jump"
+    return f"the step at the loop point is {r:.2f}x an ordinary frame-to-frame step"
+
+
 def loop_check_entry(rep: LoopReport | None, reason: str = "audio") -> dict:
     """The sidecar's "loop_check" entry: the report's key numbers if the seam was checked, else why it was not."""
     if rep is None:
@@ -42,6 +58,7 @@ def loop_check_entry(rep: LoopReport | None, reason: str = "audio") -> dict:
         "bad_pixel_frac": round(rep.bad_pixel_frac, 6),
         "seam_step": round(rep.seam_step, 4),
         "typical_step": round(rep.typical_step, 4),
+        "seam_ratio": seam_ratio(rep.seam_step, rep.typical_step),
         "reason": rep.reason,
     }
 
