@@ -33,7 +33,8 @@ SONG = "song.music.json"
 
 #: Patterns are one bar of sixteenths. Bass: 0 root, 2 third, 4 fifth, 6 seventh, 8 octave; chords and lead: x a new
 #: note; "-" holds the last note, "." is a rest. Pluck: 0-3 = chord tones going up. Drums as in funkbox scores.
-#: Where a list is given, the song's seed picks one.
+#: Where a list is given, the song's seed picks one. "sevenths" adds a seventh to the chords; "harmony": False leaves
+#: the second voice out of the last drop.
 GENRES: dict[str, dict] = {
     "french-house": {
         "note": "French house: four-on-the-floor, off-beat hats, a bouncing synth bass and brass stabs",
@@ -118,24 +119,26 @@ GENRES: dict[str, dict] = {
         "lift": {"clap": "....X.......X...", "openhat": "..x...x...x...x."},
     },
     "boom-bap": {
-        "note": "boom-bap: swung, dusty drums, upright bass, electric piano and a muted horn",
-        "bpm": [88, 90, 94],
-        "keys": ["D", "G", "Bb"],
-        "scale": "dorian",
-        "chords": [(1, 4, 1, 5), (2, 5, 1, 6), (1, 1, 4, 4)],
-        "swing": 0.24,
+        "note": "boom-bap: dusty drums, a low, steady upright bass, electric piano sevenths, a short vibraphone or guitar hook",
+        "bpm": [90, 92, 94],
+        "keys": ["D", "C", "E"],
+        "scale": "minor",
+        "chords": [(1, 6, 1, 6), (1, 4, 1, 4), (6, 5, 6, 5)],  # two-bar loops: a slow drop is only two bars long
+        "swing": 0.04,  # the engine swings eighths; more than a touch trips over the sixteenths of the tune
         "reverb": 0.15,
-        "bass": (32, 1, ["0-----.0..0-4-6-", "0--.0.8-..4-..0."]),
-        "stab": (4, 4, ["x-------..x-----", "..x---..x---..x-"]),
-        "lead": ([59, 73, 66], 5, ["..x-x-x-..x---..", "x-x---..x-xx-...", "..x---x-x-------"]),
-        "pluck": (11, 5, ["0---2---1---3---", "0..1..3.2...1..."]),
-        "pad": (4, 4),
+        "sevenths": True,
+        "harmony": False,
+        "bass": (32, 1, ["0-----..0-0-....", "0---..0-..0-4---"]),
+        "stab": (4, 4, ["x-------....x---", "x-----x---------"]),
+        "lead": ([11, 26], 5, ["x--x--x---......", "x-x-x-----..x---", "x---x-x---------"]),
+        "pluck": (4, 5, ["0---2---1---2---", "0---1---2---1---"]),
+        "pad": (89, 4),
         "drums": {
-            "kick": "X......x..x.....",
-            "snare": "....X.......X..o",
-            "hat": "x.x.x.x.x.x.x.xo",
+            "kick": "X.....x.x.......",
+            "snare": "....X.......X...",
+            "hat": "x.x.x.x.x.x.x.x.",
         },
-        "lift": {"openhat": "......x.........", "tamb": "....x.......x..."},
+        "lift": {"openhat": "..............x.", "tamb": "....x.......x..."},
     },
     "klezmer-funk": {
         "note": "klezmer funk: a clarinet tune in freygish over a tuba bass, off-beat accordion and hand drums",
@@ -244,8 +247,8 @@ def _sixteenth(tok: str) -> str:
     return f"{tok[:-1]}/16{tok[-1]}" if tok[-1] in "!?" else f"{tok}/16"
 
 
-def _chord(root: int) -> str:
-    return f"[^{root} ^{root + 2} ^{root + 4}]"
+def _chord(root: int, seventh: bool = False) -> str:
+    return "[" + " ".join(f"^{root + k}" for k in ((0, 2, 4, 6) if seventh else (0, 2, 4))) + "]"
 
 
 def _near(degree: int, root: int) -> int:
@@ -305,15 +308,15 @@ def compose(genre: str, seed: int, seconds: float = SECONDS, soundfont: str | No
     tune = _phrase(rng, rhythms, chords)
 
     rest, tracks = "r/1", {k: [] for k in ("bass", "stab", "lead", "harmony", "pluck", "pad")}
-    intro = sections.count("intro")
+    intro, sevenths = sections.count("intro"), g.get("sevenths", False)
     for i, (sec, r) in enumerate(zip(sections, root)):
         low = {"0": r, "2": r + 2, "4": r + 4, "6": r + 6, "8": r + 7}
         bar = dict.fromkeys(tracks, rest)
         if sec in ("drop", "drop2"):
             bar["bass"] = _line(part["bass"], lambda k, ch, low=low: f"^{low[ch]}" + ("!" if k == 0 else ""))
-            bar["stab"] = _line(part["stab"], lambda k, ch, r=r: _chord(r))
+            bar["stab"] = _line(part["stab"], lambda k, ch, r=r: _chord(r, sevenths))
             bar["lead"] = tune[i % 4]
-            if sec == "drop2":  # bigger: the tune in harmony, the pluck and pad under it
+            if sec == "drop2" and g.get("harmony", True):  # bigger: the tune in harmony, the pluck and pad under it
                 bar["harmony"] = _up(tune[i % 4], 2)
         if sec in ("intro", "break", "drop2"):
             bar["pluck"] = _line(part["pluck"], lambda k, ch, r=r: f"^{r + 2 * int(ch) + (int(ch) == 3)}")

@@ -857,6 +857,23 @@ def test_every_genre_composes_valid_arranged_songs():
     assert a == b and a != music.compose("boom-bap", 6)  # reproducible, and another seed is another take
 
 
+def test_boom_bap_keeps_a_low_bass_and_a_whole_loop_in_each_drop():
+    # The first version swung its off-beats against straight sixteenths, leapt octaves in the bass and dropped into
+    # the middle of a phrase.
+    import music
+
+    assert music.GENRES["boom-bap"]["swing"] <= 0.05
+    for seed in range(40):
+        score, info = music.compose("boom-bap", seed)
+        tracks = {t["name"]: t["notes"] for t in score["tracks"] if "notes" in t}
+        beats = {x["name"]: x for x in info["sections"]}
+        assert beats["drop"]["beats"] == 8 and beats["drop"]["at_beat"] % 8 == 0
+        assert "8" not in "".join(music.GENRES["boom-bap"]["bass"][2])  # no octave jumps
+        assert set(tracks["harmony"].split(" | ")) == {"r/1"}
+        drop = tracks["stab"].split(" | ")[beats["drop"]["at_beat"] // 4]
+        assert drop.split("]")[0].count("^") == 4  # sevenths, not triads
+
+
 def test_the_tune_never_sticks_on_one_note():
     import music
 
