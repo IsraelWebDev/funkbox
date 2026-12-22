@@ -7,6 +7,11 @@ renders 720x1280 by default. A loop is seamless already (the loop check still ru
 
 ``square`` is a 1:1 loop for feeds and grids: 1080x1080 by default, any square size, and no length rule (a ``None``
 range means the target has no such limit, so the length is left as it is).
+
+``signage`` and ``signage-portrait`` are loops for a screen in a shop, lobby or window: 16:9 (1920x1080 by default) and
+9:16 (1080x1920 by default), 720-2160 px on the short side (HD up to 4K), 15-30 s, the clip length signage guides
+recommend so a passer-by sees it whole. A landscape file on a portrait screen leaves black bars, so each orientation
+is its own target.
 """
 
 from __future__ import annotations
@@ -40,6 +45,22 @@ TARGETS = {
         seconds=None,
         default_size=(1080, 1080),
         spec="Square loop: 1:1, 1080x1080 by default, any length, MP4",
+    ),
+    "signage": Target(
+        name="signage",
+        aspect=(16, 9),
+        short_side=(720, 2160),
+        seconds=(15.0, 30.0),
+        default_size=(1920, 1080),
+        spec="Store screen, landscape: 16:9, 720-2160 px short side, 15-30 s, MP4",
+    ),
+    "signage-portrait": Target(
+        name="signage-portrait",
+        aspect=(9, 16),
+        short_side=(720, 2160),
+        seconds=(15.0, 30.0),
+        default_size=(1080, 1920),
+        spec="Store screen, portrait: 9:16, 720-2160 px short side, 15-30 s, MP4",
     ),
 }
 
