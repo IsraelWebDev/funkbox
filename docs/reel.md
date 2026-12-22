@@ -264,7 +264,10 @@ changes in each, in order, with their start and end seconds (`--json`: a `window
 rect to the next, or split the shot at the window edges, each with its own `focus`. Screen recordings made by an agent (or
 by hand) hold still through page loads and waits: `--idle` lists each stretch of at least `--min-idle` seconds
 (default 1.0) where nothing changes, as start-end seconds with the total (`--json`: `idle` as `[start, end]` pairs and
-`idle_seconds`), so you can trim those seconds out or speed-ramp through them.
+`idle_seconds`), so you can trim those seconds out or speed-ramp through them. Add `--shots` (with `--idle-speed N`, default 4) and it
+prints those shots for you: a JSON list that covers the clip (or the `--trim`) in order, each still stretch at N x and
+everything between at 1x, each with its `trim`, `speed` and length in seconds (whole frames at 30 fps, rounded down so no shot plays past
+its trim), ready to paste into a reel's `shots` (a piece shorter than 0.2 s on screen is left out).
 
 **Grid sources (`"source": {"grid": ...}`).** Several clips side by side in one shot (before/after, a set of app screens),
 arriving one after another, each with a label from the copy deck:
@@ -320,7 +323,7 @@ the low band (kick range, up to 150 Hz), so off-beat hi-hats do not pull the gri
 low-band pulse the phase falls back to the whole spectrum. `funkbox reel storyboard` and `project auto` print
 the grid (BPM, beat count, first 8 beats) and each cut's distance in ms to the nearest beat, or `beat grid: none`.
 
-**Formats.** `"formats": ["9x16", "16x9"]` (presets `9x16`, `16x9`, `1x1`, `4x5`, or `{"id", "width", "height",
+**Formats.** `"formats": ["9x16", "16x9"]` (presets `9x16`, `16x9`, `1x1`, `4x5`, `3x4` (1080x1440, the Instagram profile grid tile), or `{"id", "width", "height",
 "safe_area"}`) renders the same edit at each size: `reel_render` / `project_render` write `<name>-9x16.mp4` and
 `<name>-16x9.mp4` (`format=` renders one; `reel_storyboard` and `reel_still` take `format=` too). To check every size before rendering, `funkbox reel storyboard X.reel.json --format all` (or
 `reel_storyboard(format="all")`) draws one sheet with a row per declared format, the same shots at the same tile

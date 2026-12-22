@@ -139,7 +139,7 @@ def reel_templates() -> str:
         " hide [[x,y,w,h], ...] (source fractions blurred out, e.g. garbled generated lettering; listed in the text audit)",
         'durations: seconds | "auto" (voice-over length) | "beats:N" (halves ok; grid from audio.bpm, '
         'or detected in audio.music) | "bars:N" (N bars of 4 beats on the same grid)',
-        'formats: ["9x16", "16x9", "1x1", "4x5"] or {id, width, height, safe_area}; per shot '
+        'formats: ["9x16", "16x9", "1x1", "4x5", "3x4"] or {id, width, height, safe_area}; per shot '
         '"formats": {id: {motion | caption.anchor | product x/y/height | source focus/fit/pad}}; '
         "reel_render renders each as <name>-<id>.mp4",
         "safe areas: reels (9:16 UI), landscape, none",
