@@ -28,6 +28,7 @@ import json
 import math
 import re
 import wave
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -481,19 +482,9 @@ def load_score(score) -> tuple[dict, Path | None]:
     return json.loads(p.read_text(encoding="utf-8-sig")), p.parent
 
 
-def render(score, out: str | Path | None = None, base_dir=None) -> Music:
-    """Render ``score`` (dict or path); write a WAV to ``out`` when given."""
-    from .sf2 import load
-
-    sc, sdir = load_score(score)
-    errs = check(sc)
-    if errs:
-        raise ScoreError("; ".join(errs))
-    bpm, meter = float(sc.get("bpm", 100)), int(sc.get("meter", 4))
+def _parse_tracks(sc: dict) -> tuple[list[str], list[list[Event]], list[float], float]:
+    """Each track's name, events and own length, and the length of the whole score, all in beats."""
     root, scale = key_root(sc.get("key", "C")), SCALES[sc.get("scale", "major")]
-    path, label, warns = resolve_soundfont(sc.get("soundfont"), base_dir or sdir)
-    sf = load(str(path))
-    builtin = label == "builtin"
     tracks, events, lengths = [], [], []
     for i, t in enumerate(sc["tracks"]):
         vel = int(t.get("velocity", 90))
@@ -507,10 +498,97 @@ def render(score, out: str | Path | None = None, base_dir=None) -> Music:
         tracks.append(t.get("name", f"track{i + 1}"))
         events.append(ev)
         lengths.append(L)
-    total = float(sc["bars"] * meter) if "bars" in sc else max(lengths)
+    total = float(sc["bars"] * int(sc.get("meter", 4))) if "bars" in sc else max(lengths)
     if total <= 0:
         raise ScoreError("the score has no length")
+    return tracks, events, lengths, total
+
+
+def _played(events: list[Event], length: float, total: float, sc: dict, drums: bool) -> Iterator[tuple[float, Event]]:
+    """(beat, event) for every note a track plays: repeated to fill ``bars``, the off-beats moved by the swing."""
     swing = float(sc.get("swing", 0))
+    reps = max(1, math.ceil(total / length)) if length > 0 and "bars" in sc else 1
+    for r in range(reps):
+        for e in events:
+            beat = e.start + r * length
+            if beat >= total - 1e-9:
+                continue
+            frac = beat % 1.0
+            if swing and abs(frac - 0.5) < 1e-6:  # the off-beat eighth comes late
+                beat += swing * 0.5
+            elif swing and drums and min(abs(frac - 0.25), abs(frac - 0.75)) < 1e-6:
+                beat += swing * 0.25  # and the off-beat sixteenths
+            yield beat, e
+
+
+def note_list(score, track: str | None = None, bar: int | None = None, bars: int | None = None) -> list[dict]:
+    """What a score plays, as timed notes in the order they sound: track, start and length in beats, MIDI pitch,
+    velocity, and the drum's name on a drum track. A chord is one entry per note. The times are the ones ``render``
+    plays (repeats and swing included). ``bar`` (from 1) keeps the notes that start in that bar, or in ``bars`` bars
+    from it, and counts their starts from there."""
+    sc, _ = load_score(score)
+    errs = check(sc)
+    if errs:
+        raise ScoreError("; ".join(errs))
+    names, events, lengths, total = _parse_tracks(sc)
+    if track is not None and track not in names:
+        raise ScoreError(f"track {track!r}: one of {', '.join(names)}")
+    if (bar is not None and bar < 1) or (bars is not None and bars < 1):
+        raise ScoreError("bar and bars count from 1")
+    meter = int(sc.get("meter", 4))
+    lo = ((bar or 1) - 1) * meter
+    if lo >= total:
+        raise ScoreError(f"bar {bar}: the score has {math.ceil(total / meter)} bars")
+    n_bars = bars if bars is not None else (1 if bar is not None else None)
+    hi = total if n_bars is None else min(total, lo + n_bars * meter)
+    drum_names = {v: k for k, v in DRUMS.items()}
+    out = []
+    for name, t, ev, length in zip(names, sc["tracks"], events, lengths):
+        if track is not None and name != track:
+            continue
+        drums = bool(t.get("drums"))
+        for beat, e in _played(ev, length, total, sc, drums):
+            if not lo - 1e-9 <= beat < hi - 1e-9:
+                continue
+            for k in e.keys:
+                note = {
+                    "track": name,
+                    "start": round(beat - lo, 4),
+                    "beats": round(min(e.beats, total - beat), 4),
+                    "pitch": k,
+                    "velocity": e.velocity,
+                }
+                out.append(note | ({"drum": drum_names[k]} if drums else {}))
+    return sorted(out, key=lambda x: (x["start"], names.index(x["track"]), x["pitch"]))
+
+
+def notes_glsl(notes: list[dict]) -> str:
+    """The notes as a GLSL constant array for a loop shader: vec4(start, length, pitch, velocity 0..1), in beats."""
+    if not notes:
+        raise ScoreError("no notes there: GLSL has no empty arrays")
+    n = len(notes)
+    rows = ",\n".join(
+        f"    vec4({x['start']:.4f}, {x['beats']:.4f}, {x['pitch']:.1f}, {x['velocity'] / 127:.3f})" for x in notes
+    )
+    return (
+        "// start and length in beats, MIDI pitch, velocity 0..1\n"
+        f"const int NOTE_COUNT = {n};\nconst vec4 NOTES[{n}] = vec4[{n}](\n{rows}\n);"
+    )
+
+
+def render(score, out: str | Path | None = None, base_dir=None) -> Music:
+    """Render ``score`` (dict or path); write a WAV to ``out`` when given."""
+    from .sf2 import load
+
+    sc, sdir = load_score(score)
+    errs = check(sc)
+    if errs:
+        raise ScoreError("; ".join(errs))
+    bpm = float(sc.get("bpm", 100))
+    path, label, warns = resolve_soundfont(sc.get("soundfont"), base_dir or sdir)
+    sf = load(str(path))
+    builtin = label == "builtin"
+    tracks, events, lengths, total = _parse_tracks(sc)
     spb = 60.0 / bpm
     tail = 2.0
     mix = np.zeros((int((total * spb + tail) * SR), 2), np.float32)
@@ -525,29 +603,19 @@ def render(score, out: str | Path | None = None, base_dir=None) -> Music:
         g = 10 ** (float(t.get("gain_db", 0)) / 20)
         pan = float(t.get("pan", 0))
         pl, pr = math.cos((pan + 1) * math.pi / 4) * math.sqrt(2), math.sin((pan + 1) * math.pi / 4) * math.sqrt(2)
-        reps = max(1, math.ceil(total / L)) if L > 0 and "bars" in sc else 1
-        for r in range(reps):
-            for e in ev:
-                beat = e.start + r * L
-                if beat >= total - 1e-9:
-                    continue
-                frac = beat % 1.0
-                if swing and abs(frac - 0.5) < 1e-6:  # the off-beat eighth comes late
-                    beat += swing * 0.5
-                elif swing and drums and min(abs(frac - 0.25), abs(frac - 0.75)) < 1e-6:
-                    beat += swing * 0.25  # and the off-beat sixteenths
-                secs = min(e.beats, total - beat) * spb * (1.0 if drums else 0.95)
-                for k in e.keys:
-                    ck = (bank, prog, k, e.velocity, round(secs, 3))
-                    if ck not in cache:
-                        cache[ck] = sf.note(bank, prog, k, e.velocity, secs, SR)
-                    a = cache[ck]
-                    s0 = int(beat * spb * SR)
-                    n = min(len(a), len(mix) - s0)
-                    if n > 0:
-                        mix[s0 : s0 + n, 0] += a[:n, 0] * g * pl
-                        mix[s0 : s0 + n, 1] += a[:n, 1] * g * pr
-                    count += 1
+        for beat, e in _played(ev, L, total, sc, drums):
+            secs = min(e.beats, total - beat) * spb * (1.0 if drums else 0.95)
+            for k in e.keys:
+                ck = (bank, prog, k, e.velocity, round(secs, 3))
+                if ck not in cache:
+                    cache[ck] = sf.note(bank, prog, k, e.velocity, secs, SR)
+                a = cache[ck]
+                s0 = int(beat * spb * SR)
+                n = min(len(a), len(mix) - s0)
+                if n > 0:
+                    mix[s0 : s0 + n, 0] += a[:n, 0] * g * pl
+                    mix[s0 : s0 + n, 1] += a[:n, 1] * g * pr
+                count += 1
     mix = _reverb(mix.astype(np.float64), float(sc.get("reverb", 0.2)))
     end = len(mix)
     while end > int(total * spb * SR) and np.abs(mix[end - SR // 10 : end]).max() < 1e-4:
