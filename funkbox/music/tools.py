@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from funkbox.mcp_util import safe
@@ -74,6 +75,21 @@ def cmd_instruments(a) -> int:
     return 0
 
 
+def cmd_notes(a) -> int:
+    import json
+
+    from funkbox.music.score import note_list, notes_glsl
+
+    try:
+        score = json.loads(Path(a.score).read_text(encoding="utf-8-sig"))
+        notes = note_list(score, a.track, a.bar, a.bars)
+        print(notes_glsl(notes) if a.glsl else json.dumps(notes, indent=1))
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_vary(a) -> int:
     import json
 
@@ -106,12 +122,19 @@ def cmd_vary(a) -> int:
 
 def add_cli(sub) -> None:
     ap = sub.add_parser("music", help="music from a short score with real General MIDI instruments")
-    ms = ap.add_subparsers(dest="verb", required=True, metavar="{render,instruments,vary}")
+    ms = ap.add_subparsers(dest="verb", required=True, metavar="{render,notes,instruments,vary}")
     p = ms.add_parser("render", help="render a .music.json score to a WAV")
     p.add_argument("score")
     p.add_argument("-o", "--output")
     p.add_argument("--name")
     p.set_defaults(fn=cmd_render)
+    p = ms.add_parser("notes", help="list the notes a score plays, timed in beats, as JSON or a GLSL array")
+    p.add_argument("score")
+    p.add_argument("--track", help="only this track, by name")
+    p.add_argument("--bar", type=int, help="only notes that start in this bar (from 1); starts count from it")
+    p.add_argument("--bars", type=int, help="how many bars (default: 1 with --bar, else all)")
+    p.add_argument("--glsl", action="store_true", help="a constant array to paste into a loop shader")
+    p.set_defaults(fn=cmd_notes)
     p = ms.add_parser("instruments", help="list the SoundFont's instruments (GM programs)")
     p.add_argument("--soundfont")
     p.add_argument("--all", action="store_true")

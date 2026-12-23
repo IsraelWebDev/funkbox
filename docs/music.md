@@ -35,6 +35,18 @@ The player (`funkbox/music/sf2.py`) is numpy only: preset and instrument zones, 
 attenuation and pan. It leaves out SoundFont modulators, filters and LFOs, so some instruments sound plainer than in
 a full synth; the mix gets one room reverb and a gentle limiter at about -16 dBFS RMS.
 
+## Draw the music: the score's notes in a shader
+
+`funkbox music notes song.music.json` lists every note the score plays, in order, as JSON: `track`, `start` and `beats`
+(length) in beats, MIDI `pitch`, `velocity`, and `drum` on a drum track. The times are the ones the player uses, repeats
+and swing included. `--track lead` keeps one track; `--bar 4` keeps the notes that start in bar 4 (add `--bars 2` for
+two bars) and counts their starts from there.
+
+`--glsl` prints the same notes as an array to paste into a loop shader, so falling notes or drum pads show exactly what
+is playing: `NOTES[i]` is `vec4(start, length, pitch, velocity 0..1)`. Give the loop as many beats as the bars you
+listed (`settings.beats`); the current beat is then `iBeat.z + iBeat.x`, and a note is sounding while that is between
+its start and its start plus length.
+
 ## Variety: several scores from one brief
 
 `funkbox music vary SCORE.music.json --brief brief.json --seed 7 --count 6` writes a set next to the base score (or into the folder given by `--out`): one file per variant and a `manifest.json`. For `song.music.json` the variants are `song-01.music.json`, `song-02.music.json`, and so on. The base score's bars and meter are kept. Each variant draws its own tempo, key, scale, programs, drum pattern, swing and chord progression, so the set does not sound like one song at different speeds.

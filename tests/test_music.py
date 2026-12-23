@@ -169,3 +169,68 @@ def test_the_downloaded_bank_comes_with_its_licence_and_a_sampled_instrument_sou
     ]
     assert m.soundfont == "GeneralUser GS" and not m.warnings
     assert np.abs(m.audio).max() > 0.05 and np.sqrt((m.audio**2).mean()) > 0.01  # sampled voice, not silence
+
+
+SONG = {
+    "bpm": 120,
+    "key": "D",
+    "scale": "freygish",
+    "bars": 4,
+    "tracks": [
+        {"name": "lead", "program": 71, "octave": 4, "notes": "^1/4 ~ [^3 ^5]/4! r | ^2/1"},
+        {"name": "drums", "drums": True, "velocity": 100, "pattern": {"kick": "X.......", "hat": "..x...x."}},
+    ],
+}
+
+
+def test_note_list_is_what_the_score_plays():
+    lead = score.note_list(SONG, track="lead")
+    assert [(x["start"], x["beats"], x["pitch"], x["velocity"]) for x in lead[:4]] == [
+        (0.0, 2.0, 62, 90),
+        (2.0, 1.0, 66, 110),  # a chord is one entry per note
+        (2.0, 1.0, 69, 110),
+        (4.0, 4.0, 63, 90),
+    ]
+    assert len(lead) == 8 and lead[4]["start"] == 8.0  # two bars, repeated to fill four
+    drums = score.note_list(SONG, track="drums", bar=2)
+    assert [(x["start"], x["drum"]) for x in drums] == [
+        (0.0, "kick"), (0.5, "hat"), (1.5, "hat"), (2.0, "kick"), (2.5, "hat"), (3.5, "hat"),
+    ]  # fmt: skip
+    assert score.note_list(SONG, bar=3, bars=2) == score.note_list(SONG, bar=1, bars=2)
+    late = score.note_list(SONG | {"swing": 0.2}, track="drums", bar=1)
+    assert [x["start"] for x in late if x["drum"] == "hat"] == [0.6, 1.6, 2.6, 3.6]  # swung as it is played
+
+
+def test_note_list_counts_the_notes_render_plays(bank, tmp_path, monkeypatch):
+    monkeypatch.setenv("FUNK_HOME", str(tmp_path))
+    song = {"swing": 0.1, **SONG, "soundfont": "builtin"}
+    assert score.render(song).notes == len(score.note_list(song))
+
+
+def test_note_list_names_a_wrong_track_or_bar():
+    for kw, msg in (({"track": "oboe"}, "lead, drums"), ({"bar": 5}, "has 4 bars"), ({"bar": 0}, "count from 1")):
+        with pytest.raises(score.ScoreError, match=msg):
+            score.note_list(SONG, **kw)
+    with pytest.raises(score.ScoreError, match="tracks"):
+        score.note_list({"bpm": 100})
+
+
+def test_music_notes_cli_prints_json_or_glsl(tmp_path, capsys):
+    from funkbox.cli import main
+
+    f = tmp_path / "s.music.json"
+    f.write_text(json.dumps(SONG), encoding="utf-8")
+    assert main(["music", "notes", str(f), "--track", "lead", "--bar", "2"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {"track": "lead", "start": 0.0, "beats": 4.0, "pitch": 63, "velocity": 90}
+    ]
+    assert main(["music", "notes", str(f), "--track", "lead", "--bar", "1", "--glsl"]) == 0
+    out = capsys.readouterr().out
+    assert "const int NOTE_COUNT = 3;" in out and "const vec4 NOTES[3] = vec4[3](" in out
+    assert "vec4(2.0000, 1.0000, 66.0, 0.866)" in out
+    assert main(["music", "notes", str(f), "--track", "oboe"]) == 1
+    assert "lead, drums" in capsys.readouterr().err
+    silent = tmp_path / "r.music.json"
+    silent.write_text(json.dumps(SONG | {"tracks": [{"name": "a", "notes": "r/1"}]}), encoding="utf-8")
+    assert main(["music", "notes", str(silent), "--glsl"]) == 1
+    assert "no notes" in capsys.readouterr().err
