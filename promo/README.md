@@ -110,3 +110,5 @@ python -m funkbox reel render $DAY/reel.json --name final --out $DAY --audit
 python promo/review.py show $DAY                  # after the reviewer wrote its verdict
 python promo/post.py $DAY --dry-run
 ```
+
+**Volume on a look** (optional): `python promo/looks.py $DAY my_look --relief 0.6` adds the relief pass (the flat shapes get a light and a shadow side; 0 is off, which is the default). It changes only the picture, so the loop check still applies.

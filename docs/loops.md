@@ -158,6 +158,7 @@ A preset or `--set key=value` is made of these keys (the `--set` names are the s
 | `halftone` | dot cell size in px (pop-art) |
 | `chroma` | RGB split px (pulses with the loop) |
 | `scanlines`, `vignette`, `grain` | CRT dressing |
+| `relief`, `relief_angle` | volume from brightness: a light (default 135°, from the upper left) shades each slope, so flat shapes read as raised or pressed. 0 to 1; flat areas keep their colour. Works on any look, with no depth model |
 | `text`, `text_size`, `text_wobble`, `text_color`, `shadow` | wavy title; auto-fits width, `\n` for line breaks |
 
 ## Why the loops are seamless
@@ -264,7 +265,7 @@ Bundled: `plasma moire warp tunnel blobs rings` (the classic looks, with `u_kale
 ```
 
 Blend modes: `normal add screen multiply overlay difference softlight hue`. Post passes: `chroma halftone
-posterize scanlines vignette grain`. Relative paths resolve against the recipe's folder, then `FUNK_HOME`;
+posterize scanlines vignette grain relief`. Relative paths resolve against the recipe's folder, then `FUNK_HOME`;
 **files must live inside `FUNK_HOME`, `FUNK_OUT` or `FUNK_INPUTS`** (drop your images in `inputs/`). Optional
 `"audio": "song.wav"` in `settings` (PCM WAV) drives `iAudio`/`iChannel3`, defaults `seconds` to the clip
 length, is muxed into the mp4, and skips the loop check (a whole track does not loop). The JSON sidecar records which
