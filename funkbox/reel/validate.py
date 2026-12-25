@@ -144,6 +144,7 @@ def _validate_one(src, base_dir, *, vo_durations, beats, deep: bool, fmt: str | 
         _check_templates_and_fit(reel, rep)
     _check_timeline(reel, rep, vo_durations, beats)
     _check_windows(reel, rep)
+    _check_countdowns(reel, rep, beats)
     if deep:
         _check_grid(reel, rep, beats)
         _check_grid_geometry(reel, rep)
@@ -457,6 +458,48 @@ def _check_windows(reel: Reel, rep: Report) -> None:
                 err = _window_error(f"shots[{i}] ({sh.id}).{kind}[{j}]", it.start, it.end, sp.duration)
                 if err:
                     rep.errors.append(err)
+
+
+def _check_countdowns(reel: Reel, rep: Report, beats: list[float] | None) -> None:
+    """Every number of a countdown must start before its shot ends, and must fit on screen. A number that never
+    appears would be a silent hole in the count."""
+    shots = [(i, sh) for i, sh in enumerate(reel.shots) if sh.countdown is not None]
+    if not shots:
+        return
+    period = None
+    try:
+        if beats is None and (reel.audio.music or reel.audio.bpm):
+            from . import audio
+
+            beats = audio.beat_grid_for(reel)
+        if beats and len(beats) >= 2:
+            period = timeline.beat_period(beats)
+    except Exception as e:  # noqa: BLE001 - reported below if a countdown needs the grid
+        rep.warnings.append(f"countdown: no beat grid ({e})")
+    from . import captions
+
+    fonts = captions.fonts_for(reel.brand, reel.base_dir)
+    W, H = reel.settings.width, reel.settings.height
+    for i, sh in shots:
+        where = f"shots[{i}] ({sh.id}).countdown"
+        cd = sh.countdown
+        try:
+            step = timeline.countdown_step(cd, period)
+            style = captions.load_style(cd.style)
+            widest = max((str(v) for v in cd.values), key=len)
+            captions.layout_block(
+                "countdown", widest, style, fonts, reel.brand, W, H, anchor="center", safe_area=reel.settings.safe_area
+            )
+        except (ValueError, timeline.TimelineError) as e:
+            rep.errors.append(f"{where}: {e}")
+            continue
+        sp = _shot_span(rep, i)
+        last = (len(cd.values) - 1) * step
+        if sp is not None and last > sp.duration - 1.0 / reel.settings.fps:
+            rep.errors.append(
+                f"{where}: {len(cd.values)} numbers at {step:.2f}s each do not fit the shot ({sp.duration:.2f}s); "
+                f"the last would start at {last:.2f}s"
+            )
 
 
 def _check_grid(reel: Reel, rep: Report, beats: list[float] | None) -> None:
