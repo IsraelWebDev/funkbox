@@ -1,0 +1,5 @@
+{
+  "description": "Glossy depth: lit edges give flat shapes volume, with a soft lens fall-off.",
+  "palette": "iridescent",
+  "post": [{"name": "relief", "strength": 0.8, "px": 3}, {"name": "chroma", "px": 2}, {"name": "vignette", "amount": 0.35}]
+}

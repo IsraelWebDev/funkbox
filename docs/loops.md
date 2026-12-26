@@ -149,7 +149,7 @@ A preset or `--set key=value` is made of these keys (the `--set` names are the s
 | key | effect |
 |---|---|
 | `effect` | plasma, moire, warp, tunnel, blobs, rings |
-| `palette` | acid, vapor, sunset, toxic, candy, ice, mono |
+| `palette` | acid, vapor, sunset, toxic, candy, ice, paper, mono |
 | `cycles` | palette rotations per loop (int) |
 | `spin` | rotations per loop (int, negative = counter-clockwise): the shader param `k_spin` |
 | `zoom` | breathing zoom amplitude (0.1–0.3): `u_zoom` |
@@ -266,7 +266,9 @@ Bundled: `plasma moire warp tunnel blobs rings` (the classic looks, with `u_kale
 ```
 
 Blend modes: `normal add screen multiply overlay difference softlight hue`. Post passes: `chroma halftone
-posterize scanlines vignette grain relief vhs`.
+posterize scanlines vignette grain relief vhs papercut`.
+`papercut` rebuilds the picture as stacked card (`layers`, `shadow`, `offset`, `fibre`); `offset` and the fibre are
+measured at a 540 px short side and scale with the render.
 `vhs` is a worn-tape pass (`{"name": "vhs", "jitter": 3, "bleed": 4, "band": 0.6}`); on the command line:
 `funkbox loop render --preset liquid-disco --post vhs` (the band rolls once per loop, so the seam stays clean).
 
@@ -333,3 +335,27 @@ python -m pytest -q        # picks the EGL backend automatically on headless Lin
 ## Plan-driven renders (proposed, not live)
 
 The tools and their input schemas are listed in [docs/catalog.json](https://github.com/IsraelWebDev/funkbox/blob/main/docs/catalog.json). The file is generated from the MCP server: `python -m funkbox catalog` (`--check` verifies it). The website is proposed to plan a render from this catalog: an AI planner writes a plan of these tools, the server checks the plan, and a preview runs it at low resolution or shows a storyboard before a paid render runs the same stored plan. Nothing here changes how the local tools work today. Decision and sign-offs: [docs/adr-plan-driven-renders.md in IsraelWebDev/funkbox-online](https://github.com/IsraelWebDev/funkbox-online/blob/main/docs/adr-plan-driven-renders.md).
+
+## Style packs
+
+A style pack is a finish: a palette and a stack of post passes under one name. `--style NAME` (MCP: `style`) puts it
+over any look, shader or recipe and leaves the layers, text and timing alone.
+
+| style | what it does |
+|---|---|
+| `papercraft` | stacked warm card with cast shadows, cut edges and paper fibre |
+| `print` | few flat inks, a dot screen and paper grain |
+| `tape` | home video tape: line wobble, colour bleed, tracking band, scan lines |
+| `gloss` | lit edges that give flat shapes volume, with a soft lens fall-off |
+
+```sh
+funkbox loop render --preset liquid-disco --style papercraft
+funkbox loop still  --shader shaders/plasma.frag --style print -o out/print.png
+```
+
+The pack replaces the recipe's palette and post passes; an explicit `--palette` or `--post` wins over the pack. The
+palette only recolours shaders that use it, not image layers. Pixel sizes follow the render size, and the sidecar
+records the resolved passes, so it reproduces the render by itself.
+
+A pack is one file, `templates/styles/NAME.json`: `{"description", "palette", "post": [{"name", <param>: value}]}`.
+Unknown keys, passes or params, and values outside a pass's range, are errors.

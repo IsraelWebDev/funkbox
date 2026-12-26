@@ -23,7 +23,9 @@ from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resam
 from funkbox.gl.shader import ShaderSource
 from funkbox.loops import presets as presets_mod
 from funkbox.loops.presets import LOOKS, parse_palettes, parse_seeds
-from funkbox.tool_options import LookName, Recipe, StillSize
+from funkbox.loops.styles import apply_style, list_styles, load_style
+from funkbox.stills.schema import PRESETS as STILL_SIZES
+from funkbox.tool_options import LookName, Recipe, StillSize, StyleName
 from funkbox.mcp_util import on_gl, png as _png, safe
 from funkbox.media import font
 
@@ -195,6 +197,8 @@ def loop_list() -> str:
     )
     for k in LOOKS:
         lines.append(f"  {k}: " + json.dumps(_compact(presets_mod.PRESETS[k]), separators=(",", ":")))
+    lines.append("== STYLES (`style`: a finish over any look or recipe; replaces its palette and post) ==")
+    lines.extend(f"  {k}: {load_style(k)['description']}" for k in list_styles())
     lines.append("== BLEND MODES == " + ", ".join(BLEND_MODES))
     lines.append(
         "== LAYER TYPES == "
@@ -287,12 +291,20 @@ def _preview_gl(rec: Recipe2, t: float, w: int, h: int):
 
 
 @safe
-def loop_preview(recipe: Recipe | None = None, t: float = 0.25, size: int = 448, look: LookName | None = None) -> list:
+def loop_preview(
+    recipe: Recipe | None = None,
+    t: float = 0.25,
+    size: int = 448,
+    look: LookName | None = None,
+    style: StyleName | None = None,
+) -> list:
     """Render one frame of a recipe at loop position t (0..1). Recipe: {"settings"?, "palette"?
     {"name","cycles"}, "layers": [...], "post"?, "text"?} - see loop_list. Give a named look instead of a recipe
-    to preview one of the looks. Fast; iterate here."""
+    to preview one of the looks. `style` puts a style pack (palette + post passes) over it. Fast; iterate here."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
     w, h = _fit(rec, size)
+    if style:
+        rec = apply_style(rec, style, (w, h))
     arr = on_gl(_preview_gl, rec, float(t), w, h)
     return [_summary(rec) + f"\nt={t:g}", _png(PILImage.fromarray(arr), max(w, h))]
 
@@ -317,12 +329,17 @@ def _sheet_gl(rec: Recipe2, seeds: list[int], t: float, w: int, h: int, palettes
 
 @safe
 def loop_sheet(
-    recipe: Recipe | None = None, seeds: str = "1-6", look: LookName | None = None, palettes: str | None = None
+    recipe: Recipe | None = None,
+    seeds: str = "1-6",
+    look: LookName | None = None,
+    palettes: str | None = None,
+    style: StyleName | None = None,
 ) -> list:
     """Grid of stills of one recipe (or named look) across seeds (e.g. "1-6" or "3,7,12"): the seed resamples every
     shader's @param values, so this is how you pick a variation. With `palettes` ("ice,gold,sunset" or "all") the grid
     is one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway
-    before rendering. Returns the PNG and its saved path."""
+    before rendering. `style` puts a style pack over every tile (`palettes` then recolours it). Returns the PNG and
+    its saved path."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
     seed_list = parse_seeds(seeds)
     pal_list = parse_palettes(palettes) if palettes else None
@@ -332,6 +349,8 @@ def loop_sheet(
         raise ValueError("seeds: give between 1 and 16 seeds, e.g. '1-6'")
     cols = 3 if len(seed_list) > 2 else len(seed_list)
     w, h = _fit(rec, 300)
+    if style:
+        rec = apply_style(rec, style, (w, h))
     tiles, tw, th = on_gl(_sheet_gl, rec, seed_list, 0.25, w, h, pal_list)
     rows = -(-len(tiles) // cols)
     sheet = PILImage.new("RGB", (cols * tw, rows * th), "#000")
@@ -392,6 +411,7 @@ def loop_render(
     webm: bool = False,
     apng: bool = False,
     blur: int = 1,
+    style: StyleName | None = None,
 ) -> list:
     """Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if
     gif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.
@@ -404,10 +424,15 @@ def loop_render(
     preview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets "-preview" and the
     JSON says "preview": true. The loop check still runs. It is never the final render, and needs no audio.
     webm=true also writes a VP9 .webm and apng=true a looping, silent .apng. blur=N (1-16) averages N sub-frames per
-    frame for motion blur (N times slower; the loop still wraps seamlessly); 1 is off."""
+    frame for motion blur (N times slower; the loop still wraps seamlessly); 1 is off.
+    style puts a style pack (see loop_list) over the recipe or look: its palette and post passes replace theirs."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
+    if style and not preview:
+        rec = apply_style(rec, style)
     if not name:
-        name = "funk-" + hashlib.sha1(json.dumps(rec.to_dict(), sort_keys=True).encode()).hexdigest()[:8]
+        name = (
+            "funk-" + hashlib.sha1((json.dumps(rec.to_dict(), sort_keys=True) + (style or "")).encode()).hexdigest()[:8]
+        )
     if not OUT_NAME_RE.match(name):
         raise ValueError("bad name: use 1-60 chars of A-Z a-z 0-9 _ -")
     if preview:
@@ -416,6 +441,8 @@ def loop_render(
         if audio_loop:
             raise ValueError("preview is silent and 2 s long: drop audio_loop")
         apply_preview(rec)
+        if style:  # after the preview has shrunk the size, so pixel sizes follow it
+            rec = apply_style(rec, style)
         name = preview_name(name)
         if not OUT_NAME_RE.match(name):
             raise ValueError("name too long for a preview: the -preview suffix must fit in 60 chars")
@@ -450,10 +477,12 @@ def loop_still(
     preset: StillSize = "square",
     name: str = "",
     look: LookName | None = None,
+    style: StyleName | None = None,
 ) -> list:
     """One frame of a recipe (JSON object or .json path), a named look, or a shader (.frag path or GLSL source with
     `vec4 effect(vec2 p)`) at time t (0..1 of the loop), as a PNG poster background in <out>/stills/.
-    ``preset`` is the canvas size (square, story, landscape ...), not the look."""
+    ``preset`` is the canvas size (square, story, landscape ...), not the look. ``style`` puts a style pack over a
+    look or a recipe object."""
     from funkbox.stills import api
 
     if look is not None and recipe_or_shader is not None:
@@ -461,6 +490,10 @@ def loop_still(
     if look is None and recipe_or_shader is None:
         raise ValueError("give a recipe, a shader, or a look")
     source = _recipe_arg(None, look) if look is not None else recipe_or_shader
+    if style:
+        if not isinstance(source, dict):
+            raise ValueError("style needs a look or a recipe object, not a path or shader source")
+        source = apply_style(_parse_recipe(source), style, STILL_SIZES[preset]).to_dict()
     paths, r = on_gl(api.funk_still, source, t, preset, name)
     lines = [api.describe(r)] + [f"{k}: {v}" for k, v in paths.items()]
     return ["\n".join(lines), _png(r.pil, 1000)]

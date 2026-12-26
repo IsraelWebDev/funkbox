@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 from funkbox import config
+from funkbox.loops.styles import apply_style, list_styles, load_style
 
 
 class UsageError(Exception):
@@ -76,6 +77,9 @@ def cmd_list(args) -> int:
         except Exception as e:  # noqa: BLE001
             print(f"  {f.stem:<16} (unreadable: {e})")
     print("\nPALETTES\n  " + "  ".join(PALETTES))
+    print("\nSTYLES (--style NAME, over any look, shader or recipe)")
+    for k in list_styles():
+        print(f"  {k:<15} {load_style(k)['description']}")
     print("\nBLEND MODES\n  " + "  ".join(BLEND_MODES))
     print("\nLAYER TYPES\n  " + "  ".join(LAYER_TYPES))
     print("\nLOOK KEYS (use with --set)\n  " + "  ".join(presets.LOOK_DEFAULTS))
@@ -292,14 +296,37 @@ def _scale(w: int, h: int, size: int) -> tuple[int, int]:
     return max(2, round(size * w / h)), size
 
 
-def _build_recipe(args):
-    from funkbox.gl.recipe import PALETTES, Layer, Recipe2, Settings2, TextSpec, load_recipe
+#: --set keys a style replaces (its palette and post passes), so setting them as well would be silently lost
+_STYLED_KEYS = ("palette", "posterize", "halftone", "chroma", "scanlines", "vignette", "grain")
+
+
+def _finish(rec, args, size: tuple[int, int] | None = None):
+    """Dress the recipe in --style (scaled to ``size``, default the recipe's), then let --palette/--post win."""
+    from funkbox.gl.recipe import PALETTES
+
+    if args.style:
+        rec = apply_style(rec, args.style, size)
+    if args.palette:
+        rec.palette = args.palette
+    if args.post:
+        rec.post = _parse_post(args.post)
+    if rec.palette not in PALETTES:
+        raise UsageError(f"unknown palette {rec.palette!r}; have {sorted(PALETTES)}")
+    return rec
+
+
+def _build_recipe(args, *, finish: bool = True):
+    """The recipe the source args describe. ``finish=False`` leaves style/palette/post to the caller, for commands
+    that change the render size afterwards (a style's pixel sizes follow the size)."""
+    from funkbox.gl.recipe import Layer, Recipe2, Settings2, TextSpec, load_recipe
     from funkbox.loops import presets
 
     if args.recipe and args.shader:
         raise UsageError("use --recipe or --shader, not both")
     if args.set and (args.recipe or args.shader):
         raise UsageError("--set overrides a named look; with --recipe/--shader edit the recipe instead")
+    if args.style and args.set and (lost := sorted({s.partition("=")[0] for s in args.set} & set(_STYLED_KEYS))):
+        raise UsageError(f"--style replaces {', '.join(lost)}; drop them from --set, or use --palette / --post")
     seed = args.seed if args.seed is not None else 1
     if args.recipe:
         rec = load_recipe(args.recipe)
@@ -337,17 +364,11 @@ def _build_recipe(args):
         st.audio = ap_.resolve().as_posix()
         if not getattr(args, "seconds", None):
             st.seconds = round(wav_duration(ap_), 3)
-    if args.palette:
-        rec.palette = args.palette
     if args.cycles is not None:
         rec.cycles = args.cycles
-    if args.post:
-        rec.post = _parse_post(args.post)
     if args.text and (args.recipe or args.shader):
         rec.text = TextSpec(text=args.text, wobble=6.0)
-    if rec.palette not in PALETTES:
-        raise UsageError(f"unknown palette {rec.palette!r}; have {sorted(PALETTES)}")
-    return rec, label
+    return (_finish(rec, args) if finish else rec), label
 
 
 def _default_out() -> Path:
@@ -390,7 +411,7 @@ def cmd_sheet(args) -> int:
     from funkbox.loops.presets import parse_seeds
     from funkbox.media import font
 
-    rec, label = _build_recipe(args)
+    rec, label = _build_recipe(args, finish=False)
     seeds = parse_seeds(args.seeds)
     pals: list[str] = []
     if args.palettes:  # one look and one seed, a tile per palette
@@ -409,12 +430,13 @@ def cmd_sheet(args) -> int:
     try:
         for k, s in enumerate(seeds):
             r = copy.deepcopy(rec)
-            if pals:
-                r.palette = pals[k]
-            elif args.random and not (args.recipe or args.shader):  # a whole new look per seed
+            if args.random and not pals and not (args.recipe or args.shader):  # a whole new look per seed
                 from funkbox.loops import presets
 
                 r = presets.preset_recipe(seed=s, text=args.text or "", random=True, width=tw, height=th)
+            r = _finish(r, args, (tw, th))
+            if pals:
+                r.palette = pals[k]
             r.settings.seed = s
             if not args.keep_params:  # resample params per seed
                 resample_params(r)
@@ -500,7 +522,7 @@ def cmd_render(args) -> int:
     from funkbox.gl.encode import render_recipe
     from funkbox.gl.loopcheck import loop_check_entry, validate_loop
 
-    rec, label = _build_recipe(args)
+    rec, label = _build_recipe(args, finish=False)
     target = getattr(args, "target", None)
     if target:
         from funkbox.loops.targets import apply_target
@@ -530,6 +552,7 @@ def cmd_render(args) -> int:
             apply_preview(rec)
         except ValueError as e:
             raise UsageError(str(e)) from None
+    rec = _finish(rec, args)
     name = args.name or f"{label}-s{rec.settings.seed}"
     if args.preview:
         from funkbox.loops.preview import preview_name
@@ -628,6 +651,7 @@ def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False) -> Non
     p.add_argument("--cycles", type=int)
     p.add_argument("--post", nargs="*", metavar="NAME[=VAL]", help="post passes, e.g. chroma=4 grain=0.03 scanlines")
     p.add_argument("--text")
+    p.add_argument("--style", choices=list_styles(), help="a style pack: its palette and post passes (see: loop list)")
     if render:
         p.add_argument("--fps", type=int)
         p.add_argument("--seconds", type=float)

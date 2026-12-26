@@ -1,0 +1,5 @@
+{
+  "description": "Stacked card: flat warm sheets with cast shadows, cut edges and paper fibre.",
+  "palette": "paper",
+  "post": [{"name": "papercut"}, {"name": "vignette", "amount": 0.2}]
+}

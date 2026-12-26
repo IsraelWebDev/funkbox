@@ -1,0 +1,5 @@
+{
+  "description": "Screen print: few flat inks, a dot screen and paper grain.",
+  "palette": "candy",
+  "post": [{"name": "posterize", "levels": 5}, {"name": "halftone", "cell": 7}, {"name": "grain", "amount": 0.05}]
+}
