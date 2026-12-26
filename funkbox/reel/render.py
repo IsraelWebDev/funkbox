@@ -538,6 +538,7 @@ class Renderer:
         fr = self._source_frame(span, local, note=True)
         fr = self._overlay_product(fr, span, local)
         fr = self._overlay_caption(fr, span, local)
+        fr = self._overlay_countdown(fr, span, local)
         fr = self._overlay_callouts(fr, span, local)
         fr = self._overlay_annotations(fr, span, local)
         return fr
@@ -737,6 +738,38 @@ class Renderer:
             fr = _draw_annotation(fr, an, _progress(t, an.start, an.draw), rgb, self.w, self.h)
         return fr
 
+    def _overlay_countdown(self, fr: np.ndarray, span: ShotSpan, local: int) -> np.ndarray:
+        """The countdown number due at this frame. The last one holds until the shot ends."""
+        cd = self.reel.shots[span.index].countdown
+        if cd is None:
+            return fr
+        step = timeline_mod.countdown_step(cd, self._beat_period())
+        values = cd.values
+        # half a source frame of slack: a beat that falls between two frames belongs to the nearer one
+        i = min(len(values) - 1, int((local / self.fps + 0.5 / self.fps) / step))
+        stt = self._state.setdefault(span.index, _ShotState())
+        lay = stt.extra.get(("countdown", i))
+        if lay is None:
+            base = captions_mod.layout_block(
+                "countdown",
+                str(values[i]),
+                captions_mod.load_style(cd.style),
+                self.fonts(),
+                self.reel.brand,
+                self.w,
+                self.h,
+                anchor="center",
+                safe_area=self.reel.settings.safe_area,
+            )
+            lay, _ = captions_mod.place_callout(base, cd.at, self.w, self.h, self.reel.settings.safe_area)
+            stt.extra[("countdown", i)] = lay
+        spr = captions_mod.render_caption(lay, "none", 0.0)
+        if spr is None:
+            return fr
+        if self.audit is not None:
+            self._note("countdown", span, "countdown", str(i), None, span.start_frame + local, lay, spr)
+        return spr.over(fr)
+
     def _overlay_callouts(self, fr: np.ndarray, span: ShotSpan, local: int) -> np.ndarray:
         """Callout labels (and their leader lines) that are on screen at this frame: start <= t < end."""
         sh = self.reel.shots[span.index]
@@ -860,12 +893,20 @@ class Renderer:
         if alpha is not None and alpha >= 1.0 and e["opaque_frame"] is None and e["text"] == lay.text:
             e["opaque_frame"] = f0
 
+    def _generated_or_copy_text(self, e: dict) -> str:
+        """What an audit entry should read: its copy line, or the number funkbox generated for it."""
+        if e["slot"] == "variant_index":
+            return str(int(e["instance"]) + 1)
+        if e["slot"] == "countdown":
+            return str(self.reel.shot(e["shot"]).countdown.values[int(e["instance"])])
+        return self.deck.text(e["copy_id"])
+
     def audit_report(self) -> list[dict]:
         """Entries for every string drawn so far: copy id, the exact text drawn, frame range."""
         out = []
         for e in (self.audit or {}).values():
             d = {k: v for k, v in e.items() if k != "chars"}
-            want = str(int(e["instance"]) + 1) if e["slot"] == "variant_index" else self.deck.text(e["copy_id"])
+            want = self._generated_or_copy_text(e)
             d["text_exact"] = e["text"] == want
             d["frames"] = [e["first_frame"], e["last_frame"]]
             out.append(d)
@@ -944,6 +985,7 @@ class Renderer:
         passes = (
             ("product", self._overlay_product),
             ("caption", self._overlay_caption),
+            ("countdown", self._overlay_countdown),
             ("callouts", self._overlay_callouts),
             ("annotations", self._overlay_annotations),
         )
@@ -1173,6 +1215,8 @@ def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
             expected.add(f"{sh.id}/voiceover/{sh.vo}")
         if sh.caption:
             expected.add(f"{sh.id}/caption/main")
+        if getattr(sh, "countdown", None):
+            expected.update(f"{sh.id}/countdown/{i}" for i in range(len(sh.countdown.values)))
         if sh.source.mask_copy_id:
             expected.add(f"{sh.id}/source_mask/0")
         if sh.source.grid is not None:

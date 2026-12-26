@@ -220,6 +220,23 @@ class Callout:
 
 
 @dataclass
+class Countdown:
+    """``countdown``: large numbers from ``start`` to ``stop`` (both included), one every ``every``. The digits are
+    generated, not typed, so they need no copy line; each one is listed in the text audit."""
+
+    start: int = 10  # "from"
+    stop: int = 1  # "to"
+    every: float | str | None = None  # seconds | "beats:N" | None (= beats:1 with a beat grid, else 1 s)
+    at: tuple = (0.5, 0.5)  # the number's centre, as fractions of the frame
+    style: str = "countdown"
+
+    @property
+    def values(self) -> list[int]:
+        step = 1 if self.stop >= self.start else -1
+        return list(range(self.start, self.stop + step, step))
+
+
+@dataclass
 class Shot:
     id: str = ""
     source: Source = field(default_factory=Source)
@@ -227,6 +244,7 @@ class Shot:
     product: ProductSpec | None = None
     caption: CaptionSpec | None = None
     callouts: list = field(default_factory=list)  # Callout labels; see _parse_callout
+    countdown: Countdown | None = None  # big generated numbers; see _parse_countdown
     annotations: list = field(default_factory=list)  # Annotation shapes; see _parse_annotation
     vo: str | None = None  # copy id spoken during the shot
     duration: float | str = "auto"  # seconds | "auto" | "beats:N"
@@ -780,6 +798,33 @@ def _parse_callout(r: _R) -> Callout:
     return co
 
 
+MAX_COUNTDOWN = 100  # numbers in one countdown
+
+
+def _parse_countdown(r: _R) -> Countdown:
+    cd = Countdown()
+    for key in ("from", "to"):
+        if not r.has(key):
+            r.errs.append(f"{r._p(key)}: required")
+    cd.start = r.num("from", 10, lo=0, hi=9999, integer=True)
+    cd.stop = r.num("to", 1, lo=0, hi=9999, integer=True)
+    if abs(cd.stop - cd.start) >= MAX_COUNTDOWN:
+        r.errs.append(f"{r.path}: at most {MAX_COUNTDOWN} numbers, got {abs(cd.stop - cd.start) + 1}")
+        cd.stop = cd.start
+    if r.raw("every", None) is not None:
+        every = r.raw("every")
+        if isinstance(every, str) and re.match(r"^beats:\d+(\.\d+)?$", every) and float(every[6:]) > 0:
+            cd.every = every
+        elif isinstance(every, (int, float)) and not isinstance(every, bool) and 0.1 <= every <= 10:
+            cd.every = float(every)
+        else:
+            r.errs.append(f'{r._p("every")}: expected seconds (0.1..10) or "beats:N" (N > 0), got {every!r}')
+    cd.at = _point(r, "at") or (0.5, 0.5)
+    cd.style = r.s("style", "countdown", pattern=ID_RE) or "countdown"
+    r.finish()
+    return cd
+
+
 @dataclass
 class Annotation:
     type: str = "arrow"  # arrow | dashed | x | check
@@ -840,6 +885,8 @@ def _parse_shot(r: _R, idx: int) -> Shot:
             sh.callouts = [
                 _parse_callout(_R(cd, f"{r.path}.callouts[{j}]", r.errs)) for j, cd in enumerate(raw_callouts)
             ]
+    if r.has("countdown"):
+        sh.countdown = _parse_countdown(r.sub("countdown"))
     raw_ann = r.raw("annotations", None)
     if raw_ann is not None:
         if not isinstance(raw_ann, list):

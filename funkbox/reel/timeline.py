@@ -82,6 +82,21 @@ def beat_period(beats: list[float]) -> float:
     return float(statistics.median(d))
 
 
+def countdown_step(countdown, period: float | None) -> float:
+    """Seconds each number of a countdown is up: the given seconds, ``beats:N`` times the beat period, or the
+    default (one beat with a beat grid, else 1 s)."""
+    every = countdown.every
+    if every is None:
+        return period if period else 1.0
+    if isinstance(every, str):
+        if not period:
+            raise TimelineError(
+                f"countdown every {every!r} needs a beat grid (set audio.bpm, or audio.music, or use seconds)"
+            )
+        return float(every[6:]) * period
+    return float(every)
+
+
 def _vo_len(reel: Reel, shot, vo_durations: dict[str, float]) -> float | None:
     if not (reel.audio.voiceover and shot.vo):
         return None
