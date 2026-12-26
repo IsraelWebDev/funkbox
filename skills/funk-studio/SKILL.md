@@ -115,6 +115,7 @@ Rules:
 ## B. Funky loops
 
 `loop_list` (shaders, looks, palettes) → `loop_sheet` (choose a seed) → `loop_preview` → `loop_render`. Each of those takes a `look` name (the enum in the schema) or a `recipe`.
+- A finish over any look or recipe: pass `style` (`papercraft`, `print`, `tape`, `gloss`). It replaces the palette and post passes and leaves the picture's shapes and motion alone.
 
 - **Loop contract:** animate only through `iPhase` times an **integer**, or with
   `loopNoise(p, r)`. `iTime` breaks loops. The checker refuses broken loops.
