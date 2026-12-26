@@ -1871,6 +1871,7 @@
               "auto-box",
               "bold-pop",
               "callout",
+              "countdown",
               "label",
               "lower-third",
               "red-box"
@@ -2695,6 +2696,7 @@
               "auto-box",
               "bold-pop",
               "callout",
+              "countdown",
               "label",
               "lower-third",
               "red-box"

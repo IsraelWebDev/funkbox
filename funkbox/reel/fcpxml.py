@@ -224,8 +224,8 @@ def export_timeline(src, base_dir=None, fmt: str | None = None) -> TimelineExpor
             notes.append(f"{sh.id}: padding {src_.pad!r} not carried over (the editor pads with black)")
         if sp.index > 0 and sh.transition_in not in ("cut", "none"):
             notes.append(f"{sh.id}: transition {sh.transition_in!r} not carried over (a straight cut)")
-        if sh.product or sh.callouts or sh.annotations:
-            notes.append(f"{sh.id}: overlays (product, callouts or annotations) not carried over")
+        if sh.product or sh.callouts or sh.annotations or sh.countdown:
+            notes.append(f"{sh.id}: overlays (product, countdown, callouts or annotations) not carried over")
         if sh.caption and sh.caption.copy_id:
             cues.append((off, off + n, deck.text(sh.caption.copy_id)))
 
