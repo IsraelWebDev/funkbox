@@ -3,6 +3,7 @@ import pytest
 from PIL import Image
 
 from funkbox.gl import Engine
+from funkbox.gl.loopcheck import validate_loop
 from funkbox.gl.recipe import Layer, PostPass, Recipe2, Settings2
 
 
@@ -119,3 +120,16 @@ def test_text_overlay(eng):
     src = "vec4 effect(vec2 p){ return vec4(0.0, 0.0, 0.0, 1.0); }"
     arr = eng.render(recipe(Layer(source=src), text=TextSpec(text="HI", size=0.4)), 0)
     assert arr.max() > 200
+
+
+def test_vhs_pass_is_identity_at_zero_shifts_lines_and_loops(eng):
+    src = "vec4 effect(vec2 p){ return vec4(vec3(step(0.0, p.x)), 1.0); }"
+    plain = eng.render(recipe(Layer(source=src)), 3)
+    off = recipe(Layer(source=src), post=[PostPass("vhs", {"jitter": 0, "bleed": 0, "band": 0})])
+    assert np.array_equal(eng.render(off, 3), plain)
+    worn = recipe(Layer(source=src), post=[PostPass("vhs")])
+    frame = eng.render(worn, 3)
+    assert not np.array_equal(frame, plain)
+    assert np.any(frame[..., 0] != frame[..., 2])  # the colours bleed apart at the edge
+    assert np.array_equal(eng.render(worn, 0), eng.render(worn, worn.settings.frames))
+    assert validate_loop(worn).ok
