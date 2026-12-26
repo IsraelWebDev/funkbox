@@ -9,7 +9,7 @@ from typing import Any
 
 from funkbox.config import resolve_path
 
-from . import collision, copydeck, project, timeline
+from . import callouts, collision, copydeck, project, timeline
 from . import grid as grid_mod
 from .copydeck import CopyDeck
 from .schema import Reel, ReelError, format_ids, materialize, parse_reel
@@ -144,6 +144,7 @@ def _validate_one(src, base_dir, *, vo_durations, beats, deep: bool, fmt: str | 
         _check_templates_and_fit(reel, rep)
     _check_timeline(reel, rep, vo_durations, beats)
     _check_windows(reel, rep)
+    _check_callout_lines(reel, rep, beats)
     if deep:
         _check_grid(reel, rep, beats)
         _check_grid_geometry(reel, rep)
@@ -457,6 +458,32 @@ def _check_windows(reel: Reel, rep: Report) -> None:
                 err = _window_error(f"shots[{i}] ({sh.id}).{kind}[{j}]", it.start, it.end, sp.duration)
                 if err:
                     rep.errors.append(err)
+
+
+def _check_callout_lines(reel: Reel, rep: Report, beats: list[float] | None) -> None:
+    """A leader line that repeats: ``beats:N`` needs a beat grid, and the path must fit inside its repeat."""
+    lines = [
+        (f"shots[{i}] ({sh.id}).callouts[{j}].line_every", co)
+        for i, sh in enumerate(reel.shots)
+        for j, co in enumerate(sh.callouts)
+        if co.line_every is not None
+    ]
+    period = None
+    if any(isinstance(co.line_every, str) for _, co in lines):
+        try:
+            if beats is None and (reel.audio.music or reel.audio.bpm):
+                from . import audio
+
+                beats = audio.beat_grid_for(reel)
+        except Exception as e:  # a broken beat grid: the line cannot be placed
+            rep.errors.append(f"{lines[0][0]}: no beat grid ({e})")
+            return
+        period = timeline.beat_period(beats) if beats and len(beats) >= 2 else None
+    for where, co in lines:
+        try:
+            callouts.repeat_seconds(co, period)
+        except ValueError as e:
+            rep.errors.append(f"{where}: {e}")
 
 
 def _check_grid(reel: Reel, rep: Report, beats: list[float] | None) -> None:

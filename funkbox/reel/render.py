@@ -19,6 +19,7 @@ from funkbox.gl.recipe import Recipe2, load_recipe
 from funkbox.media import encode_video, mux_audio, require_ffmpeg
 
 from . import depth as depthmod
+from . import callouts as callouts_mod
 from . import captions as captions_mod
 from . import collision
 from . import endcard as endcard_mod
@@ -749,7 +750,8 @@ class Renderer:
             if spr is None:
                 continue
             if co.line_to is not None:
-                fr = _leader(fr, co.at, co.line_to, rgb, self.w, self.h)
+                every = callouts_mod.repeat_seconds(co, self._beat_period() if co.line_every else None)
+                fr = _leader(fr, co.at, callouts_mod.line_end(co, t, every), rgb, self.w, self.h)
             if self.audit is not None:
                 self._note("callout", span, "callout", str(i), co.copy_id, span.start_frame + local, lay, spr)
             fr = spr.over(fr)
