@@ -167,9 +167,14 @@ A shot can carry labels that point at a place in the picture. Each label shows a
 
 - `copy_id` (required): a copy line in the deck. The text comes from the deck, so the text audit lists it.
 - `at` (required): the label's centre, as [x, y] fractions of the frame, from 0 to 1.
-- `line_to` (optional): the end of the leader line, in the same units. The line runs from the label's centre to this point and ends in a dot. Without it the label is drawn alone.
+- `line_to` (optional): the end of the leader line, in the same units. The line runs from the label's centre to this point and ends in a dot. Without it the label is drawn alone. To follow a moving part, give a path instead: a list of `[seconds, x, y]` points (seconds into the shot, going up). The end moves in straight steps between them, and holds the first point before the path and the last one after it.
+- `line_every` (optional, with a path): start the path again after this long, in seconds, `"beats:N"` or `"bars:N"`, for a part in a looping source. The end moves from the last point back to the first. The path must fit inside the repeat, and beats need a beat grid.
 - `start`, `end` (optional): seconds into the shot when the label shows. They default to 0 and the end of the shot. `end` must come after `start`.
 - `style` (optional): a caption style. Default `callout` (templates/captions/callout.json).
+
+A label on a piston that goes down and up every two beats at 120 BPM (one second):
+
+    "callouts": [{"copy_id": "piston", "at": [0.75, 0.3], "line_to": [[0, 0.5, 0.45], [0.5, 0.5, 0.6]], "line_every": "beats:2"}]
 
 Labels are drawn over the shot's caption. The label box and the leader line take the style's box colour, which is the brand's text colour (white by default). The optional red sub-label in the spec is not built yet.
 

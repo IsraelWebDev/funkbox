@@ -211,7 +211,9 @@ class CaptionSpec:
 class Callout:
     copy_id: str = ""
     at: tuple = (0.5, 0.5)  # the label's centre, as fractions of the frame
-    line_to: tuple | None = None  # optional end of a leader line from `at`
+    line_to: tuple | None = None  # optional end of a leader line from `at`; a moving line starts here
+    line_path: tuple = ()  # ((seconds into the shot, x, y), ...) when the line follows a moving part, else empty
+    line_every: float | str | None = None  # repeat line_path after this long: seconds | "beats:N"; None = play once
     start: float = 0.0  # seconds into the shot
     end: float | None = None  # seconds into the shot; None = the shot's end
     style: str = "callout"
@@ -734,12 +736,58 @@ def _xy(v, where: str, errs: list) -> tuple | None:
     return (x, y)
 
 
+def _line_path(v: list, where: str, errs: list) -> tuple:
+    """A moving line end: [[seconds, x, y], ...], two or more, with the times going up. Errors are recorded."""
+    if len(v) < 2:
+        errs.append(f"{where}: a path needs two or more [seconds, x, y] points")
+        return ()
+    out: list = []
+    for i, p in enumerate(v):
+        if not (
+            isinstance(p, list)
+            and len(p) == 3
+            and all(isinstance(c, (int, float)) and not isinstance(c, bool) for c in p)
+        ):
+            errs.append(f"{where}[{i}]: expected [seconds, x, y], got {p!r}")
+            return ()
+        t, xy = float(p[0]), _xy(p[1:], f"{where}[{i}]", errs)
+        if xy is None:
+            return ()
+        if not 0.0 <= t <= 600.0 or (out and t <= out[-1][0]):
+            errs.append(f"{where}[{i}]: the time {p[0]!r} must be from 0 to 600 and after the point before it")
+            return ()
+        out.append((t, *xy))
+    return tuple(out)
+
+
+def _parse_callout_line(r: _R, co: Callout) -> None:
+    """``line_to`` as one fixed point or a timed path, and ``line_every``, the length after which a path repeats."""
+    v = r.raw("line_to", None)
+    if isinstance(v, list) and v and isinstance(v[0], list):
+        co.line_path = _line_path(v, r._p("line_to"), r.errs)
+        co.line_to = co.line_path[0][1:] if co.line_path else None
+    else:
+        co.line_to = _point(r, "line_to")
+    every = bars_to_beats(r.raw("line_every", None))
+    if every is None:
+        return
+    where = r._p("line_every")
+    m = BEATS_RE.match(every) if isinstance(every, str) else None
+    number = isinstance(every, (int, float)) and not isinstance(every, bool)
+    if not (m and float(m.group(1)) > 0) and not (number and 0 < every <= 600):
+        r.errs.append(f'{where}: expected seconds (above 0, up to 600) or "beats:N" (N > 0), got {every!r}')
+    elif not isinstance(v, list) or not v or not isinstance(v[0], list):
+        r.errs.append(f"{where}: only a line_to path ([[seconds, x, y], ...]) can repeat")
+    else:
+        co.line_every = every if m else float(every)
+
+
 def _parse_callout(r: _R) -> Callout:
     co = Callout(copy_id=r.s("copy_id", "", required=True) or "")
     if not r.has("at"):
         r.errs.append(f"{r._p('at')}: required")
     co.at = _point(r, "at") or (0.5, 0.5)
-    co.line_to = _point(r, "line_to")
+    _parse_callout_line(r, co)
     co.start = r.num("start", 0.0, lo=0.0, hi=600.0)
     if r.raw("end", None) is not None:
         co.end = r.num("end", 0.0, lo=0.0, hi=600.0)
