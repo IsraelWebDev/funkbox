@@ -298,6 +298,10 @@ def recipe_from_v1(v1: dict) -> Recipe2:
         post.append(PostPass("chroma", {"px": int(rc["chroma"])}))
     if rc.get("scanlines"):
         post.append(PostPass("scanlines", {}))
+    if float(rc.get("relief", 0.0)):  # volume from brightness: see gl/post/relief.frag
+        post.append(
+            PostPass("relief", {"strength": float(rc["relief"]), "angle": float(rc.get("relief_angle", 135.0))})
+        )
     if float(rc.get("vignette", 0.0)):
         post.append(PostPass("vignette", {"amount": float(rc["vignette"])}))
     if float(rc.get("grain", 0.0)):
