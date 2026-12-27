@@ -29,7 +29,7 @@ from . import motion as motionmod
 from . import product as product_mod
 from . import timeline as timeline_mod
 from .copydeck import CopyDeck
-from .schema import Reel, Shot
+from .schema import CaptionSpec, Reel, Shot
 from .timeline import ShotSpan, resolve_transitions
 
 DRAFT_WIDTH, DRAFT_FPS = 540, 24
@@ -569,6 +569,26 @@ class Renderer:
             self._fonts = captions_mod.fonts_for(self.reel.brand, self.reel.base_dir)
         return self._fonts
 
+    def _layout(self, copy_id: str, text: str, style: captions_mod.Style, anchor: str) -> captions_mod.Layout:
+        """``text`` laid out on this reel's frame, in its brand's fonts and inside its safe area."""
+        return captions_mod.layout_block(
+            copy_id,
+            text,
+            style,
+            self.fonts(),
+            self.reel.brand,
+            self.w,
+            self.h,
+            anchor=anchor,
+            safe_area=self.reel.settings.safe_area,
+        )
+
+    @staticmethod
+    def _caption_style(c: CaptionSpec) -> captions_mod.Style:
+        """The caption's style; its own highlight overrides the style's."""
+        style = captions_mod.load_style(c.style)
+        return style if c.highlight is None else replace(style, highlight=c.highlight)
+
     def _caption_free_mid_frame(self, span: ShotSpan) -> np.ndarray:
         """The shot's frame at its middle, WITHOUT the caption (same composition as shot_frame minus
         _overlay_caption), so auto box colour / auto anchor can follow the shot itself."""
@@ -583,9 +603,7 @@ class Renderer:
         lay = stt.extra.get("caption")
         if lay is None:
             c = sh.caption
-            style = captions_mod.load_style(c.style)
-            if c.highlight is not None:  # a caption's own highlight overrides its style's
-                style = replace(style, highlight=c.highlight)
+            style = self._caption_style(c)
             fr = None
             if style.box == "auto" or c.anchor == "auto":
                 fr = self._caption_free_mid_frame(span)
@@ -598,18 +616,8 @@ class Renderer:
             anchor = c.anchor
             if anchor == "auto":
 
-                def lay_for(a: str, w: int, h: int, sa: str, _c=c, _s=style) -> captions_mod.Layout:
-                    return captions_mod.layout_block(
-                        _c.copy_id,
-                        self.deck.text(_c.copy_id),
-                        _s,
-                        self.fonts(),
-                        self.reel.brand,
-                        w,
-                        h,
-                        anchor=a,
-                        safe_area=sa,
-                    )
+                def lay_for(a: str, _w: int, _h: int, _safe: str) -> captions_mod.Layout:
+                    return self._layout(c.copy_id, self.deck.text(c.copy_id), style, a)
 
                 prod = self.reel.shots[span.index].product
                 blocked = None
@@ -626,17 +634,7 @@ class Renderer:
                 anchor = captions_mod.pick_anchor(
                     fr, lay_for, self.w, self.h, self.reel.settings.safe_area, blocked=blocked
                 )
-            lay = stt.extra["caption"] = captions_mod.layout_block(
-                c.copy_id,
-                self.deck.text(c.copy_id),
-                style,
-                self.fonts(),
-                self.reel.brand,
-                self.w,
-                self.h,
-                anchor=anchor,
-                safe_area=self.reel.settings.safe_area,
-            )
+            lay = stt.extra["caption"] = self._layout(c.copy_id, self.deck.text(c.copy_id), style, anchor)
         return lay
 
     def caption_sprite(self, span: ShotSpan, local: int) -> captions_mod.Sprite | None:
@@ -684,21 +682,8 @@ class Renderer:
         lay = stt.extra.get("hook")
         if lay is None:
             c = self.reel.shots[0].caption
-            style = captions_mod.load_style(c.style)
-            if c.highlight is not None:  # the caption's own highlight, as in caption_layout
-                style = replace(style, highlight=c.highlight)
-            style = captions_mod.hook_style(style)
-            lay = stt.extra["hook"] = captions_mod.layout_block(
-                c.copy_id,
-                self.deck.text(c.copy_id),
-                style,
-                self.fonts(),
-                self.reel.brand,
-                self.w,
-                self.h,
-                anchor="center",
-                safe_area=self.reel.settings.safe_area,
-            )
+            style = captions_mod.hook_style(self._caption_style(c))
+            lay = stt.extra["hook"] = self._layout(c.copy_id, self.deck.text(c.copy_id), style, "center")
         return lay
 
     def callout_layout(self, span: ShotSpan, i: int) -> tuple:
@@ -708,17 +693,7 @@ class Renderer:
         got = stt.extra.get(("callout", i))
         if got is None:
             style = captions_mod.load_style(co.style)
-            base = captions_mod.layout_block(
-                co.copy_id,
-                self.deck.text(co.copy_id),
-                style,
-                self.fonts(),
-                self.reel.brand,
-                self.w,
-                self.h,
-                anchor="center",
-                safe_area=self.reel.settings.safe_area,
-            )
+            base = self._layout(co.copy_id, self.deck.text(co.copy_id), style, "center")
             lay, _ = captions_mod.place_callout(base, co.at, self.w, self.h, self.reel.settings.safe_area)
             rgb = captions_mod.colour(style.box, self.reel.brand) or (255, 255, 255)
             got = stt.extra[("callout", i)] = (lay, rgb)
@@ -750,17 +725,7 @@ class Renderer:
         stt = self._state.setdefault(span.index, _ShotState())
         lay = stt.extra.get(("countdown", i))
         if lay is None:
-            base = captions_mod.layout_block(
-                "countdown",
-                str(values[i]),
-                captions_mod.load_style(cd.style),
-                self.fonts(),
-                self.reel.brand,
-                self.w,
-                self.h,
-                anchor="center",
-                safe_area=self.reel.settings.safe_area,
-            )
+            base = self._layout("countdown", str(values[i]), captions_mod.load_style(cd.style), "center")
             lay, _ = captions_mod.place_callout(base, cd.at, self.w, self.h, self.reel.settings.safe_area)
             stt.extra[("countdown", i)] = lay
         spr = captions_mod.render_caption(lay, "none", 0.0)
