@@ -4,6 +4,7 @@
     python promo/looks.py $DAY my_look --still     # four small frames in one picture: LOOK at it, fix, repeat
     python promo/looks.py $DAY my_look             # assets/look-my_look.mp4, 1080x1920, 4 beats long
     python promo/looks.py $DAY my_look --beats 8   # slower or longer motion; --seed N for another variation
+    python promo/looks.py $DAY my_look --style papercraft  # a style pack: its palette and post passes
     python promo/looks.py $DAY my_look --relief 0.6  # gives the flat shapes volume (the relief pass, 0 to 1)
 
 A look is a fragment shader with `vec4 effect(vec2 p)` (docs/loops.md, "Shader contract"). The day's own looks are
@@ -45,11 +46,19 @@ def find(day: Path, name: str) -> tuple[Path, bool]:
     raise LookError(f"no look {name!r}: write {own}, or use one of {', '.join(bundled())}")
 
 
-def recipe(shader: Path, bpm: float, beats: int, seed: int, size: tuple[int, int] = SIZE, relief: float = 0.0) -> dict:
+def recipe(
+    shader: Path,
+    bpm: float,
+    beats: int,
+    seed: int,
+    size: tuple[int, int] = SIZE,
+    relief: float = 0.0,
+    style: str = "",
+) -> dict:
     post = [{"name": "grain", "amount": 0.02}]
     if relief:  # volume from brightness, no depth model needed (funkbox/gl/post/relief.frag)
         post.insert(0, {"name": "relief", "strength": float(relief)})
-    return {
+    doc = {
         "version": 2,
         "settings": {
             "width": size[0],
@@ -63,6 +72,16 @@ def recipe(shader: Path, bpm: float, beats: int, seed: int, size: tuple[int, int
         "layers": [{"type": "shader", "shader": str(shader)}],
         "post": post,
     }
+    if style:  # the pack replaces palette and post; --relief still applies on top
+        if str(ROOT) not in sys.path:  # run as `python promo/looks.py`, only promo/ is on the path
+            sys.path.insert(0, str(ROOT))
+        from funkbox.gl.recipe import Recipe2
+        from funkbox.loops.styles import apply_style
+
+        styled = apply_style(Recipe2.from_dict(doc), style).to_dict()
+        doc["palette"] = styled["palette"]
+        doc["post"] = post[:-1] + styled["post"]  # keep relief (first), drop the default grain
+    return doc
 
 
 def _funkbox(day: Path, *args: str) -> None:
@@ -86,12 +105,14 @@ def _write_recipe(day: Path, name: str, doc: dict) -> Path:
     return out
 
 
-def still(day: Path, name: str, bpm: float, beats: int = 4, seed: int = 7, relief: float = 0.0) -> Path:
+def still(
+    day: Path, name: str, bpm: float, beats: int = 4, seed: int = 7, relief: float = 0.0, style: str = ""
+) -> Path:
     """Four moments of the look side by side (assets/look-NAME.png): cheap enough to redo after every edit."""
     from PIL import Image
 
     shader, _ = find(day, name)
-    rec = _write_recipe(day, name, recipe(shader, bpm, beats, seed, (360, 640), relief))
+    rec = _write_recipe(day, name, recipe(shader, bpm, beats, seed, (360, 640), relief, style))
     sheet = Image.new("RGB", (360 * len(STILL_TIMES), 640))
     for i, t in enumerate(STILL_TIMES):
         f = rec.with_name(f"_{name}-still{i}.png")
@@ -105,11 +126,18 @@ def still(day: Path, name: str, bpm: float, beats: int = 4, seed: int = 7, relie
 
 
 def render(
-    day: Path, name: str, bpm: float, beats: int = 4, seed: int = 7, size: tuple[int, int] = SIZE, relief: float = 0.0
+    day: Path,
+    name: str,
+    bpm: float,
+    beats: int = 4,
+    seed: int = 7,
+    size: tuple[int, int] = SIZE,
+    relief: float = 0.0,
+    style: str = "",
 ) -> dict:
     """Render assets/look-NAME.mp4 and return its assets.json entry."""
     shader, own = find(day, name)
-    rec = _write_recipe(day, name, recipe(shader, bpm, beats, seed, size, relief))
+    rec = _write_recipe(day, name, recipe(shader, bpm, beats, seed, size, relief, style))
     a = day / "assets"
     _funkbox(day, "loop", "render", "--recipe", str(rec), "--no-png", "--name", f"look-{name}", "--out-dir", str(a))
     side = json.loads((a / f"look-{name}.json").read_text(encoding="utf-8"))
@@ -122,7 +150,8 @@ def render(
         "kind": "video",
         "path": f"assets/look-{name}.mp4",
         "note": f"shader loop, {who}, {beats} beats at {bpm:g} BPM, seed {seed}, seam checked"
-        + (f", relief {relief:g}" if relief else ""),
+        + (f", relief {relief:g}" if relief else "")
+        + (f", style {style}" if style else ""),
         "seconds": side["settings"]["seconds"],
         "look": name,
         "new": own,
@@ -144,13 +173,14 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--still", action="store_true", help="four small frames in one PNG instead of the loop")
     ap.add_argument("--relief", type=float, default=0.0, help="0 to 1: gives flat shapes volume (default off)")
+    ap.add_argument("--style", default="", help="a style pack (templates/styles): papercraft, print, tape, gloss")
     x = ap.parse_args()
     d = Path(x.day).resolve()
     try:
         if x.still:
-            print(still(d, x.name, day_bpm(d), x.beats, x.seed, x.relief))
+            print(still(d, x.name, day_bpm(d), x.beats, x.seed, x.relief, x.style))
         else:
-            got = render(d, x.name, day_bpm(d), x.beats, x.seed, relief=x.relief)
+            got = render(d, x.name, day_bpm(d), x.beats, x.seed, relief=x.relief, style=x.style)
             register(d, got)
             print(json.dumps(got, indent=2))
     except LookError as e:

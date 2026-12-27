@@ -403,7 +403,7 @@
     },
     {
       "area": "loop",
-      "description": "Render one frame of a recipe at loop position t (0..1). Recipe: {\"settings\"?, \"palette\"?\n{\"name\",\"cycles\"}, \"layers\": [...], \"post\"?, \"text\"?} - see loop_list. Give a named look instead of a recipe\nto preview one of the looks. Fast; iterate here.",
+      "description": "Render one frame of a recipe at loop position t (0..1). Recipe: {\"settings\"?, \"palette\"?\n{\"name\",\"cycles\"}, \"layers\": [...], \"post\"?, \"text\"?} - see loop_list. Give a named look instead of a recipe\nto preview one of the looks. `style` puts a style pack (palette + post passes) over it. Fast; iterate here.",
       "input_schema": {
         "properties": {
           "look": {
@@ -539,6 +539,7 @@
                             "toxic",
                             "candy",
                             "ice",
+                            "paper",
                             "mono",
                             "chrome",
                             "gold",
@@ -571,6 +572,7 @@
                           "toxic",
                           "candy",
                           "ice",
+                          "paper",
                           "mono",
                           "chrome",
                           "gold",
@@ -595,6 +597,23 @@
             "default": 448,
             "type": "integer"
           },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gloss",
+                  "papercraft",
+                  "print",
+                  "tape"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "t": {
             "default": 0.25,
             "type": "number"
@@ -606,7 +625,7 @@
     },
     {
       "area": "loop",
-      "description": "Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if\ngif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.\nLimits: <=1080px per side, <=20 s, <=60 fps. Runs the loop check first and refuses a broken loop.\nWith settings.audio (a whole track) the check is skipped and the result says \"loop check skipped\".\naudio_loop=true makes a loop that reacts to the music and still loops: it cuts a 3-8 s section of whole bars\nfrom settings.audio (saved as <name>.loop.wav, crossfaded where it wraps), sets the loop's length to it and\nkeeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its\nlength; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.\npreview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets \"-preview\" and the\nJSON says \"preview\": true. The loop check still runs. It is never the final render, and needs no audio.\nwebm=true also writes a VP9 .webm and apng=true a looping, silent .apng. blur=N (1-16) averages N sub-frames per\nframe for motion blur (N times slower; the loop still wraps seamlessly); 1 is off.",
+      "description": "Render a seamless loop (MP4 + PNG poster + JSON sidecar that fully reproduces it; GIF only if\ngif=True, since it is ~10x slower than the mp4 on busy loops). Give a recipe, or a named look instead.\nLimits: <=1080px per side, <=20 s, <=60 fps. Runs the loop check first and refuses a broken loop.\nWith settings.audio (a whole track) the check is skipped and the result says \"loop check skipped\".\naudio_loop=true makes a loop that reacts to the music and still loops: it cuts a 3-8 s section of whole bars\nfrom settings.audio (saved as <name>.loop.wav, crossfaded where it wraps), sets the loop's length to it and\nkeeps the loop check on. audio_start (seconds) starts the section at the nearest beat and audio_bars sets its\nlength; without them the section whose two ends sound most alike is chosen. audio_meter is beats per bar.\npreview=true renders a moving preview instead: 2 s, short side 448 px, 12 fps, the name gets \"-preview\" and the\nJSON says \"preview\": true. The loop check still runs. It is never the final render, and needs no audio.\nwebm=true also writes a VP9 .webm and apng=true a looping, silent .apng. blur=N (1-16) averages N sub-frames per\nframe for motion blur (N times slower; the loop still wraps seamlessly); 1 is off.\nstyle puts a style pack (see loop_list) over the recipe or look: its palette and post passes replace theirs.",
       "input_schema": {
         "properties": {
           "apng": {
@@ -792,6 +811,7 @@
                             "toxic",
                             "candy",
                             "ice",
+                            "paper",
                             "mono",
                             "chrome",
                             "gold",
@@ -824,6 +844,7 @@
                           "toxic",
                           "candy",
                           "ice",
+                          "paper",
                           "mono",
                           "chrome",
                           "gold",
@@ -844,6 +865,23 @@
             ],
             "default": null
           },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gloss",
+                  "papercraft",
+                  "print",
+                  "tape"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "webm": {
             "default": false,
             "type": "boolean"
@@ -855,7 +893,7 @@
     },
     {
       "area": "loop",
-      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. With `palettes` (\"ice,gold,sunset\" or \"all\") the grid\nis one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway\nbefore rendering. Returns the PNG and its saved path.",
+      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. With `palettes` (\"ice,gold,sunset\" or \"all\") the grid\nis one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway\nbefore rendering. `style` puts a style pack over every tile (`palettes` then recolours it). Returns the PNG and\nits saved path.",
       "input_schema": {
         "properties": {
           "look": {
@@ -1002,6 +1040,7 @@
                             "toxic",
                             "candy",
                             "ice",
+                            "paper",
                             "mono",
                             "chrome",
                             "gold",
@@ -1034,6 +1073,7 @@
                           "toxic",
                           "candy",
                           "ice",
+                          "paper",
                           "mono",
                           "chrome",
                           "gold",
@@ -1057,6 +1097,23 @@
           "seeds": {
             "default": "1-6",
             "type": "string"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gloss",
+                  "papercraft",
+                  "print",
+                  "tape"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "type": "object"
@@ -1065,7 +1122,7 @@
     },
     {
       "area": "loop",
-      "description": "One frame of a recipe (JSON object or .json path), a named look, or a shader (.frag path or GLSL source with\n`vec4 effect(vec2 p)`) at time t (0..1 of the loop), as a PNG poster background in <out>/stills/.\n``preset`` is the canvas size (square, story, landscape ...), not the look.",
+      "description": "One frame of a recipe (JSON object or .json path), a named look, or a shader (.frag path or GLSL source with\n`vec4 effect(vec2 p)`) at time t (0..1 of the loop), as a PNG poster background in <out>/stills/.\n``preset`` is the canvas size (square, story, landscape ...), not the look. ``style`` puts a style pack over a\nlook or a recipe object.",
       "input_schema": {
         "properties": {
           "look": {
@@ -1224,6 +1281,7 @@
                             "toxic",
                             "candy",
                             "ice",
+                            "paper",
                             "mono",
                             "chrome",
                             "gold",
@@ -1256,6 +1314,7 @@
                           "toxic",
                           "candy",
                           "ice",
+                          "paper",
                           "mono",
                           "chrome",
                           "gold",
@@ -1269,6 +1328,23 @@
                   }
                 },
                 "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gloss",
+                  "papercraft",
+                  "print",
+                  "tape"
+                ],
+                "type": "string"
               },
               {
                 "type": "null"

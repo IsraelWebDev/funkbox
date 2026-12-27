@@ -17,6 +17,7 @@ from pydantic import Field
 
 from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, V1_EFFECTS
 from funkbox.loops.presets import LOOKS
+from funkbox.loops.styles import list_styles as list_style_packs
 from funkbox.reel.autoreel import PACE_SECONDS
 from funkbox.reel.captions import list_styles
 from funkbox.stills.schema import PRESETS as STILL_SIZES
@@ -24,6 +25,8 @@ from funkbox.studio.sdcore import ASPECTS
 
 #: a named loop look (loop list): effect, palette and the rest of its recipe
 LookName = Literal[tuple(LOOKS)]  # type: ignore[valid-type]
+#: a style pack (templates/styles): palette and post passes over any look or recipe
+StyleName = Literal[tuple(list_style_packs())]  # type: ignore[valid-type]
 #: a canvas size for a still (square, story, landscape ...)
 StillSize = Literal[tuple(STILL_SIZES)]  # type: ignore[valid-type]
 #: an image aspect for FastSD

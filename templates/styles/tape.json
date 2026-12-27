@@ -1,0 +1,9 @@
+{
+  "description": "Home video tape: line wobble, colour bleed, tracking band and scan lines.",
+  "palette": "vapor",
+  "post": [
+    {"name": "vhs"},
+    {"name": "scanlines", "strength": 0.18},
+    {"name": "grain", "amount": 0.04}
+  ]
+}

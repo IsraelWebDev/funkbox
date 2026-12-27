@@ -89,7 +89,7 @@ def random_look(seed: int) -> dict:
     return {
         **LOOK_DEFAULTS,
         "effect": str(r.choice(sorted(V1_EFFECTS))),
-        "palette": str(r.choice([p for p in sorted(PALETTES) if p != "mono"])),
+        "palette": str(r.choice([p for p in sorted(PALETTES) if p not in ("mono", "paper")])),
         "cycles": int(r.integers(1, 3)),
         "spin": int(r.choice([0, 0, 1, -1])),
         "zoom": float(r.choice([0.0, 0.15])),
