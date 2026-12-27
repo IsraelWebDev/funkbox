@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import numbers
 
 import numpy as np
@@ -152,7 +151,3 @@ def compose_product(photo: bytes, cutout_png: bytes, params=None) -> tuple[bytes
         "size": [int(W), int(H)],
     }
     return png, sidecar
-
-
-def sidecar_json(sidecar: dict) -> str:
-    return json.dumps(sidecar, indent=2, sort_keys=True)

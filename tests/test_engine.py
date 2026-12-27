@@ -11,13 +11,6 @@ def recipe(*layers, size=64, **kw):
     return Recipe2(settings=Settings2(width=size, height=size, fps=10, seconds=1.0, seed=3), layers=list(layers), **kw)
 
 
-@pytest.fixture()
-def eng(gl):
-    e = Engine(64, 64, gl)
-    yield e
-    e.release()
-
-
 def test_shape_dtype_contiguous(eng):
     arr = eng.render(recipe(Layer(source="vec4 effect(vec2 p){ return vec4(p*0.5+0.5, 0.2, 1.0); }")), 0)
     assert arr.shape == (64, 64, 3) and arr.dtype == np.uint8

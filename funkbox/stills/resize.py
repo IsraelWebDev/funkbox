@@ -27,7 +27,6 @@ from .text import TEXT_SIZE
 from .variations import VaryError, set_path
 from .vpath import transform_d
 
-RULES = schema.RESIZE_RULES
 FILL_TYPES = {"solid", "gradient", "shader", "border", "image"}
 MAX_SIZES = 12
 

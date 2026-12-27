@@ -14,13 +14,6 @@ from funkbox.video import cutfind
 BENCH_TOL = 0.04  # seconds: the +-40 ms the plan asks for, measured against known gap edges
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def w(text, start, end):
     return {"text": text, "start": start, "end": end, "prob": 0.9}
 

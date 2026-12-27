@@ -29,13 +29,6 @@ def _has_cascade() -> bool:
 needs_cascade = pytest.mark.skipif(not _has_cascade(), reason="OpenCV 4.x with its face cascade is not installed")
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def _face_over_the_bottom_of_every_frame(rgb):
     h, w = rgb.shape[:2]
     return [(0.0, 0.6 * h, float(w), float(h))]

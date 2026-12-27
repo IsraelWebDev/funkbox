@@ -5,13 +5,6 @@ import synth
 from funkbox.reel import brand, ingest, project as P
 
 
-@pytest.fixture
-def penv(work, monkeypatch):
-    monkeypatch.setenv("FUNK_PROJECTS", str(work / "projects"))
-    monkeypatch.setenv("FUNK_INBOX", str(work / "inbox"))
-    return work
-
-
 def make(penv, label=synth.LABEL_RED, body=(60, 66, 78), name="demo"):
     P.new_project(name)
     synth.bottle(label=label, body=body).save(P.inbox_dir() / "product.png")
