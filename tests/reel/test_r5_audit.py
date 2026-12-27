@@ -2,7 +2,7 @@ import json
 
 
 from conftest import make_plain_reel
-from funkbox.reel import render
+from funkbox.reel import render, textaudit
 
 
 def small_reel(demo, dur=2.5):
@@ -54,9 +54,8 @@ def test_audit_catches_text_that_differs_from_the_deck(demo, gl, work, monkeypat
         cid = plan.reel.shots[2].caption.copy_id
         from dataclasses import replace
 
-        stt = r._state[span.index]
-        lay = stt.extra["caption"]
-        stt.extra["caption"] = replace(
+        lay = r._cache[(span.index, "caption")]
+        r._cache[(span.index, "caption")] = replace(
             lay,
             text=lay.text.replace("GLOWMOP", "GLOW MOP"),
             lines=[(s, min(e, len(lay.text.replace("GLOWMOP", "GLOW MOP")))) for s, e in lay.lines],
@@ -91,7 +90,9 @@ def test_audited_render_writes_srt_captions_with_the_exact_text(demo, gl, work, 
     for i, (b, e) in enumerate(zip(blocks, caps), start=1):
         num, times, *text = b.split("\n")
         assert num == str(i)
-        assert times == f"{render._srt_time(e['first_frame'] / 10)} --> {render._srt_time((e['last_frame'] + 1) / 10)}"
+        assert (
+            times == f"{textaudit.srt_time(e['first_frame'] / 10)} --> {textaudit.srt_time((e['last_frame'] + 1) / 10)}"
+        )
         assert "\n".join(text).encode("utf-8") == e["text"].encode("utf-8")
 
 
@@ -102,7 +103,7 @@ def test_srt_times_and_cue_order():
         {"kind": "voiceover", "slot": "voiceover", "first_frame": 0, "last_frame": 20, "text": "spoken"},
         {"kind": "endcard", "slot": "headline", "first_frame": 90, "last_frame": 120, "text": "end"},
     ]
-    assert render.captions_srt(entries, 30) == (
+    assert textaudit.captions_srt(entries, 30) == (
         "1\n00:00:00,000 --> 00:00:01,000\nOne\n\n2\n00:00:01,500 --> 00:00:03,000\nTwo\nlines\n"
     )
-    assert render._srt_time(3725.25) == "01:02:05,250"
+    assert textaudit.srt_time(3725.25) == "01:02:05,250"
