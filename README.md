@@ -179,7 +179,7 @@ plus `ruff check .` and `ruff format --check .`.
 - [docs/migration-v4.md](docs/migration-v4.md): old scripts and tool names to the new ones
 - [AGENTS.md](AGENTS.md): installation for agents and humans
 - [promo/](promo/README.md): how funkbox promotes itself with a daily Short made by funkbox
-- [docs/history/](docs/history/): release notes ([4.4](docs/history/RELEASE-v4.4.md), [4.2](docs/history/RELEASE-v4.2.md)), plans and build reports
+- [docs/history/](docs/history/): release notes ([4.6](docs/history/RELEASE-v4.6.md), [4.5](docs/history/RELEASE-v4.5.md), [4.4](docs/history/RELEASE-v4.4.md), [4.2](docs/history/RELEASE-v4.2.md)), plans and build reports
 - [PRIVACY.md](PRIVACY.md): what funkbox reads, writes and sends (nothing)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licences of everything funkbox uses or downloads
 
