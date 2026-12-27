@@ -52,7 +52,7 @@ def test_label_pixels_survive_compositing_exactly(demo, gl):
         fr = r.still("p", 0.0)
         span = r.span_for_shot("p")
         pc = r.product(span)
-        pl = pc.place(r.camera_for(span, 0))
+        pl = pc.place(r.sources.camera_for(span, 0))
         assert (pl.w, pl.h) == (300, 700) and pl.scale == pytest.approx(1.0)
         src = np.asarray(Image.open(demo / "inputs/brand/bottle.png").convert("RGBA"))
         x0, y0, x1, y1 = pl.box
@@ -94,7 +94,7 @@ def test_demo123_text_is_read_back_by_template_matching(demo, gl):
     r = renderer(demo, single_shot_reel(demo))
     try:
         fr = r.still("p", 0.0)
-        pl = r.product(r.span_for_shot("p")).place(r.camera_for(r.span_for_shot("p"), 0))
+        pl = r.product(r.span_for_shot("p")).place(r.sources.camera_for(r.span_for_shot("p"), 0))
         src = np.asarray(Image.open(demo / "inputs/brand/bottle.png").convert("RGBA"))
         ty0, ty1, tx0, tx1 = 430, 500, 30, 270  # the DEMO-123 line
         tmpl = gray(src[ty0:ty1, tx0:tx1])
@@ -111,7 +111,7 @@ def test_scaled_product_keeps_label_and_text(demo, gl):
         fr = r.still("p", 0.0)
         span = r.span_for_shot("p")
         pc = r.product(span)
-        pl = pc.place(r.camera_for(span, 0))
+        pl = pc.place(r.sources.camera_for(span, 0))
         assert (pl.w, pl.h) == (150, 350)
         src = Image.open(demo / "inputs/brand/bottle.png").convert("RGBA")
         exp = np.asarray(src.resize((150, 350), Image.LANCZOS))
@@ -132,7 +132,7 @@ def test_match_color_zero_is_pixel_identical(demo, gl):
     r = renderer(demo, single_shot_reel(demo, {"match_color": 0.0, "shadow": 0.0}))
     try:
         fr = r.still("p", 0.0)
-        pl = r.product(r.span_for_shot("p")).place(r.camera_for(r.span_for_shot("p"), 0))
+        pl = r.product(r.span_for_shot("p")).place(r.sources.camera_for(r.span_for_shot("p"), 0))
         src = np.asarray(Image.open(demo / "inputs/brand/bottle.png").convert("RGBA"))
         region = fr[pl.y0 : pl.y0 + pl.h, pl.x0 : pl.x0 + pl.w]
         opaque = src[..., 3] == 255
@@ -146,7 +146,9 @@ def test_contact_shadow_darkens_floor_under_the_product(demo, gl):
     without = renderer(demo, single_shot_reel(demo, {"shadow": 0.0, "match_color": 0.0}))
     try:
         a, b = with_sh.still("p", 0.0), without.still("p", 0.0)
-        pl = with_sh.product(with_sh.span_for_shot("p")).place(with_sh.camera_for(with_sh.span_for_shot("p"), 0))
+        pl = with_sh.product(with_sh.span_for_shot("p")).place(
+            with_sh.sources.camera_for(with_sh.span_for_shot("p"), 0)
+        )
         base_y = pl.y0 + pl.h
         band = (slice(base_y - 12, base_y + 12), slice(pl.x0 - 40, pl.x0 + pl.w + 40))
         assert a[band].mean() < b[band].mean() - 2
@@ -164,8 +166,8 @@ def test_product_is_depth_locked_to_the_camera(demo, gl):
         span = r.span_for_shot("p")
         r.still("p", 0.0)
         pc = r.product(span)
-        p0 = pc.place(r.camera_for(span, 0))
-        p9 = pc.place(r.camera_for(span, span.end_frame - span.start_frame - 1))
+        p0 = pc.place(r.sources.camera_for(span, 0))
+        p9 = pc.place(r.sources.camera_for(span, span.end_frame - span.start_frame - 1))
         assert p9.h > p0.h  # grows with the zoom
         assert p9.x0 + p9.w // 2 != p0.x0 + p0.w // 2 or p9.w != p0.w  # and moves with the pan
     finally:

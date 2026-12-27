@@ -23,7 +23,8 @@ from pathlib import Path
 from funkbox.config import resolve_path
 
 from . import framing
-from .render import _srt_time, prepare
+from .render import prepare
+from .textaudit import srt_time
 
 #: frames between two transform keyframes of a push-in (plus one on the piece's last frame); the editor interpolates
 #: linearly between them, so an eased push-in stays within a fraction of a pixel of the render at this spacing
@@ -272,7 +273,7 @@ def export_timeline(src, base_dir=None, fmt: str | None = None) -> TimelineExpor
         ]
     )
     srt = "\n".join(
-        f"{i}\n{_srt_time(a / fps)} --> {_srt_time(b / fps)}\n{text}\n" for i, (a, b, text) in enumerate(cues, 1)
+        f"{i}\n{srt_time(a / fps)} --> {srt_time(b / fps)}\n{text}\n" for i, (a, b, text) in enumerate(cues, 1)
     )
     return TimelineExport(xml, srt, notes, total / fps, clips)
 

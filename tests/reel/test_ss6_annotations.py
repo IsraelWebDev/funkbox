@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from conftest import make_plain_reel
-from funkbox.reel import render
+from funkbox.reel import annotate, render
 from funkbox.reel import schema as S
 from funkbox.reel.validate import validate
 
@@ -96,22 +96,22 @@ def test_a_bad_annotation_is_a_reel_error_at_its_path(bad, path):
 
 def test_progress_rises_from_0_to_1_and_never_falls():
     ts = [i / 100 for i in range(0, 300)]
-    ps = [render._progress(t, 0.5, True) for t in ts]
+    ps = [annotate.progress(t, 0.5, True) for t in ts]
     assert ps == sorted(ps)
-    assert render._progress(0.5, 0.5, True) == 0.0
-    assert render._progress(0.5 + render.ANNOTATION_DRAW_S, 0.5, True) == 1.0
+    assert annotate.progress(0.5, 0.5, True) == 0.0
+    assert annotate.progress(0.5 + annotate.ANNOTATION_DRAW_S, 0.5, True) == 1.0
 
 
 def test_a_shape_without_draw_on_is_whole_from_its_start():
-    assert render._progress(0.49, 0.5, False) == 0.0
-    assert render._progress(0.5, 0.5, False) == 1.0
+    assert annotate.progress(0.49, 0.5, False) == 0.0
+    assert annotate.progress(0.5, 0.5, False) == 1.0
 
 
 def test_partial_cuts_a_polyline_by_length():
     poly = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]  # 20 px long
-    assert render._partial(poly, 0.25) == [(0.0, 0.0), (5.0, 0.0)]
-    assert render._partial(poly, 0.75) == [(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]
-    assert render._partial(poly, 1.0) == poly
+    assert annotate.partial(poly, 0.25) == [(0.0, 0.0), (5.0, 0.0)]
+    assert annotate.partial(poly, 0.75) == [(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]
+    assert annotate.partial(poly, 1.0) == poly
 
 
 # --- validation --------------------------------------------------------------
@@ -172,7 +172,7 @@ def test_the_dashes_only_grow_as_the_line_is_drawn():
     poly = [(10.0, 50.0), (60.0, 52.0), (120.0, 40.0), (200.0, 60.0)]
     prev = []
     for k in range(0, 1001):
-        pieces = render._dash_pieces(poly, W, k / 1000)
+        pieces = annotate.dash_pieces(poly, W, k / 1000)
         assert pieces[: len(prev)] == prev, f"a dash moved or vanished at progress {k / 1000}"
         prev = pieces
     assert len(prev) > 0

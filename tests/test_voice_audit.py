@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from funkbox.reel import audio, render
+from funkbox.reel import audio, textaudit
 from funkbox.reel.copydeck import parse_copy
 
 
@@ -34,7 +34,7 @@ def audit(tmp_path, deck, spans, voiceover=True):
         end_card=None,
     )
     plan = SimpleNamespace(deck=deck, spans=spans, reel=reel)
-    out = render._audit_json(SimpleNamespace(audit_report=lambda: []), plan, "t", tmp_path)
+    out = textaudit.write(SimpleNamespace(audit_report=lambda: []), plan, "t", tmp_path)
     return json.loads(Path(out["path"]).read_text(encoding="utf-8"))
 
 
