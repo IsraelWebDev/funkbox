@@ -22,9 +22,7 @@ Exit codes: 0 ok, 1 validation/compile failure (message on stderr), 2 bad usage.
 from __future__ import annotations
 
 import argparse
-import copy
 import glob
-import math
 import sys
 from pathlib import Path
 
@@ -136,15 +134,24 @@ def cmd_check(args) -> int:
 # --------------------------------------------------------------------------- #
 # write-shader
 # --------------------------------------------------------------------------- #
-def _loops(source: str) -> bool:
-    """Run the loop check on a one-layer recipe of this shader and print the verdict."""
-    from funkbox.gl.loopcheck import validate_loop
-    from funkbox.gl.recipe import Layer, Recipe2, Settings2
+def _compile_and_check(source: str, name: str, *, loop: bool, where, no_loop: str) -> bool:
+    """Compile and loop-check a shader, print the verdict, and say whether it may be saved. ``where`` turns the line
+    number of a compile error into its place; ``no_loop`` is the message for one that does not loop."""
+    from funkbox.gl.context import create_context
+    from funkbox.loops import core
 
-    settings = Settings2(width=160, height=160, seed=1)
-    rep = validate_loop(Recipe2(settings=settings, palette="vapor", layers=[Layer(source=source)]), size=160)
-    print(f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason}")
-    return rep.ok
+    res = core.check_shader(source, name, create_context(), loop=loop)
+    for e in res.errors:
+        _err(f"{where(e['line'] or '?')}: {e['message']}")
+    if res.errors:
+        _err("not saved")
+    elif res.report is not None:
+        print(core.loop_line(res.report))
+        if res.static:
+            _err(f"warning: {core.STATIC_HINT}")
+        elif not res.ok:
+            _err(no_loop)
+    return res.ok
 
 
 def cmd_write_shader(args) -> int:
@@ -159,29 +166,22 @@ def cmd_write_shader(args) -> int:
         return 0
     if not args.name or not args.file:
         raise UsageError("give NAME and --file SOURCE.frag (or --ports)")
-    from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource
+    from funkbox.loops import core
 
-    if not SHADER_NAME_RE.match(args.name):
-        raise UsageError(f"bad shader name {args.name!r}: use 1-40 chars of a-z 0-9 _ - (no paths, no dots)")
+    try:
+        dest = core.shader_file(_shaders_dir(), args.name)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
     source = Path(args.file).read_text(encoding="utf-8-sig")
-    from funkbox.gl.context import create_context
-
-    src = ShaderSource(source, name=args.name)
-    res = src.compile(create_context())
-    if not res.ok:
-        for e in res.errors:
-            _err(f"{args.file}:{e['line'] or '?'}: {e['message']}")
-        _err("not saved")
+    if not _compile_and_check(
+        source,
+        args.name,
+        loop=not args.no_check,
+        where=lambda line: f"{args.file}:{line}",
+        no_loop="not saved: it does not loop (animate with iPhase * integer, or loopNoise); --no-check saves anyway",
+    ):
         return 1
-    if not args.no_check and not src.no_loopcheck:
-        if not _loops(source):
-            _err("not saved: it does not loop (animate with iPhase * integer, or loopNoise); --no-check saves anyway")
-            return 1
-    dest = _shaders_dir() / f"{args.name}.frag"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    existed = dest.exists()
-    dest.write_text(source, encoding="utf-8", newline="\n")
-    print(f"{'overwrote' if existed else 'saved'} {dest}")
+    print(f"{'overwrote' if core.save_shader(dest, source) else 'saved'} {dest}")
     return 0
 
 
@@ -202,8 +202,8 @@ def _study_root(src: Path) -> Path | None:
 def cmd_import_glsl(args) -> int:
     import re
 
-    from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource
-    from funkbox.loops import glsl_import
+    from funkbox.gl.shader import SHADER_NAME_RE
+    from funkbox.loops import core, glsl_import
 
     src = Path(args.src)
     if not src.is_file():
@@ -231,18 +231,14 @@ def cmd_import_glsl(args) -> int:
     for n in imp.notes:
         print(f"  {n}")
     source = imp.text
-    from funkbox.gl.context import create_context
-
-    res = ShaderSource(source, name=name).compile(create_context())
-    if not res.ok:
-        for e in res.errors:
-            _err(f"{src} (rewritten): line {e['line'] or '?'}: {e['message']}")
-        _err("not saved")
+    if not _compile_and_check(
+        source,
+        name,
+        loop=not args.no_check,
+        where=lambda line: f"{src} (rewritten): line {line}",
+        no_loop="not saved: it does not loop over one period; check --period against the study's own cycle",
+    ):
         return 1
-    if not args.no_check:
-        if not _loops(source):
-            _err("not saved: it does not loop over one period; check --period against the study's own cycle")
-            return 1
     d = _shaders_dir()
     lic = d / "licenses" / root.name
     lic.mkdir(parents=True, exist_ok=True)
@@ -252,7 +248,7 @@ def cmd_import_glsl(args) -> int:
                 (root / f).read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
             )
     dest = d / f"{name}.frag"
-    dest.write_text(source, encoding="utf-8", newline="\n")
+    core.save_shader(dest, source)
     print(f"saved {dest}  (licence and notices: {lic})")
     return 0
 
@@ -284,13 +280,6 @@ def _parse_post(items: list[str] | None):
     return out
 
 
-def _scale(w: int, h: int, size: int) -> tuple[int, int]:
-    """Longest side = size, aspect preserved."""
-    if w >= h:
-        return size, max(2, round(size * h / w))
-    return max(2, round(size * w / h)), size
-
-
 #: --set keys a style replaces (its palette and post passes), so setting them as well would be silently lost
 _STYLED_KEYS = ("palette", "posterize", "halftone", "chroma", "scanlines", "vignette", "grain")
 
@@ -314,7 +303,7 @@ def _build_recipe(args, *, finish: bool = True):
     """The recipe the source args describe. ``finish=False`` leaves style/palette/post to the caller, for commands
     that change the render size afterwards (a style's pixel sizes follow the size)."""
     from funkbox.gl.recipe import Layer, Recipe2, Settings2, TextSpec, load_recipe
-    from funkbox.loops import presets
+    from funkbox.loops import core, presets
 
     if args.recipe and args.shader:
         raise UsageError("use --recipe or --shader, not both")
@@ -338,15 +327,13 @@ def _build_recipe(args, *, finish: bool = True):
         rec.base_dir = str(Path.cwd())
         label = sp.stem
     else:
-        d = presets.look(args.preset, seed, args.text or "", args.set, random=args.random)
-        rec = presets.look_recipe(d)
-        rec.settings = Settings2(seed=seed)
+        rec = presets.preset_recipe(args.preset, seed, args.text or "", args.set, random=args.random)
         label = "random" if args.random else args.preset
     st = rec.settings
     if args.seed is not None:
         st.seed = args.seed
     if args.size:
-        st.width, st.height = _scale(st.width, st.height, args.size)
+        st.width, st.height = core.fit_side(st.width, st.height, args.size)
     for k in ("width", "height", "fps", "seconds"):
         if getattr(args, k, None):
             setattr(st, k, getattr(args, k))
@@ -399,59 +386,30 @@ def cmd_still(args) -> int:
 
 
 def cmd_sheet(args) -> int:
-    from PIL import Image, ImageDraw
-
     from funkbox.gl.engine import Engine
-    from funkbox.gl.recipe import resample_params
-    from funkbox.loops.presets import parse_seeds
-    from funkbox.media import font
+    from funkbox.loops import core, presets
 
     rec, label = _build_recipe(args, finish=False)
-    seeds = parse_seeds(args.seeds)
-    pals: list[str] = []
-    if args.palettes:  # one look and one seed, a tile per palette
-        from funkbox.loops.presets import parse_palettes
-
-        try:
-            pals = parse_palettes(args.palettes)
-        except ValueError as e:
-            raise UsageError(str(e)) from None
-        seeds = [args.seed if args.seed is not None else seeds[0]] * len(pals)
-    st = rec.settings
-    tw, th = _scale(st.width, st.height, min(max(st.width, st.height), args.tile))
-    out = Path(args.out) if args.out else _default_out() / f"{label}-sheet.png"
-    eng = Engine(tw, th)
-    tiles = []
     try:
-        for k, s in enumerate(seeds):
-            r = copy.deepcopy(rec)
-            if args.random and not pals and not (args.recipe or args.shader):  # a whole new look per seed
-                from funkbox.loops import presets
+        seeds, pals = core.sheet_tiles(args.seeds, args.palettes, args.seed)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    st = rec.settings
+    tw, th = core.fit_side(st.width, st.height, min(max(st.width, st.height), args.tile))
 
-                r = presets.preset_recipe(seed=s, text=args.text or "", random=True, width=tw, height=th)
-            r = _finish(r, args, (tw, th))
-            if pals:
-                r.palette = pals[k]
-            r.settings.seed = s
-            if not args.keep_params:  # resample params per seed
-                resample_params(r)
-            im = Image.fromarray(eng.render_at_t(r, args.t))
-            ImageDraw.Draw(im).text(
-                (8, 6),
-                f"{pals[k]} (seed {s})" if pals else f"seed {s}",
-                font=font(max(12, eng.h // 18)),
-                fill="#ffffff",
-                stroke_width=2,
-                stroke_fill="#000000",
-            )
-            tiles.append(im)
+    def rolled(seed: int):
+        """A whole new look per seed (--random)."""
+        r = presets.preset_recipe(seed=seed, text=args.text or "", random=True, width=tw, height=th)
+        return _finish(r, args, (tw, th))
+
+    whole_looks = args.random and not pals and not (args.recipe or args.shader)
+    recipe = rolled if whole_looks else _finish(rec, args, (tw, th))
+    eng = Engine(tw, th)
+    try:
+        sheet = core.draw_sheet(eng, recipe, seeds, pals, t=args.t, cols=args.cols, keep_params=args.keep_params)
     finally:
         eng.release()
-    cols = max(1, min(args.cols, len(tiles)))
-    rows = math.ceil(len(tiles) / cols)
-    sheet = Image.new("RGB", (cols * eng.w, rows * eng.h), "#000")
-    for k, im in enumerate(tiles):
-        sheet.paste(im, ((k % cols) * eng.w, (k // cols) * eng.h))
+    out = Path(args.out) if args.out else _default_out() / f"{label}-sheet.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out)
     print(out)
@@ -514,8 +472,7 @@ def cmd_extend(args) -> int:
 
 
 def cmd_render(args) -> int:
-    from funkbox.gl.encode import render_recipe
-    from funkbox.gl.loopcheck import loop_check_entry, validate_loop
+    from funkbox.loops import core
 
     rec, label = _build_recipe(args, finish=False)
     target = getattr(args, "target", None)
@@ -527,7 +484,7 @@ def cmd_render(args) -> int:
         if args.size and not (args.width or args.height):  # --size keeps the target's shape, not the look's
             from funkbox.loops.targets import TARGETS
 
-            rec.settings.width, rec.settings.height = _scale(*TARGETS[target].default_size, args.size)
+            rec.settings.width, rec.settings.height = core.fit_side(*TARGETS[target].default_size, args.size)
         try:
             apply_target(
                 rec.settings,
@@ -576,35 +533,31 @@ def cmd_render(args) -> int:
             check_seconds(rec.settings.seconds, target)
         except ValueError as e:
             raise UsageError(str(e)) from None
-    skip_for_audio = bool(rec.settings.audio) and not rec.settings.audio_loop
-    if skip_for_audio:
+    if core.plays_whole_track(rec):
         _err(
             "warning: audio set; the loop check is skipped. A whole track does not loop: "
             "add --audio-loop to cut a section that does."
         )
-    rep = None
-    if not args.no_check and not skip_for_audio:
-        rep = validate_loop(rec)
-        if not rep.ok:
-            _err(f"loop check failed: {rep.reason}")
-            return 1
-        if rep.reason.startswith("static"):
-            _err(f"warning: {rep.reason}")
-    res = render_recipe(
+    res, rep = core.render_loop(
         rec,
         out_dir,
         name,
+        check=not args.no_check,
+        section=section.to_dict() if section else None,
         mp4=not args.no_mp4,
         gif=args.gif,
         png=not args.no_png,
         gif_width=args.gif_width,
-        loop_check=loop_check_entry(rep, "audio" if skip_for_audio else "no_check"),
-        audio_section=section.to_dict() if section else None,
         preview=args.preview,
         webm=args.webm,
         apng=args.apng,
         blur=args.blur,
     )
+    if res is None:
+        _err(f"loop check failed: {rep.reason}")
+        return 1
+    if rep is not None and rep.reason.startswith("static"):
+        _err(f"warning: {rep.reason}")
     print(res.timing_line())
     for k, p in res.paths.items():
         print(f"  {k:<4} {p}")

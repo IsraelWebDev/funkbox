@@ -893,9 +893,17 @@
     },
     {
       "area": "loop",
-      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. With `palettes` (\"ice,gold,sunset\" or \"all\") the grid\nis one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway\nbefore rendering. `style` puts a style pack over every tile (`palettes` then recolours it). Returns the PNG and\nits saved path.",
+      "description": "Grid of stills of one recipe (or named look) across seeds (e.g. \"1-6\" or \"3,7,12\"): the seed resamples every\nshader's @param values, so this is how you pick a variation. With `palettes` (\"ice,gold,sunset\" or \"all\") the grid\nis one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway\nbefore rendering. `style` puts a style pack over every tile (`palettes` then recolours it). `t` is the loop\nposition (0..1) of every tile and `cols` the tiles per row. `keep_params` keeps the recipe's explicit params instead\nof resampling them per seed. At most 16 tiles. Returns the PNG and its saved path.",
       "input_schema": {
         "properties": {
+          "cols": {
+            "default": 3,
+            "type": "integer"
+          },
+          "keep_params": {
+            "default": false,
+            "type": "boolean"
+          },
           "look": {
             "anyOf": [
               {
@@ -1114,6 +1122,10 @@
               }
             ],
             "default": null
+          },
+          "t": {
+            "default": 0.25,
+            "type": "number"
           }
         },
         "type": "object"

@@ -126,7 +126,7 @@ look is gated there. Then add its name to the list in that test, bump the count 
 |---|---|
 | `loop_list` | shaders with `@param` ranges, post passes, blend modes, layer types, palettes, preset recipes |
 | `loop_preview` | one frame of a recipe, fast. Iterate on the look here. `look` names a look instead of a recipe |
-| `loop_sheet` | grid across seeds to choose a variation, or across `palettes` ("ice,gold" or "all", one seed) to choose a colourway. Takes a recipe or `look` |
+| `loop_sheet` | grid across seeds to choose a variation, or across `palettes` ("ice,gold" or "all", one seed) to choose a colourway. Takes a recipe or `look`; `t`, `cols` and `keep_params` work as `--t`, `--cols` and `--keep-params` do. At most 16 tiles |
 | `loop_render` | the real MP4 + PNG + JSON (GIF opt-in). Takes a recipe or `look` |
 | `loop_write_shader`, `loop_get_shader` | write GLSL with line-numbered errors and the loop check; read a shader |
 | `loop_still` | one frame of a recipe, a `look` or a shader as a poster-sized PNG. `preset` is the canvas size (square, story, landscape ...), not the look |

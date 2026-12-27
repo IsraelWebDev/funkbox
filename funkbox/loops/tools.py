@@ -12,25 +12,23 @@ import json
 import re
 from pathlib import Path
 
-from PIL import Image as PILImage, ImageDraw
+from PIL import Image as PILImage
 
-from funkbox.config import funk_home, funk_inputs, funk_out
+from funkbox import config
+from funkbox.config import funk_inputs, funk_out
 from funkbox.gl.context import gl_info as _gl_info
-from funkbox.gl.encode import render_recipe
 from funkbox.gl.engine import Engine
-from funkbox.gl.loopcheck import loop_check_entry, seam_words, validate_loop
-from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resample_params, resolve_recipe
-from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource, post_pass, post_pass_names
-from funkbox.loops import presets as presets_mod
-from funkbox.loops.presets import LOOKS, parse_palettes, parse_seeds
+from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resolve_recipe
+from funkbox.gl.shader import ShaderSource, post_pass, post_pass_names
+from funkbox.loops import core, presets as presets_mod
+from funkbox.loops.presets import LOOKS
 from funkbox.loops.styles import apply_style, list_styles, load_style
 from funkbox.stills.schema import PRESETS as STILL_SIZES
 from funkbox.tool_options import LookName, Recipe, StillSize, StyleName
 from funkbox.mcp_util import on_gl, png as _png, safe
-from funkbox.media import font
 
 OUT_NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,60}$")
-MAX_SIDE, MAX_SECONDS, MAX_FPS = 1080, 20.0, 60
+MAX_SIDE, MAX_SECONDS, MAX_FPS, MAX_TILES = 1080, 20.0, 60, 16
 
 _ENGINES: dict[tuple[int, int], Engine] = {}
 
@@ -82,10 +80,7 @@ def _limits(rec: Recipe2) -> None:
 
 def _fit(rec: Recipe2, size: int) -> tuple[int, int]:
     size = max(32, min(int(size), MAX_SIDE))
-    w, h = rec.settings.width, rec.settings.height
-    if w >= h:
-        return size, max(2, round(size * h / w))
-    return max(2, round(size * w / h)), size
+    return core.fit_side(rec.settings.width, rec.settings.height, size)
 
 
 def _summary(rec: Recipe2) -> str:
@@ -115,7 +110,7 @@ def _compact(recipe: dict) -> dict:
 
 
 def _shaders_dir() -> Path:
-    return funk_home() / "shaders"
+    return config.get().shaders_dir
 
 
 def _shader_names() -> list[str]:
@@ -123,17 +118,7 @@ def _shader_names() -> list[str]:
 
 
 def _shader_path(name: str) -> Path:
-    if not SHADER_NAME_RE.match(name or ""):
-        raise ValueError(f"bad shader name {name!r}: use 1-40 chars of a-z 0-9 _ - (no paths, no dots)")
-    return _shaders_dir() / f"{name}.frag"
-
-
-def _loop_line(rep) -> str:
-    return (
-        f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason} "
-        f"(bad_px={rep.bad_pixel_frac:.4f}, seam_step={rep.seam_step:.2f}, "
-        f"typical_step={rep.typical_step:.2f}); {seam_words(rep.seam_step, rep.typical_step)}"
-    )
+    return core.shader_file(_shaders_dir(), name)
 
 
 MAX_BENCH_FRAMES = 300
@@ -217,19 +202,9 @@ def loop_list() -> str:
 
 
 def _write_shader_gl(name: str, source: str, check: bool):
-    src = ShaderSource(source, name=name)
     eng = _engine(384, 384)
-    res = src.compile(eng.ctx)
-    if not res.ok:
-        return {"ok": False, "errors": res.errors, "src": src}
-    from funkbox.gl.recipe import Layer, Settings2
-
-    rec = Recipe2(settings=Settings2(width=384, height=384, seed=1), palette="vapor", layers=[Layer(source=source)])
-    rep = None
-    if check and not src.no_loopcheck:
-        rep = validate_loop(rec, size=160)
-    arr = eng.render_at_t(rec, 0.25)
-    return {"ok": True, "src": src, "rep": rep, "frame": arr}
+    res = core.check_shader(source, name, eng.ctx, loop=check)
+    return res, None if res.errors else eng.render_at_t(core.shader_recipe(source), 0.25)
 
 
 @safe
@@ -239,33 +214,26 @@ def loop_write_shader(name: str, source: str, check: bool = True) -> list:
     preview still at t=0.25. Saved to shaders/<name>.frag only if it compiles (and, with
     check=True, loops). name: a-z 0-9 _ - up to 40 chars."""
     path = _shader_path(name)
-    out = on_gl(_write_shader_gl, name, source, check)
-    if not out["ok"]:
-        return [f"COMPILE FAILED (line numbers are in your source):\n{_fmt_errors(out['errors'], source)}\nNot saved."]
-    src, rep = out["src"], out["rep"]
-    msgs = [f"compiled OK ({src.style} style, {len(src.params)} @param)"]
-    save = True
-    if src.no_loopcheck:
+    res, frame = on_gl(_write_shader_gl, name, source, check)
+    if res.errors:
+        return [f"COMPILE FAILED (line numbers are in your source):\n{_fmt_errors(res.errors, source)}\nNot saved."]
+    msgs = [f"compiled OK ({res.src.style} style, {len(res.src.params)} @param)"]
+    if res.report is not None:
+        msgs.append(core.loop_line(res.report))
+    elif res.src.no_loopcheck:
         msgs.append("loop check skipped (@noloopcheck marker): it loops only if the layers below do")
-    elif not check:
-        msgs.append("loop check skipped (check=false)")
     else:
-        msgs.append(_loop_line(rep))
-        if not rep.ok:
-            save = False
-        elif rep.reason.startswith("static"):
-            msgs.append("WARNING: static - nothing moves. Animate with iPhase * integer or loopNoise().")
-    if save:
-        existed = path.exists()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(source, encoding="utf-8", newline="\n")
-        msgs.append(f"{'overwrote' if existed else 'saved'} shaders/{name}.frag")
+        msgs.append("loop check skipped (check=false)")
+    if res.static:
+        msgs.append(f"WARNING: {core.STATIC_HINT}")
+    if res.ok:
+        msgs.append(f"{'overwrote' if core.save_shader(path, source) else 'saved'} shaders/{name}.frag")
     else:
         msgs.append(
             "NOT saved: it does not loop. Fix it (animate with iPhase * integer, or loopNoise), "
             "or call again with check=false to save anyway."
         )
-    return ["\n".join(msgs), _png(PILImage.fromarray(out["frame"]), 384)]
+    return ["\n".join(msgs), _png(PILImage.fromarray(frame), 384)]
 
 
 @safe
@@ -307,22 +275,8 @@ def loop_preview(
     return [_summary(rec) + f"\nt={t:g}", _png(PILImage.fromarray(arr), max(w, h))]
 
 
-def _sheet_gl(rec: Recipe2, seeds: list[int], t: float, w: int, h: int, palettes: list[str] | None = None):
-    eng = _engine(w, h)
-    tiles = []
-    for k, s in enumerate(seeds):
-        r = copy.deepcopy(rec)
-        r.settings.seed = s
-        if palettes:
-            r.palette = palettes[k]
-        resample_params(r)  # resample seeded params per tile
-        im = PILImage.fromarray(eng.render_at_t(r, t))
-        label = f"{palettes[k]} (seed {s})" if palettes else f"seed {s}"
-        ImageDraw.Draw(im).text(
-            (8, 6), label, font=font(max(12, eng.h // 16)), fill="#ffffff", stroke_width=2, stroke_fill="#000000"
-        )
-        tiles.append(im)
-    return tiles, eng.w, eng.h
+def _sheet_gl(rec: Recipe2, w: int, h: int, seeds: list[int], palettes: list[str], **kw):
+    return core.draw_sheet(_engine(w, h), rec, seeds, palettes, **kw)
 
 
 @safe
@@ -332,29 +286,28 @@ def loop_sheet(
     look: LookName | None = None,
     palettes: str | None = None,
     style: StyleName | None = None,
+    t: float = 0.25,
+    cols: int = 3,
+    keep_params: bool = False,
 ) -> list:
     """Grid of stills of one recipe (or named look) across seeds (e.g. "1-6" or "3,7,12"): the seed resamples every
     shader's @param values, so this is how you pick a variation. With `palettes` ("ice,gold,sunset" or "all") the grid
     is one tile per palette at a single seed (the first of `seeds`), so only the colours change: pick the colourway
-    before rendering. `style` puts a style pack over every tile (`palettes` then recolours it). Returns the PNG and
-    its saved path."""
+    before rendering. `style` puts a style pack over every tile (`palettes` then recolours it). `t` is the loop
+    position (0..1) of every tile and `cols` the tiles per row. `keep_params` keeps the recipe's explicit params instead
+    of resampling them per seed. At most 16 tiles. Returns the PNG and its saved path."""
     rec = _parse_recipe(_recipe_arg(recipe, look))
-    seed_list = parse_seeds(seeds)
-    pal_list = parse_palettes(palettes) if palettes else None
-    if pal_list:
-        seed_list = [seed_list[0]] * len(pal_list)
-    if not 1 <= len(seed_list) <= 16:
-        raise ValueError("seeds: give between 1 and 16 seeds, e.g. '1-6'")
-    cols = 3 if len(seed_list) > 2 else len(seed_list)
+    seed_list, pal_list = core.sheet_tiles(seeds, palettes)
+    if not 1 <= len(seed_list) <= MAX_TILES:
+        raise ValueError(f"seeds: give between 1 and {MAX_TILES} seeds, e.g. '1-6'")
     w, h = _fit(rec, 300)
     if style:
         rec = apply_style(rec, style, (w, h))
-    tiles, tw, th = on_gl(_sheet_gl, rec, seed_list, 0.25, w, h, pal_list)
-    rows = -(-len(tiles) // cols)
-    sheet = PILImage.new("RGB", (cols * tw, rows * th), "#000")
-    for k, im in enumerate(tiles):
-        sheet.paste(im, ((k % cols) * tw, (k // cols) * th))
-    key = hashlib.sha1((json.dumps(rec.to_dict(), sort_keys=True) + seeds + (palettes or "")).encode()).hexdigest()[:8]
+    sheet = on_gl(_sheet_gl, rec, w, h, seed_list, pal_list, t=float(t), cols=cols, keep_params=keep_params)
+    ident = json.dumps(rec.to_dict(), sort_keys=True) + seeds + (palettes or "")
+    if (t, cols, keep_params) != (0.25, 3, False):  # another sheet of the same recipe: do not overwrite the first
+        ident += json.dumps([t, cols, keep_params])
+    key = hashlib.sha1(ident.encode()).hexdigest()[:8]
     path = funk_out() / f"sheet-{key}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
@@ -362,37 +315,8 @@ def loop_sheet(
     return [f"saved {path}\n{what}", _png(sheet, 900)]
 
 
-def _render_gl(
-    rec: Recipe2,
-    out_dir: Path,
-    name: str,
-    gif: bool = False,
-    section: dict | None = None,
-    preview: bool = False,
-    webm: bool = False,
-    apng: bool = False,
-    blur: int = 1,
-):
-    eng = _engine(rec.settings.width, rec.settings.height)
-    rep = None
-    if not rec.settings.audio or rec.settings.audio_loop:  # a whole track does not loop; a cut audio loop does
-        rep = validate_loop(rec, size=160)
-        if not rep.ok:
-            return None, rep
-    res = render_recipe(
-        rec,
-        out_dir,
-        name,
-        gif=gif,
-        engine=eng,
-        loop_check=loop_check_entry(rep),
-        audio_section=section,
-        preview=preview,
-        webm=webm,
-        apng=apng,
-        blur=blur,
-    )
-    return res, rep
+def _render_gl(rec: Recipe2, out_dir: Path, name: str, **kw):
+    return core.render_loop(rec, out_dir, name, engine=_engine(rec.settings.width, rec.settings.height), **kw)
 
 
 @safe
@@ -451,15 +375,24 @@ def loop_render(
         section = audioloop.apply(rec, funk_out(), name, start=audio_start, bars=audio_bars, meter=audio_meter)
     _limits(rec)
     res, rep = on_gl(
-        _render_gl, rec, funk_out(), name, gif, section.to_dict() if section else None, preview, webm, apng, blur
+        _render_gl,
+        rec,
+        funk_out(),
+        name,
+        section=section.to_dict() if section else None,
+        gif=gif,
+        preview=preview,
+        webm=webm,
+        apng=apng,
+        blur=blur,
     )
     if res is None:
-        return [f"NOT RENDERED - the loop is not seamless.\n{_loop_line(rep)}"]
+        return [f"NOT RENDERED - the loop is not seamless.\n{core.loop_line(rep)}"]
     lines = [res.timing_line(), *(f"{k}: {v}" for k, v in res.paths.items())]
     if section is not None:
         lines.append(section.line())
     if rep is not None:
-        lines.append(_loop_line(rep))
+        lines.append(core.loop_line(rep))
     else:
         lines.append(
             "loop check skipped: audio is set, and a whole track does not loop "
