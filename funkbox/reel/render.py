@@ -736,8 +736,7 @@ class Renderer:
         sh = self.reel.shots[span.index]
         t = local / self.fps
         for i, co in enumerate(sh.callouts):
-            end = span.duration if co.end is None else co.end
-            if not (co.start <= t < end):
+            if not callouts_mod.on_screen(co, t, span.duration):
                 continue
             lay, rgb = self.callout_layout(span, i)
             spr = captions_mod.render_caption(lay, "none", 0.0)  # the whole label at once
@@ -1171,6 +1170,12 @@ def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
     )
     entries = sorted(r.audit_report() + voice, key=lambda e: (e["first_frame"], e["shot"], e["slot"], e["instance"]))
     expected = set()
+    for sp in r.spans:
+        # a window that falls between two rendered frames (short, or a draft's 24 fps) never comes up: not missing
+        times = [f / r.fps for f in range(sp.end_frame - sp.start_frame)]
+        for i, co in enumerate(plan.reel.shots[sp.index].callouts if sp.kind == "shot" else ()):
+            if any(callouts_mod.on_screen(co, t, sp.duration) for t in times):
+                expected.add(f"{sp.id}/callout/{i}")
     for sh in plan.reel.shots:
         if sh.vo and plan.reel.audio.voiceover:
             expected.add(f"{sh.id}/voiceover/{sh.vo}")

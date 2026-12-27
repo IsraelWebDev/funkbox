@@ -158,9 +158,13 @@ A preset or `--set key=value` is made of these keys (the `--set` names are the s
 | `halftone` | dot cell size in px (pop-art) |
 | `chroma` | RGB split px (pulses with the loop) |
 | `scanlines`, `vignette`, `grain` | CRT dressing |
-| `vhs` | tape look: line wobble in px (`vhs=3`), with colour bleed and a rolling tracking band (`u_jitter`, `u_bleed`, `u_band`) |
-| `relief`, `relief_angle` | volume from brightness: a light (default 135°, from the upper left) shades each slope, so flat shapes read as raised or pressed. 0 to 1; flat areas keep their colour. Works on any look, with no depth model |
 | `text`, `text_size`, `text_wobble`, `text_color`, `shadow` | wavy title; auto-fits width, `\n` for line breaks |
+
+The other post passes are not look keys: add them with `--post`, which replaces the look's own passes, or in a
+recipe's `post` list. `--post vhs=3` is a tape look: line wobble in px, with colour bleed and a rolling tracking band
+(`jitter`, `bleed`, `band` in a recipe). `--post relief=0.5` gives volume from brightness: a light shades each slope, so
+flat shapes read as raised or pressed (`strength` 0 to 1, `angle` default 135°, from the upper left). Flat areas keep
+their colour, and it needs no depth model.
 
 ## Why the loops are seamless
 

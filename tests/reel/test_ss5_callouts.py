@@ -1,5 +1,6 @@
 """SS-5: callout tags (a label in a box, centred on a point, with an optional leader line)."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -210,3 +211,27 @@ def test_a_callout_past_an_auto_shot_is_a_validation_error(demo):
     d["shots"][0].pop("duration", None)  # an auto shot has its length only once the timeline is built
     d["shots"][0]["callouts"] = [{"copy_id": cid, "at": [0.5, 0.5], "start": 60.0}]
     assert any("starts at 60.0s" in e for e in validate(d, base_dir=demo).errors)
+
+
+# --- the audit's list of what must appear ------------------------------------
+
+
+def audited(demo, work, **callout):
+    d, _ = callout_reel(demo, **callout)
+    d["shots"] = d["shots"][:1]
+    d.pop("end_card", None)
+    out = render.render_reel(d, "co", base_dir=demo, out_dir=work, audit=True, with_audio=False, depth_mode="off")
+    return json.loads(Path(out.paths["text_audit"]).read_text(encoding="utf-8"))
+
+
+def test_a_callout_that_never_draws_fails_the_audit(demo, work, gl, monkeypatch):
+    assert audited(demo, work)["ok"] is True
+    monkeypatch.setattr(render.Renderer, "_overlay_callouts", lambda self, fr, span, local: fr)
+    audit = audited(demo, work)
+    assert audit["ok"] is False and audit["missing"] == ["s1/callout/0"]
+
+
+def test_a_callout_window_between_two_frames_is_not_missing(demo, work, gl):
+    audit = audited(demo, work, start=0.52, end=0.58)  # 10 fps: frames at 0.5 s and 0.6 s
+    assert audit["ok"] is True and audit["missing"] == []
+    assert not [e for e in audit["entries"] if e["kind"] == "callout"]

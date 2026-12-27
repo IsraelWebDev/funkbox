@@ -41,6 +41,8 @@ def test_step_is_one_beat_with_a_grid_and_one_second_without():
     assert timeline.countdown_step(S.Countdown(), 0.5) == 0.5
     assert timeline.countdown_step(S.Countdown(), None) == 1.0
     assert timeline.countdown_step(S.Countdown(every="beats:2"), 0.5) == 1.0
+    bars = S.parse_reel(reel_dict({"from": 3, "to": 1, "every": "bars:0.5"})).shots[0].countdown
+    assert bars.every == "beats:2" and timeline.countdown_step(bars, 0.5) == 1.0
     with pytest.raises(timeline.TimelineError, match="beat grid"):
         timeline.countdown_step(S.Countdown(every="beats:1"), None)
 
@@ -53,6 +55,7 @@ def test_step_is_one_beat_with_a_grid_and_one_second_without():
         ({"from": 2.5, "to": 1}, "countdown.from"),
         ({"from": 500, "to": 1}, "countdown"),
         ({"from": 3, "to": 1, "every": "beats:0"}, "countdown.every"),
+        ({"from": 3, "to": 1, "every": "bars:0"}, "countdown.every"),
         ({"from": 3, "to": 1, "copy_id": "hook"}, "countdown.copy_id"),
     ],
 )
@@ -66,6 +69,14 @@ def test_numbers_that_do_not_fit_the_shot_are_an_error(deck):
     assert any("do not fit the shot" in e for e in rep.errors), rep.errors
     rep = validate(reel_dict({"from": 5, "to": 1}), base_dir=deck, deep=False)
     assert not any("countdown" in e for e in rep.errors), rep.errors
+
+
+def test_a_missing_brand_font_is_a_listed_error_not_a_crash(deck):
+    d = reel_dict({"from": 10, "to": 1}, duration="beats:5")
+    d["brand"]["font_caption"] = "fonts/no-such-font.ttf"
+    rep = validate(d, base_dir=deck)
+    assert any("brand.font_caption" in e for e in rep.errors), rep.errors
+    assert any("do not fit the shot" in e for e in rep.errors), "the timing is still checked without the font"
 
 
 def test_every_number_is_drawn_on_its_beat_and_audited(deck, gl):
