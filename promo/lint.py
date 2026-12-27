@@ -33,7 +33,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
+from enqueue import approval_problems  # noqa: E402
+from review import sha256  # noqa: E402
 
 FORMATS = {
     "trend-reaction": "react to something new in AI video, or ride a content style people are making with AI, with funkbox's honest connection to it (the video shows funkbox making it)",
@@ -239,13 +242,6 @@ def timing_problems(day: Path) -> list[str]:
     return out
 
 
-def approval_problems(day: Path) -> list[str]:
-    sys.path.insert(0, str(HERE))
-    from enqueue import approval_problems as ap
-
-    return ap(day)
-
-
 TREND_KINDS = ("event", "genre")  # an event is news; a genre is a style people are making
 TREND_ORIGINS = ("web", "owner-seed")
 TREND_MAX_AGE = {"event": 7, "genre": 30}  # days between a source's date and the brief's date
@@ -337,9 +333,6 @@ def voiceover_problems(day: Path) -> list[str]:
     ]
     heard = _json(day / "heard.json")
     if spoken:
-        sys.path.insert(0, str(HERE))
-        from hear import sha256
-
         if not heard:
             out.append("voiceover: no heard.json; run python promo/hear.py on the day (measure.py render does)")
         elif (day / "final.mp4").is_file() and heard.get("video_sha256") != sha256(day / "final.mp4"):
@@ -458,7 +451,6 @@ def visual_problems(day: Path) -> list[str]:
     reel, brief = _json(day / "reel.json"), _json(day / "brief.json")
     if not reel.get("shots") or brief.get("queued_as"):
         return []
-    sys.path.insert(0, str(HERE))
     shots, voiced = reel["shots"], bool((reel.get("audio") or {}).get("voiceover"))
     earlier = [day.parent / b["_day"] for b in earlier_briefs(day)]  # newest first
     out = []

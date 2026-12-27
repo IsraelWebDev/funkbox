@@ -18,12 +18,16 @@ promo/measure.py render runs it after rendering a voiceover reel.
 from __future__ import annotations
 
 import difflib
-import hashlib
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+from review import sha256  # noqa: E402
 
 MODEL = "base.en"  # about 140 MB, fetched once; tiny.en misses short lines under music
 MIN_SIMILARITY = 0.85
@@ -40,14 +44,6 @@ def similarity(expected: str, heard: str) -> float:
     if not a:
         return 0.0
     return round(difflib.SequenceMatcher(None, a, b).ratio(), 3)
-
-
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def video_audio(video: Path):
@@ -82,7 +78,6 @@ def spoken_lines(audit: dict) -> list[dict]:
 
 
 def hear(day: Path, model_name: str = MODEL) -> dict:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from faster_whisper import WhisperModel
 
     audit = json.loads((day / "final.text_audit.json").read_text(encoding="utf-8"))

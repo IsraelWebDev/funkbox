@@ -30,7 +30,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "promo"))
 sys.path.insert(0, str(ROOT))
+from review import sha256  # noqa: E402
 
 
 def _run(*args: str, timeout: float = 120) -> str:
@@ -39,6 +41,14 @@ def _run(*args: str, timeout: float = 120) -> str:
         return r.stdout + r.stderr
     except (OSError, subprocess.TimeoutExpired):
         return ""
+
+
+def _read(path: Path) -> dict | None:
+    """A JSON file of the day, or None when it is missing or broken."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def machine() -> dict | None:
@@ -143,9 +153,8 @@ def video(day: Path) -> dict | None:
 
 
 def audit(day: Path) -> dict | None:
-    try:
-        a = json.loads((day / "final.text_audit.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    a = _read(day / "final.text_audit.json")
+    if a is None:
         return None
     entries = a.get("entries", [])
     spoken = sum(1 for e in entries if e.get("kind") == "voiceover")
@@ -159,16 +168,11 @@ def audit(day: Path) -> dict | None:
 
 def voice(day: Path) -> dict | None:
     """M-voice: only for a voiceover video, and only from a heard.json made for this exact final.mp4."""
-    try:
-        a = json.loads((day / "final.text_audit.json").read_text(encoding="utf-8"))
-        heard = json.loads((day / "heard.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    a, heard = _read(day / "final.text_audit.json"), _read(day / "heard.json")
+    if a is None or heard is None:
         return None
     tts = a.get("tts") or {}
     lines = heard.get("lines", [])
-    sys.path.insert(0, str(ROOT / "promo"))
-    from hear import sha256
-
     if not lines or heard.get("video_sha256") != sha256(day / "final.mp4"):
         return None
     ok = bool(heard.get("ok"))
@@ -184,9 +188,8 @@ def beats(day: Path) -> dict | None:
     """M-beats from final.beat_audit.json (the render writes it when the reel snaps its cuts to beats). The sentence
     gives a whole-ms bound at or above the largest distance, and says "detected beat" when funkbox found the beats in
     the music itself (a score or audio.bpm states its tempo, so there it is "the beat")."""
-    try:
-        a = json.loads((day / "final.beat_audit.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    a = _read(day / "final.beat_audit.json")
+    if a is None:
         return None
     cuts = a.get("cuts") or []
     if not cuts:
@@ -293,10 +296,7 @@ def render(day: Path) -> dict:
 
 
 def _has_voiceover(day: Path) -> bool:
-    try:
-        a = json.loads((day / "final.text_audit.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
+    a = _read(day / "final.text_audit.json") or {}
     return any(e.get("kind") == "voiceover" for e in a.get("entries", []))
 
 
