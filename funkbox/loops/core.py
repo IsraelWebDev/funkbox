@@ -118,8 +118,7 @@ def draw_sheet(
     """A grid of labelled stills, one per seed (or per palette, see ``sheet_tiles``), at the engine's size. ``recipe``
     may be a function of the seed, for a different look in every tile. The seed resamples each shader's @param values
     unless ``keep_params``."""
-    cols = max(1, min(cols, len(seeds)))
-    sheet = Image.new("RGB", (cols * eng.w, math.ceil(len(seeds) / cols) * eng.h), "#000")
+    tiles = []
     for k, s in enumerate(seeds):
         r = recipe(s) if callable(recipe) else copy.deepcopy(recipe)
         r.settings.seed = s
@@ -127,8 +126,17 @@ def draw_sheet(
             r.palette = palettes[k]
         if not keep_params:
             resample_params(r)
-        im = Image.fromarray(eng.render_at_t(r, t))
         label = f"{palettes[k]} (seed {s})" if palettes else f"seed {s}"
+        tiles.append((label, r))
+    return draw_labelled(eng, tiles, t=t, cols=cols)
+
+
+def draw_labelled(eng: Engine, tiles: list[tuple[str, Recipe2]], *, t: float = 0.25, cols: int = 3) -> Image.Image:
+    """A grid of stills, each with its label in the top left corner, at the engine's size."""
+    cols = max(1, min(cols, len(tiles)))
+    sheet = Image.new("RGB", (cols * eng.w, math.ceil(len(tiles) / cols) * eng.h), "#000")
+    for k, (label, recipe) in enumerate(tiles):
+        im = Image.fromarray(eng.render_at_t(recipe, t))
         ImageDraw.Draw(im).text(
             (8, 6), label, font=font(max(12, eng.h // 16)), fill="#ffffff", stroke_width=2, stroke_fill="#000000"
         )

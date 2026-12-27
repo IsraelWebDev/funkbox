@@ -22,6 +22,7 @@ Exit codes: 0 ok, 1 validation/compile failure (message on stderr), 2 bad usage.
 from __future__ import annotations
 
 import argparse
+import copy
 import glob
 import sys
 from pathlib import Path
@@ -362,6 +363,10 @@ def cmd_still(args) -> int:
 
     from funkbox.gl.engine import Engine
 
+    if args.style == "all":
+        if args.canvas:
+            raise UsageError("--style all draws a sheet at the recipe's size; it does not go with --canvas")
+        return _style_sheet(args)
     if args.canvas:  # a poster-sized still of a shader (was stills_cli.py still)
         if not args.shader:
             raise UsageError("--canvas needs --shader SOURCE.frag")
@@ -381,6 +386,27 @@ def cmd_still(args) -> int:
     finally:
         eng.release()
     Image.fromarray(arr).save(out)
+    print(out)
+    return 0
+
+
+def _style_sheet(args) -> int:
+    """``still --style all``: the same frame plain and in every style pack, side by side."""
+    from funkbox.gl.engine import Engine
+    from funkbox.loops import core
+
+    base, _ = _build_recipe(args, finish=False)
+    tiles = []
+    for style in (None, *list_styles()):
+        one = argparse.Namespace(**{**vars(args), "style": style})
+        tiles.append((style or "plain", _finish(copy.deepcopy(base), one)))
+    out = Path(args.out) if args.out else _default_out() / "styles.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    eng = Engine(base.settings.width, base.settings.height)
+    try:
+        core.draw_labelled(eng, tiles, t=args.t).save(out)
+    finally:
+        eng.release()
     print(out)
     return 0
 
@@ -585,7 +611,7 @@ def cmd_export_html(args) -> int:
     return 0
 
 
-def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False) -> None:
+def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False, extra_styles: tuple[str, ...] = ()) -> None:
     p.add_argument("--preset", default="liquid-disco", help="a named look (see: loop list)")
     p.add_argument("--random", action="store_true", help="a whole random look from --seed")
     p.add_argument("--recipe", help="v2 recipe .json (or a funk v1 sidecar .json)")
@@ -599,7 +625,12 @@ def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False) -> Non
     p.add_argument("--cycles", type=int)
     p.add_argument("--post", nargs="*", metavar="NAME[=VAL]", help="post passes, e.g. chroma=4 grain=0.03 scanlines")
     p.add_argument("--text")
-    p.add_argument("--style", choices=list_styles(), help="a style pack: its palette and post passes (see: loop list)")
+    p.add_argument(
+        "--style",
+        choices=[*list_styles(), *extra_styles],
+        help="a style pack: its palette and post passes (see: loop list)"
+        + ("; all: one labelled sheet of the plain frame and every pack" if extra_styles else ""),
+    )
     if render:
         p.add_argument("--fps", type=int)
         p.add_argument("--seconds", type=float)
@@ -651,7 +682,7 @@ def add_cli(sub) -> None:
     ex.set_defaults(fn=cmd_extend)
 
     s = lsub.add_parser("still", help="one frame to a PNG")
-    _add_source_args(s, render=True)
+    _add_source_args(s, render=True, extra_styles=("all",))
     s.add_argument("--t", type=float, default=0.25, help="loop position 0..1")
     s.add_argument("-o", "--out", help="output file (with --canvas: output folder)")
     s.add_argument(

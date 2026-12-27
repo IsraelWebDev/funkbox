@@ -142,3 +142,27 @@ def test_promo_looks_styles_when_run_as_a_script(tmp_path):
     r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert (day / "assets" / "look-cube_wave.png").is_file()
+
+
+def test_still_style_all_writes_one_sheet_of_plain_and_every_pack(tmp_path, capsys):
+    from PIL import Image
+
+    from funkbox import cli
+
+    out = tmp_path / "styles.png"
+    args = ["loop", "still", "--preset", "liquid-disco", "--width", "128", "--height", "128", "-o", str(out)]
+    assert cli.main([*args, "--style", "all"]) == 0
+    with Image.open(out) as im:
+        sheet = np.asarray(im.convert("RGB")).astype(int)
+    assert sheet.shape == (128 * 2, 128 * 3, 3)  # plain + 4 packs, three to a row
+    tiles = [sheet[y : y + 128, x : x + 128] for y in (0, 128) for x in (0, 128, 256)][:5]
+    for tile in tiles[1:]:
+        assert np.abs(tile[64:] - tiles[0][64:]).mean() > 5  # below the label: the finish itself differs
+
+
+def test_still_style_all_refuses_a_poster_canvas(tmp_path, capsys):
+    from funkbox import cli
+
+    args = ["loop", "still", "--shader", "shaders/plasma.frag", "--canvas", "square", "--style", "all"]
+    assert cli.main([*args, "-o", str(tmp_path)]) != 0
+    assert "--canvas" in capsys.readouterr().err

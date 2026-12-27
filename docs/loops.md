@@ -355,6 +355,7 @@ over any look, shader or recipe and leaves the layers, text and timing alone.
 ```sh
 funkbox loop render --preset liquid-disco --style papercraft
 funkbox loop still  --shader shaders/plasma.frag --style print -o out/print.png
+funkbox loop still  --preset liquid-disco --style all -o out/styles.png   # plain and every pack, labelled
 ```
 
 The pack replaces the recipe's palette and post passes; an explicit `--palette` or `--post` wins over the pack. The
