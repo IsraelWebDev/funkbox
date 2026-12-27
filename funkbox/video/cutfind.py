@@ -143,6 +143,16 @@ NAMING = {"say", "says", "saying", "word", "words", "sound", "sounds"}
 JOINERS = {"or", "and"}
 
 
+def parse_fillers(spec: str) -> tuple[str, ...]:
+    """'default' -> FILLERS; 'none' or '' -> none; otherwise a comma-separated list of words."""
+    spec = (spec or "").strip()
+    if spec.lower() == "default":
+        return FILLERS
+    if spec.lower() in ("", "none"):
+        return ()
+    return tuple(w.strip() for w in spec.split(",") if w.strip())
+
+
 def _kept(words: list[dict], keys: set[str]) -> dict[int, str]:
     """Filler words to leave in, as {index: reason}: quotes, named sounds, and fillers in a list of sounds."""
     out: dict[int, str] = {}

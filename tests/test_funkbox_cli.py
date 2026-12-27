@@ -174,3 +174,13 @@ def test_real_runs_on_demo_assets(gl, tmp_path):
     assert r.returncode == 1 and "NOT STARTED" in r.stdout  # the slow-size warning, exit 1
     r = fb("apps", "status", env={"FUNK_INPUTS": str(work / "in")})
     assert r.returncode == 0 and "stub" in r.stdout and re.search(r'"fastsd"', r.stdout)
+
+
+def test_building_the_parser_loads_neither_mcp_nor_opengl():
+    """Every command pays for what the parser imports; mcp alone costs about half a second."""
+    code = (
+        "import sys; from funkbox.cli import build_parser; build_parser(); "
+        "print(sorted({'mcp', 'moderngl'} & set(sys.modules)))"
+    )
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0 and r.stdout.strip() == "[]", r.stderr + r.stdout

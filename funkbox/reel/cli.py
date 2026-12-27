@@ -31,11 +31,7 @@ import re
 import sys
 from pathlib import Path
 
-
-def _abs(p: str) -> str:
-    """CLI paths are relative to the current folder (the fence is applied by the engine)."""
-    q = Path(p)
-    return str(q.resolve()) if q.exists() else p
+from funkbox.config import cli_path
 
 
 def _err(msg: str) -> int:
@@ -54,7 +50,7 @@ def _reel_arg(a) -> str:
         return str(p)
     if not a.reel:
         raise ValueError("give a reel file or --project NAME")
-    return _abs(a.reel)
+    return cli_path(a.reel)
 
 
 def _output_name(a, src: str) -> str:

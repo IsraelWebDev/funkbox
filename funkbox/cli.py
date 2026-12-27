@@ -131,21 +131,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = ap.add_subparsers(dest="area", required=True, metavar="AREA")
     from funkbox.loops import cli as loops_cli
+    from funkbox.music import cli as music_cli
     from funkbox.reel import cli as reel_cli
     from funkbox.stills import cli as stills_cli
     from funkbox.studio import apps, images
+    from funkbox.video import cli as video_cli
 
     loops_cli.add_cli(sub)
     reel_cli.add_cli(sub)
     stills_cli.add_cli(sub)  # poster + image edit
     images.add_cli(sub)  # image generate/restyle/upscale (same `image` group)
     apps.add_cli(sub)
-    from funkbox.music import tools as music_tools
-
-    music_tools.add_cli(sub)
-    from funkbox.video import tools as video_tools
-
-    video_tools.add_cli(sub)
+    music_cli.add_cli(sub)
+    video_cli.add_cli(sub)
     doc = sub.add_parser("doctor", help="GL info, ffmpeg, models, FastSD/GIMP paths, config")
     doc.add_argument(
         "--bench",

@@ -281,3 +281,10 @@ def resolve_path(p: str | Path, base_dir: str | Path | None = None) -> Path:
         if rc.exists():
             return rc
     raise FileNotFoundError(f"file not found: {p}")
+
+
+def cli_path(p: str) -> str:
+    """A path typed on the command line: absolute when it exists relative to the current folder, else as typed
+    (the engine then applies its own folders and fence)."""
+    q = Path(p)
+    return str(q.resolve()) if q.exists() else p

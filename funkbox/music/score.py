@@ -96,6 +96,24 @@ class Music:
     notes: int = 0
     warnings: list[str] = field(default_factory=list)
 
+    def text(self) -> str:
+        return (
+            f"{self.seconds:.1f}s at {self.bpm:g} BPM, {self.notes} notes, tracks: {', '.join(self.tracks)}; "
+            f"instruments: {self.soundfont}" + "".join(f"\nwarning: {w}" for w in self.warnings)
+        )
+
+
+def out_path(name: str) -> Path:
+    """Where a rendered score named ``name`` goes: <out>/music/<name>.wav."""
+    from funkbox.config import funk_out
+    from funkbox.stills.render import NAME_RE, fence_out
+
+    if not NAME_RE.match(name or ""):
+        raise ValueError(f"bad output name {name!r}: use 1-60 of letters, digits, _ and -")
+    d = fence_out(funk_out() / "music")
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{name}.wav"
+
 
 # --------------------------------------------------------------------------- parsing
 def key_root(key: str) -> int:

@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from funkbox.music import tools as music_tools
+from funkbox.music import cli as music_cli
 from funkbox.music.vary import FIELDS, MANIFEST, generate, score_sha256, write_set
 
 BRIEF = {
@@ -129,7 +129,7 @@ def test_a_library_name_with_dots_or_slashes_is_refused(tmp_path):
 
 def test_cli_vary_writes_the_set_next_to_the_score(tmp_path, capsys):
     score = _base_file(tmp_path)
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path))) == 0
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path))) == 0
     out = tmp_path / "SCORE-variants"
     assert (out / "SCORE-01.music.json").is_file()
     assert (out / MANIFEST).is_file()
@@ -139,15 +139,15 @@ def test_cli_vary_writes_the_set_next_to_the_score(tmp_path, capsys):
 def test_cli_second_run_needs_force(tmp_path, capsys):
     score = _base_file(tmp_path)
     brief = _brief_file(tmp_path)
-    assert music_tools.cmd_vary(_args(score, brief)) == 0
-    assert music_tools.cmd_vary(_args(score, brief)) == 1
+    assert music_cli.cmd_vary(_args(score, brief)) == 0
+    assert music_cli.cmd_vary(_args(score, brief)) == 1
     assert "--force" in capsys.readouterr().out
-    assert music_tools.cmd_vary(_args(score, brief, force=True)) == 0
+    assert music_cli.cmd_vary(_args(score, brief, force=True)) == 0
 
 
 def test_cli_vary_prints_every_brief_problem_and_exits_1(tmp_path, capsys):
     bad = dict(BRIEF, scales=["nope"], drum_patterns=["bogus"])
-    rc = music_tools.cmd_vary(_args(_base_file(tmp_path), _brief_file(tmp_path, bad)))
+    rc = music_cli.cmd_vary(_args(_base_file(tmp_path), _brief_file(tmp_path, bad)))
     text = capsys.readouterr().out
     assert rc == 1
     assert "scales" in text and "drum_patterns" in text
@@ -155,30 +155,30 @@ def test_cli_vary_prints_every_brief_problem_and_exits_1(tmp_path, capsys):
 
 def test_cli_vary_refuses_a_base_that_is_not_4_4(tmp_path, capsys):
     score = _base_file(tmp_path, base=dict(BASE, meter=3))
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
     assert "meter" in capsys.readouterr().out
 
 
 def test_cli_vary_refuses_a_bad_score_name(tmp_path, capsys):
     score = _base_file(tmp_path, name="bad name.music.json")
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
     assert "bad name" in capsys.readouterr().out
 
 
 def test_cli_vary_refuses_a_name_with_extra_dots(tmp_path, capsys):
     score = _base_file(tmp_path, name="my.song.music.json")
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
     assert "name" in capsys.readouterr().out
 
 
 def test_cli_vary_refuses_a_score_that_is_not_an_object(tmp_path, capsys):
     score = tmp_path / "SCORE.music.json"
     score.write_text("[1, 2]", encoding="utf-8")
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path))) == 1
     assert "JSON object" in capsys.readouterr().out
 
 
 def test_cli_out_pointing_at_the_base_score_is_an_error_not_a_traceback(tmp_path, capsys):
     score = _base_file(tmp_path)
-    assert music_tools.cmd_vary(_args(score, _brief_file(tmp_path), out=str(score))) == 1
+    assert music_cli.cmd_vary(_args(score, _brief_file(tmp_path), out=str(score))) == 1
     assert "error" in capsys.readouterr().out
