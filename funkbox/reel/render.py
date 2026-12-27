@@ -29,7 +29,7 @@ from . import motion as motionmod
 from . import product as product_mod
 from . import timeline as timeline_mod
 from .copydeck import CopyDeck
-from .schema import CaptionSpec, Reel, Shot
+from .schema import CaptionSpec, Reel, Shot, hex_rgb
 from .timeline import ShotSpan, resolve_transitions
 
 DRAFT_WIDTH, DRAFT_FPS = 540, 24
@@ -40,10 +40,6 @@ _UNSET = object()  # "not computed yet" (None is a real beat-period result: no b
 
 def _log(*a) -> None:
     print(*a, file=sys.stderr)
-
-
-def hex_rgb(h: str) -> tuple[int, int, int]:
-    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
 
 
 def _camera_mode(motion_type: str, parallax_ok: bool) -> str:

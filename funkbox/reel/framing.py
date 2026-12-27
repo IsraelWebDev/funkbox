@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import math
 import re
-import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -20,9 +19,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from funkbox.media import require_ffmpeg
+from funkbox.media import ffmpeg_info, info_is_turned, info_seconds
 
-from .schema import FrameKey, Motion, Source
+from .schema import FrameKey, Motion, Source, hex_rgb
 
 FULL = (0.0, 0.0, 1.0, 1.0)
 MAX_DECODE_SIDE = 3840  # decode big sources at most this large (long side)
@@ -42,19 +41,15 @@ class VideoInfo:
 
 @lru_cache(maxsize=64)
 def _probe(path: str, mtime: int) -> VideoInfo:
-    r = subprocess.run([require_ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, timeout=30)
-    err = r.stderr
+    err = ffmpeg_info(path)
     m = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", err)
     if not m:
         raise ValueError(f"{path}: no video stream found")
     w, h = int(m.group(1)), int(m.group(2))
-    rot = re.search(r"rotate\s*:\s*(-?\d+)|rotation of (-?\d+)", err)
-    if rot and abs(int(rot.group(1) or rot.group(2))) % 180 == 90:
+    if info_is_turned(err):
         w, h = h, w
     f = re.search(r"(\d+(?:\.\d+)?) fps", err)
-    d = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", err)
-    dur = int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3)) if d else None
-    return VideoInfo(w, h, float(f.group(1)) if f else 30.0, dur)
+    return VideoInfo(w, h, float(f.group(1)) if f else 30.0, info_seconds(err))
 
 
 def probe_video(path: Path) -> VideoInfo:
@@ -217,10 +212,6 @@ def window_for(
 # --------------------------------------------------------------------------- #
 # Drawing
 # --------------------------------------------------------------------------- #
-def _hex(h: str) -> tuple[int, int, int]:
-    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
-
-
 def _blurred_cover(im: Image.Image, out_w: int, out_h: int) -> Image.Image:
     """The whole frame, cover-scaled to the output, blurred and dimmed: a backdrop for padded areas."""
     sw, sh = max(4, out_w // BLUR_DOWNSCALE), max(4, out_h // BLUR_DOWNSCALE)
@@ -241,7 +232,7 @@ def draw(src: np.ndarray | Image.Image, win: Window, out_w: int, out_h: int, pad
     if win.x0 >= -1e-6 and win.y0 >= -1e-6 and win.x1 <= sw + 1e-6 and win.y1 <= sh + 1e-6:
         box = (max(0.0, win.x0), max(0.0, win.y0), min(float(sw), win.x1), min(float(sh), win.y1))
         return np.asarray(im.resize((out_w, out_h), Image.BICUBIC, box=box, reducing_gap=gap))
-    canvas = _blurred_cover(im, out_w, out_h) if pad == "blur" else Image.new("RGB", (out_w, out_h), _hex(pad))
+    canvas = _blurred_cover(im, out_w, out_h) if pad == "blur" else Image.new("RGB", (out_w, out_h), hex_rgb(pad))
     ix0, iy0 = max(0.0, win.x0), max(0.0, win.y0)
     ix1, iy1 = min(float(sw), win.x1), min(float(sh), win.y1)
     if ix1 > ix0 and iy1 > iy0:

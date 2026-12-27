@@ -22,7 +22,7 @@ from funkbox.media import font as font_
 
 from . import project as P
 from .product import lab_to_srgb, srgb_to_lab
-from .schema import HEX_RE
+from .schema import HEX_RE, hex_rgb as hex_to_rgb
 
 K = 6
 MIN_SHARE = 0.04
@@ -33,10 +33,6 @@ DEFAULT_DISPLAY_FONT = "fonts/DMSerifDisplay-Regular.ttf"
 
 
 # --------------------------------------------------------------------------- #
-def hex_to_rgb(h: str) -> tuple[int, int, int]:
-    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
-
-
 def rgb_to_hex(rgb) -> str:
     r, g, b = (int(round(float(v))) for v in rgb)
     return "#{:02x}{:02x}{:02x}".format(*(max(0, min(255, v)) for v in (r, g, b)))

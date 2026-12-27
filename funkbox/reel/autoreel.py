@@ -10,14 +10,13 @@ import json
 import math
 import random
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from funkbox.media import require_ffmpeg
+from funkbox.media import ffmpeg_info, info_seconds
 
 from . import audio, brand as brandmod, captions, collision, copydeck, depth
 from . import project as P
@@ -114,15 +113,9 @@ def _roles(deck: copydeck.CopyDeck, cta_ids: list[str] | None, has_logo: bool) -
 
 def _clip_duration(path: Path) -> float | None:
     try:
-        r = subprocess.run(
-            [require_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, timeout=30
-        )
-        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", r.stderr)
-        if m:
-            return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
-    except Exception:  # noqa: BLE001
-        pass
-    return None
+        return info_seconds(ffmpeg_info(path))
+    except Exception:  # noqa: BLE001 - no ffmpeg, or a file it hangs on: the length is unknown
+        return None
 
 
 def make_fillers(d: Path, brand: dict, count: int, rng: random.Random) -> list[str]:

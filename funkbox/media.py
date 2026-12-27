@@ -7,8 +7,10 @@ ffmpeg's stdout is always DEVNULL or a pipe we read: a surrounding MCP stdio ser
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
+import wave
 from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
@@ -38,6 +40,36 @@ def require_ffmpeg() -> str:
     if not exe:
         raise RuntimeError("ffmpeg not found; `pip install imageio-ffmpeg` or put ffmpeg on PATH")
     return exe
+
+
+# --------------------------------------------------------------------------- #
+# reading a media file (no ffprobe needed)
+# --------------------------------------------------------------------------- #
+def ffmpeg_info(path: str | Path) -> str:
+    """What ``ffmpeg -i`` prints about a file: container, length and streams (or why it cannot be read)."""
+    r = subprocess.run([require_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, timeout=30)
+    return r.stderr.decode("utf-8", "replace")
+
+
+def info_seconds(info: str) -> float | None:
+    """The length in an ``ffmpeg_info`` text, in seconds; None when it states none (a picture, a broken file)."""
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", info)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else None
+
+
+def info_has_audio(info: str) -> bool:
+    return bool(re.search(r"Stream #\S+.*?: Audio:", info))
+
+
+def info_is_turned(info: str) -> bool:
+    """True when the video is stored on its side (a phone clip): players show its width and height swapped."""
+    m = re.search(r"rotate\s*:\s*(-?\d+)|rotation of (-?\d+)", info)
+    return bool(m) and abs(int(m.group(1) or m.group(2))) % 180 == 90
+
+
+def wav_duration(path: str | Path) -> float:
+    with wave.open(str(path), "rb") as w:
+        return w.getnframes() / float(w.getframerate())
 
 
 _SCRIPT_OPT: dict[str, list[str]] = {}
