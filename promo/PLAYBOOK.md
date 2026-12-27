@@ -94,6 +94,18 @@ different from the last: new pictures, another genre, another ending. Never a ka
   `python promo/looks.py $DAY NAME --still` draws four small frames: LOOK at them, fix, repeat until it is good; then
   `python promo/looks.py $DAY NAME` renders the loop. Every motion is a whole multiple of `iPhase`, or built on `iBeat`;
   a refused seam is a bug in the shader.
+- **Optional finishes and features.** Nothing here is required: use one only when it serves today's idea, and many
+  days need none. Vary them; the same finish every day makes the videos look alike.
+  - `looks.py --style NAME`: a style pack, palette plus post passes over a look. `papercraft` (layered card with cast
+    shadows), `print` (flat inks and a dot screen), `tape` (VHS wobble and colour bleed), `gloss` (lit edges, depth).
+  - `looks.py --relief 0.6`: gives flat shapes a light and a shadow side (0 to 1; off by default). Works with a style.
+    Add either flag to `--still` first and LOOK: the effect can be faint on a busy look, and a style's palette does
+    nothing on a shader with fixed colours.
+  - In the reel: a countdown shot (one number per beat), callout tags whose line follows a moving part, arrows and
+    other annotations, word highlight, a hook title (docs/reel.md). In loop recipes: layer masks, text masks with
+    bevel, the metal effect, motion blur (`--blur`), audio-reactive loops (docs/loops.md).
+  - This list can fall behind. M-commits shows what is new, `python -m funkbox loop list` prints the current looks,
+    styles and palettes, and docs/ describes the rest. A feature added recently is often a good thing to show.
 - Then show the rest of the engine. Pick what proves today's claim, and vary it from day to day: words with a moving
   picture inside or behind them (`mask_copy_id`: copy `promo/templates/word.recipe.json` beside reel.json and name
   today's look in it), a split screen that fills on the beat (`source.grid`), an animated poster (`funkbox poster animate`, saved as `assets/poster-NAME.mp4`; its words count
