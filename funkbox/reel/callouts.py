@@ -1,8 +1,13 @@
-"""Where a callout's leader line points at each moment. Pure functions, shared by the validator and the renderer."""
+"""When a callout is up, and where its leader line points at each moment. Pure functions, shared by the validator and the renderer."""
 
 from __future__ import annotations
 
 from .schema import Callout
+
+
+def on_screen(co: Callout, t: float, shot_seconds: float) -> bool:
+    """Whether the callout is up ``t`` seconds into its shot: from its start until just before its end."""
+    return co.start <= t < (shot_seconds if co.end is None else co.end)
 
 
 def repeat_seconds(co: Callout, beat_period: float | None) -> float | None:

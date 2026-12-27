@@ -245,6 +245,16 @@ def _check_funk2_mask(reel: Reel, path: str, copy_id: str | None, where: str, re
         )
 
 
+def _fonts(reel: Reel):
+    """The brand's fonts, or None when one cannot be read: _check_files reports which."""
+    from . import captions
+
+    try:
+        return captions.fonts_for(reel.brand, reel.base_dir)
+    except (ValueError, OSError):
+        return None
+
+
 def _layout(reel: Reel, fonts, copy_id: str, text: str, style, anchor: str):
     """``text`` laid out as the renderer does it: on the reel's frame, inside its safe area."""
     from . import captions
@@ -260,10 +270,9 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
     from . import captions, endcard
 
     errs_before = len(rep.errors)
-    try:
-        fonts = captions.fonts_for(reel.brand, reel.base_dir)
-    except (ValueError, FileNotFoundError):
-        return  # already reported by _check_files
+    fonts = _fonts(reel)
+    if fonts is None:
+        return
     assert rep.deck is not None
     _check_captions(reel, rep, fonts)
     _check_callout_labels(reel, rep, fonts)
@@ -505,7 +514,7 @@ def _check_countdowns(reel: Reel, rep: Report, beats: list[float] | None) -> Non
         rep.warnings.append(f"countdown: no beat grid ({e})")
     from . import captions
 
-    fonts = captions.fonts_for(reel.brand, reel.base_dir)
+    fonts = _fonts(reel)
     for i, sh in shots:
         where = f"shots[{i}] ({sh.id}).countdown"
         cd = sh.countdown
@@ -513,7 +522,8 @@ def _check_countdowns(reel: Reel, rep: Report, beats: list[float] | None) -> Non
             step = timeline.countdown_step(cd, period)
             style = captions.load_style(cd.style)
             widest = max((str(v) for v in cd.values), key=len)
-            _layout(reel, fonts, "countdown", widest, style, "center")
+            if fonts is not None:
+                _layout(reel, fonts, "countdown", widest, style, "center")
         except (ValueError, timeline.TimelineError) as e:
             rep.errors.append(f"{where}: {e}")
             continue
@@ -602,9 +612,8 @@ def _check_grid_label_crops(reel: Reel, rep: Report) -> None:
     from . import captions
 
     assert rep.deck is not None
-    try:
-        fonts = captions.fonts_for(reel.brand, reel.base_dir)
-    except (ValueError, FileNotFoundError):
+    fonts = _fonts(reel)
+    if fonts is None:
         return
     W, H = reel.settings.width, reel.settings.height
     for i, sh in enumerate(reel.shots):
@@ -696,9 +705,8 @@ def _check_reveal_timing(reel: Reel, rep: Report) -> None:
     from . import captions
 
     assert rep.deck is not None
-    try:
-        fonts = captions.fonts_for(reel.brand, reel.base_dir)
-    except (ValueError, FileNotFoundError):
+    fonts = _fonts(reel)
+    if fonts is None:
         return
     for sp in rep.spans:
         if sp.kind != "shot":

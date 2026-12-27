@@ -780,7 +780,7 @@ def _parse_callout_line(r: _R, co: Callout) -> None:
     m = BEATS_RE.match(every) if isinstance(every, str) else None
     number = isinstance(every, (int, float)) and not isinstance(every, bool)
     if not (m and float(m.group(1)) > 0) and not (number and 0 < every <= 600):
-        r.errs.append(f'{where}: expected seconds (above 0, up to 600) or "beats:N" (N > 0), got {every!r}')
+        r.errs.append(f'{where}: expected seconds (above 0, up to 600), "beats:N" or "bars:N" (N > 0), got {every!r}')
     elif not isinstance(v, list) or not v or not isinstance(v[0], list):
         r.errs.append(f"{where}: only a line_to path ([[seconds, x, y], ...]) can repeat")
     else:
@@ -817,13 +817,13 @@ def _parse_countdown(r: _R) -> Countdown:
         r.errs.append(f"{r.path}: at most {MAX_COUNTDOWN} numbers, got {abs(cd.stop - cd.start) + 1}")
         cd.stop = cd.start
     if r.raw("every", None) is not None:
-        every = r.raw("every")
+        every = bars_to_beats(r.raw("every"))
         if isinstance(every, str) and re.match(r"^beats:\d+(\.\d+)?$", every) and float(every[6:]) > 0:
             cd.every = every
         elif isinstance(every, (int, float)) and not isinstance(every, bool) and 0.1 <= every <= 10:
             cd.every = float(every)
         else:
-            r.errs.append(f'{r._p("every")}: expected seconds (0.1..10) or "beats:N" (N > 0), got {every!r}')
+            r.errs.append(f'{r._p("every")}: expected seconds (0.1..10), "beats:N" or "bars:N" (N > 0), got {every!r}')
     cd.at = _point(r, "at") or (0.5, 0.5)
     cd.style = r.s("style", "countdown", pattern=ID_RE) or "countdown"
     r.finish()

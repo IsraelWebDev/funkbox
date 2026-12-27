@@ -1,5 +1,8 @@
 """funkbox.loops: the twelve presets are v2 recipes; each renders, loops seamlessly and is deterministic."""
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -71,6 +74,14 @@ def test_overrides_and_random_looks():
     with pytest.raises(ValueError):
         presets.look("nope")
     assert presets.parse_seeds("1-3,7") == [1, 2, 3, 7]
+
+
+def test_every_look_key_in_the_docs_can_be_set():
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "loops.md").read_text(encoding="utf-8")
+    section = doc.split("## Look keys", 1)[1].split("\n## ", 1)[0]
+    cells = re.findall(r"^\| (`[^|]+) \|", section, re.M)
+    keys = {k for cell in cells for k in re.findall(r"`(\w+)`", cell)}
+    assert keys == set(presets.LOOK_DEFAULTS)
 
 
 def test_resample_keeps_look_controls():

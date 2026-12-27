@@ -736,8 +736,7 @@ class Renderer:
         sh = self.reel.shots[span.index]
         t = local / self.fps
         for i, co in enumerate(sh.callouts):
-            end = span.duration if co.end is None else co.end
-            if not (co.start <= t < end):
+            if not callouts_mod.on_screen(co, t, span.duration):
                 continue
             lay, rgb = self.callout_layout(span, i)
             spr = captions_mod.render_caption(lay, "none", 0.0)  # the whole label at once
@@ -1162,6 +1161,13 @@ def _build_audio(plan: Plan, out_dir: Path, name: str) -> Path | None:
     return audio.build_mix(plan, out_dir, name)
 
 
+def _comes_up(r: Renderer, shot_id: str, co) -> bool:
+    """Whether a rendered frame falls inside the callout's window. One between two frames (a short window, or a
+    draft's 24 fps) is never on screen."""
+    sp = r.span_for_shot(shot_id)
+    return any(callouts_mod.on_screen(co, f / r.fps, sp.duration) for f in range(sp.end_frame - sp.start_frame))
+
+
 def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
     """Write <name>.text_audit.json: every string drawn, its copy id and frame range."""
     from . import audio
@@ -1178,6 +1184,9 @@ def _audit_json(r: Renderer, plan: Plan, name: str, out_dir: Path) -> dict:
             expected.add(f"{sh.id}/caption/main")
         if getattr(sh, "countdown", None):
             expected.update(f"{sh.id}/countdown/{i}" for i in range(len(sh.countdown.values)))
+        expected.update(
+            f"{sh.id}/callout/{i}" for i, co in enumerate(getattr(sh, "callouts", ())) if _comes_up(r, sh.id, co)
+        )
         if sh.source.mask_copy_id:
             expected.add(f"{sh.id}/source_mask/0")
         if sh.source.grid is not None:
