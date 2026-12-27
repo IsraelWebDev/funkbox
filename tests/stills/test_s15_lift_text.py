@@ -93,7 +93,8 @@ def test_starter_poster_puts_exact_text_on_top(tmp_path):
     res = trace.trace(
         src, palette=["#ffffff", "#ec334b", "#1b224b", "#3e61ad"], lift_text=["#1b224b", "#3e61ad"], measure=False
     )
-    paths = trace.write(res, tmp_path / "out", "badge", texts=["HELLO!", "slanted"])
+    font = "fonts/Rubik-Bold.ttf"  # ships with funkbox: the test downloads nothing
+    paths = trace.write(res, tmp_path / "out", "badge", texts=["HELLO!", "slanted"], font=font)
     meta = json.loads(paths["text"].read_text())
     assert meta["size"] == [600, 400] and len(meta["lines"]) == 2
     doc = json.loads(paths["poster"].read_text())
