@@ -8,7 +8,7 @@ import pytest
 from funkbox.reel import render
 from funkbox.reel.variants import ReelVariantError
 from funkbox.reel.variants_render import render_variants
-from test_rv3_contact_sheet import plain_reel
+from conftest import make_variant_reel
 
 WARM = "#f6f7f4,#0f7c6e"
 DARK = "#0f1216,#4fd1b9"
@@ -21,7 +21,7 @@ def test_a_second_run_into_a_folder_being_written_is_refused(demo, work):
     lock.write_text("pid 1\n", encoding="utf-8")
     with pytest.raises(ReelVariantError, match="another run"):
         render_variants(
-            plain_reel(demo),
+            make_variant_reel(demo),
             {"brand.palette": [WARM, DARK]},
             "lk",
             base_dir=demo,
@@ -39,7 +39,7 @@ def test_a_failed_run_writes_a_partial_record_and_releases_the_lock(demo, work, 
     monkeypatch.setattr(render, "render_formats", boom)
     with pytest.raises(RuntimeError, match="encoder died"):
         render_variants(
-            plain_reel(demo),
+            make_variant_reel(demo),
             {"brand.palette": [WARM, DARK]},
             "pt",
             base_dir=demo,

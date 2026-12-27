@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import make_plain_reel
+from conftest import make_variant_reel
 from funkbox.reel import approval
 from funkbox.reel import project as P
 from funkbox.reel import render
@@ -13,26 +13,14 @@ from funkbox.reel.variants import ReelVariantError, variant_hash
 from funkbox.reel.variants_render import render_variants
 
 
-def plain_reel(demo):
-    return make_plain_reel(demo, shot_seconds=3.0)  # a caption needs room to finish typing
-
-
 WARM = "#f6f7f4,#0f7c6e"
 DARK = "#0f1216,#4fd1b9"
-
-
-def long_reel(base):
-    """The plain demo reel with 3 s shots: a caption needs room to finish typing, or the audit rightly fails it."""
-    reel = plain_reel(base)
-    for sh in reel["shots"]:
-        sh["duration"] = 3.0
-    return reel
 
 
 def run(demo, out, name="demo", vary=None, **kw):
     vary = vary if vary is not None else {"brand.palette": [WARM, DARK]}
     kw = {"draft": True, "with_audio": False, **kw}
-    manifest = render_variants(long_reel(demo), vary, name, base_dir=demo, out_dir=out, **kw)
+    manifest = render_variants(make_variant_reel(demo), vary, name, base_dir=demo, out_dir=out, **kw)
     return manifest, out / f"{name}-variants"
 
 
@@ -84,7 +72,7 @@ def test_the_manifest_hash_records_what_kind_of_render_it_was(demo, work):
 def test_one_invalid_variant_stops_the_run_before_any_render(demo, work):
     vary = {"brand.palette": [WARM, "not-a-palette"]}
     with pytest.raises(ReelVariantError, match="brand.palette"):
-        render_variants(long_reel(demo), vary, "bad", base_dir=demo, out_dir=work, draft=True, with_audio=False)
+        render_variants(make_variant_reel(demo), vary, "bad", base_dir=demo, out_dir=work, draft=True, with_audio=False)
     assert not (work / "bad-variants").exists(), "no output folder may be created for an invalid run"
 
 

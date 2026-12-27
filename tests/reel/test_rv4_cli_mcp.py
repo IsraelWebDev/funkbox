@@ -3,7 +3,7 @@
 import json
 from types import SimpleNamespace
 
-from conftest import make_plain_reel
+from conftest import make_variant_reel
 from funkbox.cli import main
 from funkbox.config import funk_out
 from funkbox.reel import render, tools
@@ -12,13 +12,9 @@ WARM = "#f6f7f4,#0f7c6e"
 DARK = "#0f1216,#4fd1b9"
 
 
-def plain_reel(demo):
-    return make_plain_reel(demo, shot_seconds=3.0)  # a caption needs room to finish typing
-
-
 def write_reel(demo, name):
     path = demo / name
-    path.write_text(json.dumps(plain_reel(demo)), encoding="utf-8")
+    path.write_text(json.dumps(make_variant_reel(demo)), encoding="utf-8")
     return path
 
 

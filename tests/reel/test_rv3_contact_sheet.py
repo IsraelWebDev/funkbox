@@ -5,15 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import make_plain_reel
+from conftest import make_variant_reel
 from funkbox.reel import render
 from funkbox.reel.validate import validate
 from funkbox.reel.variants import ReelVariantError
 from funkbox.reel.variants_render import grid_shape, render_variants
-
-
-def plain_reel(demo):
-    return make_plain_reel(demo, shot_seconds=3.0)  # a caption needs room to finish typing
 
 
 WARM = "#f6f7f4,#0f7c6e"
@@ -59,7 +55,7 @@ def test_index_label_is_accepted_and_other_label_forms_are_refused(work, monkeyp
 
 def test_contact_sheet_has_one_index_entry_per_variant_with_the_matching_digits(demo, work):
     manifest = render_variants(
-        plain_reel(demo),
+        make_variant_reel(demo),
         {"brand.palette": [WARM, DARK]},
         "demo",
         base_dir=demo,
@@ -93,7 +89,7 @@ def test_a_failed_sheet_is_raised_after_the_manifest_is_written(demo, work, monk
     monkeypatch.setattr(render, "render_reel", fake)
     with pytest.raises(ReelVariantError, match="contact sheet: text audit failed"):
         render_variants(
-            plain_reel(demo),
+            make_variant_reel(demo),
             {"brand.palette": [WARM, DARK]},
             "demo",
             base_dir=demo,
@@ -118,7 +114,7 @@ def test_a_sheet_that_cannot_render_is_recorded_with_its_traceback_and_raised(de
     monkeypatch.setattr(render, "render_reel", boom)
     with pytest.raises(ReelVariantError, match="contact sheet: ValueError: boom"):
         render_variants(
-            plain_reel(demo),
+            make_variant_reel(demo),
             {"brand.palette": [WARM, DARK]},
             "demo",
             base_dir=demo,
@@ -141,7 +137,7 @@ def test_a_variant_with_no_video_is_a_clear_sheet_error_not_a_crash(demo, work, 
     monkeypatch.setattr(render, "render_formats", audit_only)
     with pytest.raises(ReelVariantError, match="has no video to show"):
         render_variants(
-            plain_reel(demo),
+            make_variant_reel(demo),
             {"brand.palette": [WARM, DARK]},
             "demo",
             base_dir=demo,
