@@ -365,10 +365,14 @@ def onset_envelope(
     return (flux / m if m > 0 else flux).astype(np.float32), sr / hop
 
 
+class NoTempoError(ValueError):
+    """The audio decoded, but it is too short or silent to have a tempo."""
+
+
 def estimate_tempo(env: np.ndarray, fps: float, lo: float = 70.0, hi: float = 180.0) -> float:
     """BPM from the autocorrelation of the onset envelope, refined by scoring a beat comb."""
     if len(env) < fps * 2 or env.max() <= 0:
-        raise ValueError("audio too short or silent for tempo estimation")
+        raise NoTempoError("audio too short or silent for tempo estimation")
     x = env - env.mean()
     n = 1 << (2 * len(x) - 1).bit_length()
     ac = np.fft.irfft(np.abs(np.fft.rfft(x, n)) ** 2)[: len(x)]
@@ -501,7 +505,8 @@ def _score_bpm(reel: Reel) -> float | None:
 
 def beat_grid_for(reel: Reel) -> list[float] | None:
     """Beat times (seconds): ``audio.bpm`` when set (a fixed grid, music or not); otherwise the beats detected in
-    the reel's music, extended over the whole reel (the music loops)."""
+    the reel's music, extended over the whole reel (the music loops). None for music with no tempo when the cuts do not
+    snap to beats; anything that does need the grid then says so itself."""
     if reel.audio.bpm:
         return fixed_grid(reel.audio.bpm, reel.audio.beat_offset)
     if not reel.audio.music:
@@ -513,7 +518,12 @@ def beat_grid_for(reel: Reel) -> list[float] | None:
     key = (str(p), p.stat().st_mtime_ns)
     info = _BEAT_CACHE.get(key)
     if info is None:
-        info = _BEAT_CACHE[key] = detect_beats(p)
+        try:
+            info = _BEAT_CACHE[key] = detect_beats(p)
+        except NoTempoError:
+            if reel.audio.snap_cuts_to_beats:
+                raise
+            return None
     period = 60.0 / info.bpm
     # loop the grid: music repeats from its start; keep a steady period across the loop point
     last = max(info.duration, 1.0) * 6

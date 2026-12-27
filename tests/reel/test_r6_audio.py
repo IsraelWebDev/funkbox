@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from funkbox.media import ffmpeg_exe
-from funkbox.reel import audio, render
+from funkbox.reel import audio, render, validate
 from funkbox.reel.copydeck import parse_copy
 
 FF = ffmpeg_exe()
@@ -484,3 +484,27 @@ def test_vo_only_reel_mixes(demo, gl, work):
     plan = render.prepare(d, demo)
     mix = audio.build_mix(plan, work, "vo_only")
     assert mix and mix.exists()
+
+
+def test_music_with_no_tempo_has_no_grid_unless_the_cuts_snap_to_it(work):
+    p = work / "silent.wav"
+    _write_wav(p, np.zeros(SR * 5))
+    r = _music_reel(p)
+    r.audio.snap_cuts_to_beats = False
+    assert audio.beat_grid_for(r) is None
+    r.audio.snap_cuts_to_beats = True
+    with pytest.raises(audio.NoTempoError):
+        audio.beat_grid_for(r)
+
+
+def test_a_reel_that_does_not_snap_keeps_a_silent_track(demo, work):
+    p = work / "silent.wav"
+    _write_wav(p, np.zeros(SR * 20))
+    d = json.loads((demo / "demo.reel.json").read_text(encoding="utf-8-sig"))
+    d["audio"].update(music=str(p), snap_cuts_to_beats=False)
+    d["audio"].pop("bpm", None)
+    for shot in d["shots"]:
+        if str(shot.get("duration", "")).startswith(("beats:", "bars:")):
+            shot["duration"] = 2
+    rep = validate.validate(d, demo)
+    assert rep.ok, rep.errors
