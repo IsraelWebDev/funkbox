@@ -60,3 +60,14 @@ def make_plain_reel(demo, shot_seconds=1.0, **over):
         sh.pop("vo", None)
     d.update(over)
     return d
+
+
+def make_variant_reel(demo):
+    """A short, small reel for tests that render it several times: one shot of each source and caption reveal the demo
+    reel has (typewriter over a still, words with a product, pop on a colour, none over a clip) and the end card."""
+    d = make_plain_reel(demo)
+    d["settings"] = {**d["settings"], "width": 270, "height": 480, "fps": 10}
+    seconds = {"s1": 2.5, "s2": 2.5, "s4": 1.0, "s6": 1.0}  # typed captions need room to finish, or the audit fails
+    d["shots"] = [{**sh, "duration": seconds[sh["id"]]} for sh in d["shots"] if sh["id"] in seconds]
+    d["end_card"]["duration"] = 2.5
+    return d
