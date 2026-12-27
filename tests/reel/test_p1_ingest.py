@@ -9,13 +9,6 @@ import synth
 from funkbox.reel import ingest, project as P
 
 
-@pytest.fixture
-def penv(work, monkeypatch):
-    monkeypatch.setenv("FUNK_PROJECTS", str(work / "projects"))
-    monkeypatch.setenv("FUNK_INBOX", str(work / "inbox"))
-    return work
-
-
 def kinds(res):
     return {Path(i.src).name: (i.kind, i.dest) for i in res.items}
 

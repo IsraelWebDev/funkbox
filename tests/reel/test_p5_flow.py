@@ -33,13 +33,6 @@ V31_TOOLS = {
 }
 
 
-@pytest.fixture
-def penv(work, monkeypatch):
-    monkeypatch.setenv("FUNK_PROJECTS", str(work / "projects"))
-    monkeypatch.setenv("FUNK_INBOX", str(work / "inbox"))
-    return work
-
-
 def txt(res):
     return "\n".join(c.text for c in res.content if c.type == "text")
 

@@ -245,18 +245,50 @@ def _check_funk2_mask(reel: Reel, path: str, copy_id: str | None, where: str, re
         )
 
 
+def _layout(reel: Reel, fonts, copy_id: str, text: str, style, anchor: str):
+    """``text`` laid out as the renderer does it: on the reel's frame, inside its safe area."""
+    from . import captions
+
+    st = reel.settings
+    return captions.layout_block(
+        copy_id, text, style, fonts, reel.brand, st.width, st.height, anchor=anchor, safe_area=st.safe_area
+    )
+
+
 def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
     """Caption styles exist, text fits at >= 0.032 x height (errors name the copy id), end-card slots."""
     from . import captions, endcard
-    from .. import fonts as fontsmod
 
     errs_before = len(rep.errors)
     try:
         fonts = captions.fonts_for(reel.brand, reel.base_dir)
     except (ValueError, FileNotFoundError):
         return  # already reported by _check_files
-    W, H = reel.settings.width, reel.settings.height
     assert rep.deck is not None
+    _check_captions(reel, rep, fonts)
+    _check_callout_labels(reel, rep, fonts)
+    _check_hook(reel, rep, fonts)
+    _check_grid_labels(reel, rep, fonts)
+    _check_product_overlap(reel, rep, fonts)
+    rep.errors += endcard.check(reel)
+    if (
+        reel.end_card
+        and len(rep.errors) == errs_before
+        and all(c in rep.deck.lines for c in reel.end_card.copy.values())
+    ):
+        try:
+            endcard.EndCardRenderer(
+                reel, rep.deck, reel.settings.width, reel.settings.height, fonts, lambda p: _res(p, reel)
+            )
+        except (captions.CaptionFitError, ValueError, OSError) as e:
+            rep.errors.append(f"end_card: {e}")
+
+
+def _check_captions(reel: Reel, rep: Report, fonts) -> None:
+    from . import captions
+    from .. import fonts as fontsmod
+
+    W, H = reel.settings.width, reel.settings.height
     for i, sh in enumerate(reel.shots):
         c = sh.caption
         if c is None or c.copy_id not in rep.deck.lines:
@@ -272,7 +304,14 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
                 f"shots[{i}] ({sh.id}).caption: copy {c.copy_id!r} draws {fontsmod.describe(used)} in the fallback "
                 f"font {fonts.fallback.name} (the caption font {fonts.caption.name} has no glyph for them)"
             )
-    for i, sh in enumerate(reel.shots):  # callout labels: copy in the deck, fits, inside the safe area, within the shot
+
+
+def _check_callout_labels(reel: Reel, rep: Report, fonts) -> None:
+    """Callout labels: copy in the deck, fits, inside the safe area."""
+    from . import captions
+
+    W, H = reel.settings.width, reel.settings.height
+    for i, sh in enumerate(reel.shots):
         for j, co in enumerate(sh.callouts):
             where = f"shots[{i}] ({sh.id}).callouts[{j}]"
             if co.copy_id not in rep.deck.lines:
@@ -297,49 +336,44 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
             if err:
                 rep.errors.append(f"{where}: {err}")
                 continue
-            lay = captions.layout_block(
-                co.copy_id,
-                rep.deck.text(co.copy_id),
-                captions.load_style(co.style),
-                fonts,
-                reel.brand,
-                W,
-                H,
-                anchor="center",
-                safe_area=reel.settings.safe_area,
-            )
+            lay = _layout(reel, fonts, co.copy_id, rep.deck.text(co.copy_id), captions.load_style(co.style), "center")
             _, inside = captions.place_callout(lay, co.at, W, H, reel.settings.safe_area)
             if not inside:
                 rep.errors.append(
                     f"{where}: the label leaves the safe area at this anchor; move `at` towards the middle"
                 )
-    if reel.hook:  # the hook title is shot 1's caption, large and boxed: it must fit this format
-        c0 = reel.shots[0].caption
-        d0, target = reel.shots[0].duration, reel.shot_target_s
-        if (isinstance(d0, float) and d0 < captions.HOOK_SECONDS) or (
-            d0 == "auto" and target is not None and target < captions.HOOK_SECONDS
-        ):
-            rep.errors.append(
-                f"shots[0] ({reel.shots[0].id}).duration: the hook needs at least {captions.HOOK_SECONDS} s on shot 1"
-            )
-        if c0 is None or c0.copy_id not in rep.deck.lines:
-            rep.errors.append("hook: true needs a caption with a copy line on shots[0]; its text is the hook title")
-        else:
-            try:
-                captions.layout_block(
-                    c0.copy_id,
-                    rep.deck.text(c0.copy_id),
-                    captions.hook_style(captions.load_style(c0.style)),
-                    fonts,
-                    reel.brand,
-                    W,
-                    H,
-                    anchor="center",
-                    safe_area=reel.settings.safe_area,
-                )
-            except (captions.CaptionFitError, ValueError) as e:
-                rep.errors.append(f"shots[0] ({reel.shots[0].id}).hook: {e}")
-    for i, sh in enumerate(reel.shots):  # grid labels: the same fit check, on the cell
+
+
+def _check_hook(reel: Reel, rep: Report, fonts) -> None:
+    """The hook title is shot 1's caption, large and boxed: it must fit this format."""
+    from . import captions
+
+    if not reel.hook:
+        return
+    c0 = reel.shots[0].caption
+    d0, target = reel.shots[0].duration, reel.shot_target_s
+    if (isinstance(d0, float) and d0 < captions.HOOK_SECONDS) or (
+        d0 == "auto" and target is not None and target < captions.HOOK_SECONDS
+    ):
+        rep.errors.append(
+            f"shots[0] ({reel.shots[0].id}).duration: the hook needs at least {captions.HOOK_SECONDS} s on shot 1"
+        )
+    if c0 is None or c0.copy_id not in rep.deck.lines:
+        rep.errors.append("hook: true needs a caption with a copy line on shots[0]; its text is the hook title")
+        return
+    try:
+        style = captions.hook_style(captions.load_style(c0.style))
+        _layout(reel, fonts, c0.copy_id, rep.deck.text(c0.copy_id), style, "center")
+    except (captions.CaptionFitError, ValueError) as e:
+        rep.errors.append(f"shots[0] ({reel.shots[0].id}).hook: {e}")
+
+
+def _check_grid_labels(reel: Reel, rep: Report, fonts) -> None:
+    """Grid labels: the same fit check, on the cell."""
+    from . import captions
+
+    W, H = reel.settings.width, reel.settings.height
+    for i, sh in enumerate(reel.shots):
         g = sh.source.grid
         if g is None:
             continue
@@ -369,24 +403,21 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
                 rep.errors.append(
                     f"{where}: " + (f"copy {lab[0]!r}: {e}" if isinstance(e, captions.GlyphError) else str(e))
                 )
-    for i, sh in enumerate(reel.shots):  # v3.1: caption/product collision rule
+
+
+def _check_product_overlap(reel: Reel, rep: Report, fonts) -> None:
+    """The caption/product collision rule (v3.1)."""
+    from . import captions
+
+    W, H = reel.settings.width, reel.settings.height
+    for i, sh in enumerate(reel.shots):
         c = sh.caption
         if c is None or sh.product is None or c.copy_id not in rep.deck.lines:
             continue
         try:
             # no frame here: "auto" is checked as "bottom" (the render may pick another anchor from the frame)
             anchor = "bottom" if c.anchor == "auto" else c.anchor
-            lay = captions.layout_block(
-                c.copy_id,
-                rep.deck.text(c.copy_id),
-                captions.load_style(c.style),
-                fonts,
-                reel.brand,
-                W,
-                H,
-                anchor=anchor,
-                safe_area=reel.settings.safe_area,
-            )
+            lay = _layout(reel, fonts, c.copy_id, rep.deck.text(c.copy_id), captions.load_style(c.style), anchor)
             asp = collision.image_aspect(_res(sh.product.image, reel))
         except (captions.CaptionFitError, ValueError, OSError):
             continue  # reported elsewhere
@@ -398,16 +429,6 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
                 f"caption area (limit {collision.MAX_OVERLAP:.0%}); move the caption anchor "
                 f"(top/bottom), or move/shrink the product"
             )
-    rep.errors += endcard.check(reel)
-    if (
-        reel.end_card
-        and len(rep.errors) == errs_before
-        and all(c in rep.deck.lines for c in reel.end_card.copy.values())
-    ):
-        try:
-            endcard.EndCardRenderer(reel, rep.deck, W, H, fonts, lambda p: _res(p, reel))
-        except (captions.CaptionFitError, ValueError, OSError) as e:
-            rep.errors.append(f"end_card: {e}")
 
 
 def _check_timeline(reel: Reel, rep: Report, vo: dict[str, float] | None, beats: list[float] | None) -> None:
@@ -431,6 +452,16 @@ def _check_timeline(reel: Reel, rep: Report, vo: dict[str, float] | None, beats:
     rep.warnings += timeline.warnings(rep.spans)
     total = timeline.total_seconds(rep.spans)
     rep.info.update(total_seconds=total, shots=len(reel.shots), summary=f"{len(reel.shots)} shots, {total:.2f}s total")
+
+
+def _beat_period(reel: Reel, beats: list[float] | None) -> float | None:
+    """Seconds per beat of ``beats``, or of the reel's own grid when none is given. None without a grid; raises
+    when the reel names one that cannot be read."""
+    if beats is None and (reel.audio.music or reel.audio.bpm):
+        from . import audio
+
+        beats = audio.beat_grid_for(reel)
+    return timeline.beat_period(beats) if beats and len(beats) >= 2 else None
 
 
 def _shot_span(rep: Report, i: int) -> timeline.ShotSpan | None:
@@ -469,18 +500,12 @@ def _check_countdowns(reel: Reel, rep: Report, beats: list[float] | None) -> Non
         return
     period = None
     try:
-        if beats is None and (reel.audio.music or reel.audio.bpm):
-            from . import audio
-
-            beats = audio.beat_grid_for(reel)
-        if beats and len(beats) >= 2:
-            period = timeline.beat_period(beats)
+        period = _beat_period(reel, beats)
     except Exception as e:  # noqa: BLE001 - reported below if a countdown needs the grid
         rep.warnings.append(f"countdown: no beat grid ({e})")
     from . import captions
 
     fonts = captions.fonts_for(reel.brand, reel.base_dir)
-    W, H = reel.settings.width, reel.settings.height
     for i, sh in shots:
         where = f"shots[{i}] ({sh.id}).countdown"
         cd = sh.countdown
@@ -488,9 +513,7 @@ def _check_countdowns(reel: Reel, rep: Report, beats: list[float] | None) -> Non
             step = timeline.countdown_step(cd, period)
             style = captions.load_style(cd.style)
             widest = max((str(v) for v in cd.values), key=len)
-            captions.layout_block(
-                "countdown", widest, style, fonts, reel.brand, W, H, anchor="center", safe_area=reel.settings.safe_area
-            )
+            _layout(reel, fonts, "countdown", widest, style, "center")
         except (ValueError, timeline.TimelineError) as e:
             rep.errors.append(f"{where}: {e}")
             continue
@@ -514,14 +537,10 @@ def _check_callout_lines(reel: Reel, rep: Report, beats: list[float] | None) -> 
     period = None
     if any(isinstance(co.line_every, str) for _, co in lines):
         try:
-            if beats is None and (reel.audio.music or reel.audio.bpm):
-                from . import audio
-
-                beats = audio.beat_grid_for(reel)
+            period = _beat_period(reel, beats)
         except Exception as e:  # a broken beat grid: the line cannot be placed
             rep.errors.append(f"{lines[0][0]}: no beat grid ({e})")
             return
-        period = timeline.beat_period(beats) if beats and len(beats) >= 2 else None
     for where, co in lines:
         try:
             callouts.repeat_seconds(co, period)
@@ -537,12 +556,7 @@ def _check_grid(reel: Reel, rep: Report, beats: list[float] | None) -> None:
         return
     period = None
     try:
-        if beats is None and (reel.audio.music or reel.audio.bpm):
-            from . import audio
-
-            beats = audio.beat_grid_for(reel)
-        if beats and len(beats) >= 2:
-            period = timeline.beat_period(beats)
+        period = _beat_period(reel, beats)
     except (ImportError, ValueError, OSError, RuntimeError, timeline.TimelineError):
         period = None  # the timeline check reports a broken beat grid
     for i, sh in shots:
@@ -694,17 +708,7 @@ def _check_reveal_timing(reel: Reel, rep: Report) -> None:
         if c is None or c.reveal not in ("typewriter", "words"):
             continue
         try:
-            lay = captions.layout_block(
-                c.copy_id,
-                rep.deck.text(c.copy_id),
-                captions.load_style(c.style),
-                fonts,
-                reel.brand,
-                reel.settings.width,
-                reel.settings.height,
-                anchor=c.anchor,
-                safe_area=reel.settings.safe_area,
-            )
+            lay = _layout(reel, fonts, c.copy_id, rep.deck.text(c.copy_id), captions.load_style(c.style), c.anchor)
         except (captions.CaptionFitError, ValueError):
             continue
         need = captions.CAPTION_DELAY + captions.reveal_seconds(lay, c.reveal, sp.vo_dur, sp.duration)

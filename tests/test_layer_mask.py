@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from funkbox.gl import Engine
 from funkbox.gl.recipe import Layer, Recipe2, Settings2, resolve_recipe
 
 WHITE = "vec4 effect(vec2 p){ return vec4(1.0); }"
@@ -25,19 +24,6 @@ def write_mask(folder, name, alpha, rgb=255):
     arr[..., 3] = alpha
     Image.fromarray(arr, "RGBA").save(folder / name)
     return name
-
-
-@pytest.fixture()
-def inputs(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
-@pytest.fixture()
-def eng(gl):
-    e = Engine(64, 64, gl)
-    yield e
-    e.release()
 
 
 # --- the recipe: fields, validation, round trip ---------------------------------------------------------------- #

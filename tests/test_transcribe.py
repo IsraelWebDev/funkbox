@@ -21,13 +21,6 @@ needs_whisper = pytest.mark.skipif(
 )
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def test_the_model_follows_the_language_when_none_is_named():
     assert tr.default_model("he") == "large-v3"  # small got half the Hebrew words wrong on the T-2 sample
     assert tr.default_model("en") == "small"  # English: small is within 3% of large-v3 at a third of the time

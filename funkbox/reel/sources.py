@@ -10,22 +10,18 @@ same rows as a table without rendering, so a creator can write an honest "what m
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
 from funkbox.config import resolve_path
 
+from .project import sha256_file
 from .schema import Reel
 
 
 def _sha256(path: Path) -> str | None:
     try:
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        return h.hexdigest()
+        return sha256_file(path)
     except OSError:
         return None
 

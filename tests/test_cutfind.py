@@ -14,13 +14,6 @@ from funkbox.video import cutfind
 BENCH_TOL = 0.04  # seconds: the +-40 ms the plan asks for, measured against known gap edges
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def w(text, start, end):
     return {"text": text, "start": start, "end": end, "prob": 0.9}
 
@@ -193,11 +186,9 @@ def test_cutplan_proposes_fillers_from_the_words_and_can_turn_them_off(work):
 
 
 def test_the_fillers_option_reads_default_none_and_a_list():
-    from funkbox.video import tools
-
-    assert tools._fillers("default") == cutfind.FILLERS
-    assert tools._fillers("none") == () and tools._fillers("") == ()
-    assert tools._fillers(" um, like ,") == ("um", "like")
+    assert cutfind.parse_fillers("default") == cutfind.FILLERS
+    assert cutfind.parse_fillers("none") == () and cutfind.parse_fillers("") == ()
+    assert cutfind.parse_fillers(" um, like ,") == ("um", "like")
 
 
 def test_hebrew_fillers_are_proposed_and_real_words_are_not():

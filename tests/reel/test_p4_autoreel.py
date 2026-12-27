@@ -9,13 +9,6 @@ from funkbox.reel.schema import ReelError
 from funkbox.reel.validate import validate
 
 
-@pytest.fixture
-def penv(work, monkeypatch):
-    monkeypatch.setenv("FUNK_PROJECTS", str(work / "projects"))
-    monkeypatch.setenv("FUNK_INBOX", str(work / "inbox"))
-    return work
-
-
 def layout_boxes(res):
     """(caption box, product box) per shot, recomputed independently from the generated reel."""
     d = P.project_dir(res.slug)

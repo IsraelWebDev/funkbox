@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from funkbox.media import wav_duration
+
 WINDOW = 2048
 BANDS = ((20.0, 150.0), (150.0, 2000.0), (2000.0, 8000.0))
 SPEC_BINS = 512
@@ -52,11 +54,6 @@ def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
     """Return (mono float32 samples in [-1, 1], sample rate)."""
     x, sr = read_wav_channels(path)
     return np.ascontiguousarray(x.mean(axis=1) if x.shape[1] > 1 else x[:, 0], dtype=np.float32), sr
-
-
-def wav_duration(path: str | Path) -> float:
-    with wave.open(str(path), "rb") as w:
-        return w.getnframes() / float(w.getframerate())
 
 
 LOOP_LENGTH_TOLERANCE_S = 0.05

@@ -8,18 +8,11 @@ import urllib.request
 from pathlib import Path
 
 from .depth import models_dir, models_manifest
+from .project import sha256_file
 
 
 def _log(*a, **k) -> None:
     print(*a, file=sys.stderr, **k)
-
-
-def sha256_file(p: Path) -> str:
-    h = hashlib.sha256()
-    with open(p, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def status() -> dict[str, dict]:

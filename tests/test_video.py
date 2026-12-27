@@ -11,13 +11,6 @@ from funkbox.media import require_ffmpeg
 from funkbox.video import clip
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def make_clip(
     path, colours=((220, 30, 40), (245, 245, 245), (20, 20, 120)), each=1.0, size="320x180", fps=25, audio=True
 ):

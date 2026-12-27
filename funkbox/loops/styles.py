@@ -15,13 +15,14 @@ import copy
 import json
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from funkbox.gl.recipe import PALETTES, PostPass, Recipe2
-from funkbox.gl.shader import Param, parse_params
+if TYPE_CHECKING:  # the CLI lists the styles while it builds its parser: do not load OpenGL for that
+    from funkbox.gl.recipe import Recipe2
+    from funkbox.gl.shader import Param
 
 ROOT = Path(__file__).resolve().parents[2]
 STYLES_DIR = ROOT / "templates" / "styles"
-POST_DIR = Path(__file__).resolve().parents[1] / "gl" / "post"
 REFERENCE_SIDE = 540
 #: params measured in pixels (papercut scales its own distances inside the shader)
 PIXEL_PARAMS = {"chroma": ("px",), "halftone": ("cell",), "relief": ("px",), "vhs": ("jitter", "bleed")}
@@ -35,14 +36,15 @@ def list_styles() -> list[str]:
 @lru_cache(maxsize=None)
 def _pass_params(name: str) -> dict[str, Param]:
     """A post pass's params, keyed by the name a recipe uses (uniform name without its ``u_``)."""
-    path = POST_DIR / f"{name}.frag"
-    if not path.is_file():
-        raise ValueError(f"unknown post pass {name!r}; have {sorted(p.stem for p in POST_DIR.glob('*.frag'))}")
-    return {p.name.removeprefix("u_"): p for p in parse_params(path.read_text(encoding="utf-8"))}
+    from funkbox.gl.shader import post_pass
+
+    return {p.name.removeprefix("u_"): p for p in post_pass(name).params}
 
 
 def load_style(name: str) -> dict:
     """The pack ``name``, checked: known keys, palette, passes, and params inside each pass's range."""
+    from funkbox.gl.recipe import PALETTES
+
     have = list_styles()
     if name not in have:
         raise ValueError(f"unknown style {name!r}; have {have}")
@@ -77,6 +79,8 @@ def _scaled(entry: dict, factor: float) -> dict:
 
 def apply_style(recipe: Recipe2, name: str, size: tuple[int, int] | None = None) -> Recipe2:
     """A copy of ``recipe`` wearing the style. ``size`` is what will be rendered (default: the recipe's size)."""
+    from funkbox.gl.recipe import PostPass
+
     pack = load_style(name)
     factor = min(size or (recipe.settings.width, recipe.settings.height)) / REFERENCE_SIDE
     out = copy.deepcopy(recipe)

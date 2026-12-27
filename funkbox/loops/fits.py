@@ -22,9 +22,9 @@ from pathlib import Path
 
 import numpy as np
 
-from funkbox.gl.loopcheck import SEAM_FACTOR, SEAM_SLACK, STATIC_STEP, seam_ratio
+from funkbox.gl.loopcheck import SEAM_FACTOR, SEAM_SLACK, STATIC_STEP, _mad, seam_ratio
 from funkbox.loops.targets import TARGETS
-from funkbox.media import require_ffmpeg
+from funkbox.media import ffmpeg_info, info_has_audio, info_is_turned, info_seconds, require_ffmpeg
 
 SEAM_SIDE = 96  # frames are decoded with this short side for the seam test: enough to see a jump, fast
 LENGTH_SLACK = 0.02  # s: container durations are rounded; 8.01 s still counts as 8 s
@@ -53,25 +53,21 @@ class FileInfo:
 
 def probe(path: Path) -> FileInfo:
     """Read size, length, container, codec and audio from ``ffmpeg -i`` (no ffprobe needed)."""
-    r = subprocess.run([require_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, timeout=30)
-    err = r.stderr
+    err = ffmpeg_info(path)
     v = re.search(r"Stream #\S+.*?: Video: (\w+).*?(\d{2,5})x(\d{2,5})", err)
     if not v:
         raise ValueError(f"{path}: no video stream found")
     w, h = int(v.group(2)), int(v.group(3))
-    rot = re.search(r"rotate\s*:\s*(-?\d+)|rotation of (-?\d+)", err)
-    if rot and abs(int(rot.group(1) or rot.group(2))) % 180 == 90:
+    if info_is_turned(err):
         w, h = h, w
-    d = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", err)
-    secs = int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3)) if d else None
     c = re.search(r"Input #0, ([\w,]+), from", err)
     return FileInfo(
         width=w,
         height=h,
-        seconds=secs,
+        seconds=info_seconds(err),
         container=c.group(1) if c else "",
         codec=v.group(1),
-        has_audio=bool(re.search(r"Stream #\S+.*?: Audio:", err)),
+        has_audio=info_has_audio(err),
         size_bytes=Path(path).stat().st_size,
     )
 
@@ -90,10 +86,6 @@ def decode_small(path: Path, info: FileInfo, side: int = SEAM_SIDE) -> np.ndarra
         raise ValueError(f"{path}: could not decode: {r.stderr.decode(errors='replace')[-300:]}")
     n = len(r.stdout) // (w * h * 3)
     return np.frombuffer(r.stdout[: n * w * h * 3], np.uint8).reshape(n, h, w, 3)
-
-
-def _mad(a: np.ndarray, b: np.ndarray) -> float:
-    return float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
 
 
 def seam_rule(frames: np.ndarray) -> Rule:

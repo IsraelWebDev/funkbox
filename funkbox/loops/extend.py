@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from funkbox.loops.fits import decode_small, probe, seam_rule
-from funkbox.media import require_ffmpeg
+from funkbox.media import ffmpeg_info, info_has_audio, info_seconds, require_ffmpeg
 
 MAX_SECONDS = 12 * 3600  # a guard against a typo such as --minutes 6000
 AUDIO_BPS = 192_000  # --audio is encoded to AAC at 192 kb/s
@@ -91,11 +91,11 @@ def _reencode(src: Path, dst: Path, bitrate: str, frames: int) -> None:
 
 def audio_seconds(path: Path) -> float:
     """The length of an audio (or any media) file, read from ``ffmpeg -i``."""
-    r = subprocess.run([require_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, timeout=30)
-    d = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", r.stderr)
-    if not d or not re.search(r"Stream #\S+.*?: Audio:", r.stderr):
+    info = ffmpeg_info(path)
+    secs = info_seconds(info)
+    if secs is None or not info_has_audio(info):
         raise ValueError(f"{path}: no audio stream found")
-    return int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3))
+    return secs
 
 
 def extend(

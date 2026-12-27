@@ -22,10 +22,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-
-def _abs(p: str) -> str:
-    q = Path(p)
-    return str(q.resolve()) if q.exists() else p
+from funkbox.config import cli_path
 
 
 def _json_arg(s: str):
@@ -56,7 +53,7 @@ def cmd_poster_presets(a) -> int:
 def cmd_poster_preview(a) -> int:
     from funkbox.stills import api
 
-    r, im = api.preview(_abs(a.poster), a.project or "", a.max_side)
+    r, im = api.preview(cli_path(a.poster), a.project or "", a.max_side)
     out = Path(a.output or "out/preview.png")
     out.parent.mkdir(parents=True, exist_ok=True)
     im.save(out)
@@ -68,7 +65,7 @@ def cmd_poster_preview(a) -> int:
 def _doc(a):
     from funkbox.stills import api
 
-    return api.load_poster(_abs(a.poster), getattr(a, "project", "") or "")
+    return api.load_poster(cli_path(a.poster), getattr(a, "project", "") or "")
 
 
 def _outdir(a, doc):
@@ -121,7 +118,7 @@ def cmd_image_edit(a) -> int:
     from funkbox.stills import api, edit
 
     res = edit.edit_image(
-        _abs(a.image),
+        cli_path(a.image),
         _json_arg(a.ops),
         a.name or "",
         project=a.project or None,
@@ -181,7 +178,7 @@ def cmd_poster_fit(a) -> int:
     doc, base = _doc(a)
     res = fit.fit(
         doc,
-        _abs(a.reference),
+        cli_path(a.reference),
         _json_arg(a.params),
         a.rounds,
         None,
@@ -216,11 +213,11 @@ def cmd_poster_compare(a) -> int:
 
     cand = a.candidate
     if cand.endswith(".json"):
-        doc, base = api.load_poster(_abs(cand), "")
+        doc, base = api.load_poster(cli_path(cand), "")
         cand = render.render_document(doc, base).pil
     else:
-        cand = _abs(cand)
-    res = compare.compare(cand, _abs(a.reference), a.fit)
+        cand = cli_path(cand)
+    res = compare.compare(cand, cli_path(a.reference), a.fit)
     print(res.summary())
     _print_paths(compare.write(res, a.out or api.posters_dir(), a.name))
     return 0
@@ -239,7 +236,7 @@ def cmd_image_trace(a) -> int:
     else:
         lift = [c.strip() for c in a.lift_text.split(",")]
     res = trace.trace(
-        _abs(a.image), a.colors, pal, a.detail, a.smooth, a.tolerance, lift_text=lift, max_letter=a.max_letter
+        cli_path(a.image), a.colors, pal, a.detail, a.smooth, a.tolerance, lift_text=lift, max_letter=a.max_letter
     )
     print(f"{res.loops} shapes in {len(res.palette)} colours; fidelity {res.fidelity}/100")
     for i, b in enumerate(res.text_boxes, 1):

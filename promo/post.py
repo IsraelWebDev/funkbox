@@ -391,9 +391,6 @@ def buffer_post(platform: str, cap: dict, link: str, video_url: str | None = Non
     }
 
 
-PLATFORMS = ("youtube", "x")  # any other Buffer service name (bluesky, mastodon, threads, ...) works too
-
-
 def secrets_for(p: str) -> tuple[str, ...]:
     if p == "youtube":
         return () if yt_proxy() else YT_SECRETS

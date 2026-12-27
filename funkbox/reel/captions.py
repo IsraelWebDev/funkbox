@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from funkbox.config import ROOT as FUNKBOX
 
-from .schema import HEX_RE, Brand, parse_highlight
+from .schema import HEX_RE, Brand, hex_rgb, parse_highlight
 
 MIN_SIZE = 0.032  # of frame height; below this the validator errors
 AUTO_SIZE_BIG, AUTO_SIZE_SMALL = 0.062, 0.046  # of frame height, at <= AUTO_N_SHORT / >= AUTO_N_LONG chars
@@ -231,10 +231,6 @@ def fonts_for(brand, base_dir) -> Fonts:
 @lru_cache(maxsize=64)
 def _font(path: str, px: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(path, px)
-
-
-def hex_rgb(h: str) -> tuple[int, int, int]:
-    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
 
 
 def colour(key: str | None, brand: Brand) -> tuple[int, int, int] | None:

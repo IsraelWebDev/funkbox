@@ -18,13 +18,6 @@ FONTS = ROOT / "fonts"
 W, H = 1080, 1920
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def fonts():
     return captions.Fonts(FONTS / "Oswald-SemiBold.ttf", FONTS / "DMSerifDisplay-Regular.ttf", FONTS / "Rubik-Bold.ttf")
 

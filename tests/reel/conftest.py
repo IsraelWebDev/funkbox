@@ -17,16 +17,6 @@ import pytest  # noqa: E402
 
 
 @pytest.fixture(scope="session")
-def gl():
-    from funkbox.gl.context import GLUnavailable, create_context
-
-    try:
-        return create_context()
-    except GLUnavailable as e:
-        pytest.skip(str(e))
-
-
-@pytest.fixture(scope="session")
 def demo(tmp_path_factory, gl):
     """Synthetic demo assets at 270x480 inside FUNK_HOME/out/ (the only writable place)."""
     import make_assets
@@ -51,14 +41,22 @@ def work(request):
     return d
 
 
-def make_plain_reel(demo, **over):
+@pytest.fixture
+def penv(work, monkeypatch):
+    """Projects and inbox folders inside the scratch folder."""
+    monkeypatch.setenv("FUNK_PROJECTS", str(work / "projects"))
+    monkeypatch.setenv("FUNK_INBOX", str(work / "inbox"))
+    return work
+
+
+def make_plain_reel(demo, shot_seconds=1.0, **over):
     """The demo reel with voiceover/music off and fixed durations (no audio needed)."""
     import json
 
     d = json.loads((demo / "demo.reel.json").read_text())
     d["audio"] = {"voiceover": False}
     for sh in d["shots"]:
-        sh["duration"] = 1.0
+        sh["duration"] = shot_seconds
         sh.pop("vo", None)
     d.update(over)
     return d

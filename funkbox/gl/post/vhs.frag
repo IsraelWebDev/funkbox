@@ -3,7 +3,6 @@
 uniform float u_jitter;   // @param 0 24 3
 uniform float u_bleed;    // @param 0 24 4
 uniform float u_band;     // @param 0 1 0.6
-vec4 srcpx() { return texelFetch(iChannel0, ivec2(gl_FragCoord.xy), 0); }
 
 uint pcg(uint v) {
   uint s = v * 747796405u + 2891336453u;

@@ -20,13 +20,6 @@ GAPS = [(1.5, 2.4), (5.0, 6.5)]  # two pauses of 0.9 s and 1.5 s, both at least 
 AMP_TARGET = 0.3055
 
 
-@pytest.fixture()
-def work(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_OUT", str(tmp_path / "out"))
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
 def make_mp4(work: Path, name: str, amp: float, spike: bool = False) -> Path:
     t = np.arange(int(SECONDS * SR)) / SR
     x = amp * np.sin(2 * np.pi * 1000 * t)

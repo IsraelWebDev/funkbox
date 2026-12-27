@@ -29,9 +29,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from funkbox.media import filter_script_args, require_ffmpeg
-
-TIME_RE = re.compile(r"(\d+):(\d\d):(\d\d(?:[.,]\d+)?)")
+from funkbox.media import ffmpeg_info, filter_script_args, info_has_audio, info_seconds, require_ffmpeg
 
 
 class VideoError(ValueError):
@@ -82,12 +80,11 @@ def seconds(t: str | float | int) -> float:
 
 def info(path) -> Info:
     p = _src(path)
-    err = _run(["-i", str(p)]).stderr.decode("utf-8", "replace")
-    m = re.search(r"Duration:\s*" + TIME_RE.pattern, err)
+    err = ffmpeg_info(p)
+    dur = info_seconds(err)
     v = re.search(r"Stream #\S+.*?: Video: (\w+).*?(\d{2,5})x(\d{2,5})", err)
-    if not m or not v:
+    if dur is None or not v:
         raise VideoError(f"{p.name}: not a video ffmpeg can read")
-    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
     fps = re.search(r"(\d+(?:\.\d+)?) fps", err) or re.search(r"(\d+(?:\.\d+)?) tbr", err)
     return Info(
         p,
@@ -95,7 +92,7 @@ def info(path) -> Info:
         int(v.group(2)),
         int(v.group(3)),
         float(fps.group(1)) if fps else 0.0,
-        bool(re.search(r"Stream #\S+.*?: Audio:", err)),
+        info_has_audio(err),
         v.group(1),
     )
 
@@ -103,11 +100,11 @@ def info(path) -> Info:
 def duration_of(path) -> float:
     """Length in seconds of any media file ffmpeg can read, audio or video."""
     p = _src(path)
-    err = _run(["-i", str(p)]).stderr.decode("utf-8", "replace")
-    m = re.search(r"Duration:\s*" + TIME_RE.pattern, err)
-    if not m:
+    err = ffmpeg_info(p)
+    secs = info_seconds(err)
+    if secs is None:
         raise VideoError(f"{p.name}: not a media file ffmpeg can read")
-    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    return secs
 
 
 def _out_path(src: Path, out_dir, name: str, suffix: str = ".mp4") -> Path:

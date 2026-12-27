@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace
 
+from conftest import make_plain_reel
 from funkbox.cli import main
 from funkbox.config import funk_out
 from funkbox.reel import render, tools
@@ -12,13 +13,7 @@ DARK = "#0f1216,#4fd1b9"
 
 
 def plain_reel(demo):
-    """The demo reel with voiceover and music off and 3 s shots (a caption needs room to finish typing)."""
-    d = json.loads((demo / "demo.reel.json").read_text(encoding="utf-8"))
-    d["audio"] = {"voiceover": False}
-    for sh in d["shots"]:
-        sh["duration"] = 3.0
-        sh.pop("vo", None)
-    return d
+    return make_plain_reel(demo, shot_seconds=3.0)  # a caption needs room to finish typing
 
 
 def write_reel(demo, name):

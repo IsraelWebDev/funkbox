@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from funkbox.gl import Engine
 from funkbox.gl.recipe import Layer, Recipe2, Settings2, load_recipe, resolve_recipe
 
 GREY = "vec4 effect(vec2 p){ return vec4(0.5, 0.5, 0.5, 1.0); }"
@@ -32,19 +31,6 @@ def block_alpha(n=64):
     alpha = np.zeros((n, n), np.uint8)
     alpha[16:48, 16:48] = 255  # a 32 px square in the middle
     return alpha
-
-
-@pytest.fixture()
-def inputs(tmp_path, monkeypatch):
-    monkeypatch.setenv("FUNK_INPUTS", str(tmp_path))
-    return tmp_path
-
-
-@pytest.fixture()
-def eng(gl):
-    e = Engine(64, 64, gl)
-    yield e
-    e.release()
 
 
 # --- recipe fields and validation ------------------------------------------------------------------------------ #

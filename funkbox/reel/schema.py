@@ -79,6 +79,11 @@ FORBIDDEN_KEYS = (
 GRID_LABEL_PATH_RE = re.compile(r"^shots\[\d+\]\.source\.grid\.cells\[\d+\]\.label$")
 
 
+def hex_rgb(h: str) -> tuple[int, int, int]:
+    """``#rrggbb`` as 0-255 numbers."""
+    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
+
+
 class ReelError(ValueError):
     """Schema/validation failure. ``errors`` lists every problem found."""
 

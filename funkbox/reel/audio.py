@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from funkbox.config import funk_out, get as _config, models_dir, resolve_path
-from funkbox.media import filter_script_args, require_ffmpeg
+from funkbox.media import filter_script_args, require_ffmpeg, wav_duration
 
 from .copydeck import CopyDeck
 from .depth import models_manifest
@@ -273,11 +273,6 @@ def audition(
         dst.write_bytes(synthesize(deck, copy_id, v, speed).read_bytes())
         got.append((v, dst, wav_duration(dst)))
     return got
-
-
-def wav_duration(path: str | Path) -> float:
-    with wave.open(str(path), "rb") as wf:
-        return wf.getnframes() / float(wf.getframerate())
 
 
 def vo_ids(reel: Reel) -> list[str]:

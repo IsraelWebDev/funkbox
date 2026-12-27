@@ -152,9 +152,6 @@ class SoundFont:
     def presets(self) -> list[tuple[int, int, str]]:
         return sorted((b, p, n) for (b, p), (n, _) in self._presets.items())
 
-    def preset_name(self, bank: int, program: int) -> str:
-        return self._presets[self._find(bank, program)][0]
-
     def _find(self, bank: int, program: int) -> tuple[int, int]:
         for k in ((bank, program), (bank, 0) if bank == 128 else (0, program), (0, 0)):
             if k in self._presets:

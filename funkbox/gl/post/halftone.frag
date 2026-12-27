@@ -1,6 +1,5 @@
 // Round dots on a grid anchored at the top-left (as v1), luminance-sized.
 uniform float u_cell;   // @param 3 40 8
-vec4 srcpx() { return texelFetch(iChannel0, ivec2(gl_FragCoord.xy), 0); }
 
 vec4 effect(vec2 p) {
   float cell = floor(u_cell + 0.5);

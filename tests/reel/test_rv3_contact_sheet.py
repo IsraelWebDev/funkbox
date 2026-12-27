@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from conftest import make_plain_reel
 from funkbox.reel import render
 from funkbox.reel.validate import validate
 from funkbox.reel.variants import ReelVariantError
@@ -12,13 +13,7 @@ from funkbox.reel.variants_render import grid_shape, render_variants
 
 
 def plain_reel(demo):
-    """The demo reel with voiceover and music off and 3 s shots (a caption needs room to finish typing)."""
-    d = json.loads((demo / "demo.reel.json").read_text(encoding="utf-8"))
-    d["audio"] = {"voiceover": False}
-    for sh in d["shots"]:
-        sh["duration"] = 3.0
-        sh.pop("vo", None)
-    return d
+    return make_plain_reel(demo, shot_seconds=3.0)  # a caption needs room to finish typing
 
 
 WARM = "#f6f7f4,#0f7c6e"
