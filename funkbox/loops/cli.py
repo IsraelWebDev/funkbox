@@ -136,6 +136,17 @@ def cmd_check(args) -> int:
 # --------------------------------------------------------------------------- #
 # write-shader
 # --------------------------------------------------------------------------- #
+def _loops(source: str) -> bool:
+    """Run the loop check on a one-layer recipe of this shader and print the verdict."""
+    from funkbox.gl.loopcheck import validate_loop
+    from funkbox.gl.recipe import Layer, Recipe2, Settings2
+
+    settings = Settings2(width=160, height=160, seed=1)
+    rep = validate_loop(Recipe2(settings=settings, palette="vapor", layers=[Layer(source=source)]), size=160)
+    print(f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason}")
+    return rep.ok
+
+
 def cmd_write_shader(args) -> int:
     if args.ports:
         from funkbox.gl.ports import PORTS
@@ -148,15 +159,12 @@ def cmd_write_shader(args) -> int:
         return 0
     if not args.name or not args.file:
         raise UsageError("give NAME and --file SOURCE.frag (or --ports)")
-    import re
+    from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource
 
-    if not re.match(r"^[a-z0-9_\-]{1,40}$", args.name):
+    if not SHADER_NAME_RE.match(args.name):
         raise UsageError(f"bad shader name {args.name!r}: use 1-40 chars of a-z 0-9 _ - (no paths, no dots)")
     source = Path(args.file).read_text(encoding="utf-8-sig")
     from funkbox.gl.context import create_context
-    from funkbox.gl.loopcheck import validate_loop
-    from funkbox.gl.recipe import Layer, Recipe2, Settings2
-    from funkbox.gl.shader import ShaderSource
 
     src = ShaderSource(source, name=args.name)
     res = src.compile(create_context())
@@ -166,12 +174,7 @@ def cmd_write_shader(args) -> int:
         _err("not saved")
         return 1
     if not args.no_check and not src.no_loopcheck:
-        rep = validate_loop(
-            Recipe2(settings=Settings2(width=160, height=160, seed=1), palette="vapor", layers=[Layer(source=source)]),
-            size=160,
-        )
-        print(f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason}")
-        if not rep.ok:
+        if not _loops(source):
             _err("not saved: it does not loop (animate with iPhase * integer, or loopNoise); --no-check saves anyway")
             return 1
     dest = _shaders_dir() / f"{args.name}.frag"
@@ -199,6 +202,7 @@ def _study_root(src: Path) -> Path | None:
 def cmd_import_glsl(args) -> int:
     import re
 
+    from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource
     from funkbox.loops import glsl_import
 
     src = Path(args.src)
@@ -208,7 +212,7 @@ def cmd_import_glsl(args) -> int:
     if root is None or not (root / "LICENSE").is_file():
         raise UsageError("no LICENSE found above the study: give --licenses DIR (the source repository's root)")
     name = args.name or re.sub(r"[^a-z0-9_]+", "_", src.stem.lower()).strip("_")
-    if not re.match(r"^[a-z0-9_\-]{1,40}$", name):
+    if not SHADER_NAME_RE.match(name):
         raise UsageError(f"bad shader name {name!r}: use 1-40 chars of a-z 0-9 _ - (give --name)")
     licence_text = (root / "LICENSE").read_text(encoding="utf-8")
     holder = re.search(r"Copyright \(c\)[^\n]*", licence_text)
@@ -228,9 +232,6 @@ def cmd_import_glsl(args) -> int:
         print(f"  {n}")
     source = imp.text
     from funkbox.gl.context import create_context
-    from funkbox.gl.loopcheck import validate_loop
-    from funkbox.gl.recipe import Layer, Recipe2, Settings2
-    from funkbox.gl.shader import ShaderSource
 
     res = ShaderSource(source, name=name).compile(create_context())
     if not res.ok:
@@ -239,12 +240,7 @@ def cmd_import_glsl(args) -> int:
         _err("not saved")
         return 1
     if not args.no_check:
-        rep = validate_loop(
-            Recipe2(settings=Settings2(width=160, height=160, seed=1), palette="vapor", layers=[Layer(source=source)]),
-            size=160,
-        )
-        print(f"loop check: {'OK' if rep.ok else 'FAIL'} - {rep.reason}")
-        if not rep.ok:
+        if not _loops(source):
             _err("not saved: it does not loop over one period; check --period against the study's own cycle")
             return 1
     d = _shaders_dir()
@@ -266,18 +262,17 @@ def cmd_import_glsl(args) -> int:
 # --------------------------------------------------------------------------- #
 def _parse_post(items: list[str] | None):
     from funkbox.gl.recipe import PostPass
-    from funkbox.gl.shader import ShaderSource
+    from funkbox.gl.shader import post_pass
 
-    post_dir = Path(__file__).resolve().parents[1] / "gl" / "post"
     out = []
     for it in items or []:
         name, eq, val = it.partition("=")
-        f = post_dir / f"{name}.frag"
-        if not f.exists():
-            raise UsageError(f"unknown post pass {name!r}; have {sorted(x.stem for x in post_dir.glob('*.frag'))}")
+        try:
+            declared = post_pass(name).params
+        except ValueError as e:
+            raise UsageError(str(e)) from None
         params: dict = {}
         if eq:
-            declared = ShaderSource.from_file(f).params
             if not declared:
                 raise UsageError(f"post pass {name!r} takes no value")
             try:

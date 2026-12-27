@@ -17,7 +17,7 @@ from funkbox.config import resolve_path
 from . import audio as _audio
 from .context import create_context
 from .recipe import BLEND_MODES, PALETTES, Layer, Recipe2, recipe_digest, resolve_recipe
-from .shader import ShaderError, ShaderSource, hex_to_rgb
+from .shader import ShaderError, ShaderSource, hex_to_rgb, post_pass
 from .text import draw_text
 
 _DIR = Path(__file__).resolve().parent
@@ -154,11 +154,7 @@ class Engine:
                 prep.layer_progs.append(self._compile(ShaderSource(_IMAGE_SRC), "image program"))
                 prep.layer_params.append({})
         for pp in rr.post:
-            f = _DIR / "post" / f"{pp.name}.frag"
-            if not f.exists():
-                names = sorted(x.stem for x in (_DIR / "post").glob("*.frag"))
-                raise ValueError(f"unknown post pass {pp.name!r}; have {names}")
-            src = ShaderSource.from_file(f)
+            src = post_pass(pp.name)
             valid = {p.name for p in src.params}
             vals = {p.name: p.default for p in src.params}
             for k, v in pp.params.items():

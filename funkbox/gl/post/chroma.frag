@@ -1,6 +1,5 @@
 // RGB split; shift pulses with sin(2*iPhase) like v1. Wraps horizontally (np.roll).
 uniform float u_px;   // @param 0 24 4
-vec4 srcpx() { return texelFetch(iChannel0, ivec2(gl_FragCoord.xy), 0); }
 
 vec4 effect(vec2 p) {
   int w = int(iResolution.x);

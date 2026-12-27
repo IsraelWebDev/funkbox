@@ -11,6 +11,7 @@ import moderngl
 import numpy as np
 
 _DIR = Path(__file__).resolve().parent
+POST_DIR = _DIR / "post"
 
 VERTEX = """#version 330
 in vec2 p;
@@ -22,6 +23,8 @@ _TOY_WRAP = "\nvoid main() { vec4 c = vec4(0.0, 0.0, 0.0, 1.0); mainImage(c, gl_
 
 _PARAM_RE = re.compile(r"^\s*uniform\s+(float|int|vec3)\s+(\w+)\s*;\s*//\s*@param\s+(.+)$")
 _TOY_RE = re.compile(r"\bvoid\s+mainImage\s*\(")
+#: a name in shaders/<name>.frag: no paths, no dots
+SHADER_NAME_RE = re.compile(r"^[a-z0-9_\-]{1,40}$")
 _NATIVE_RE = re.compile(r"\bvec4\s+effect\s*\(")
 
 
@@ -223,3 +226,15 @@ class ShaderSource:
         except moderngl.Error as e:
             return CompileResult(False, parse_driver_log(str(e), offset, self.n_lines), None)
         return CompileResult(True, [], prog)
+
+
+def post_pass_names() -> list[str]:
+    return sorted(p.stem for p in POST_DIR.glob("*.frag"))
+
+
+def post_pass(name: str) -> ShaderSource:
+    """The shader of post pass ``name`` (gl/post/<name>.frag)."""
+    path = POST_DIR / f"{name}.frag"
+    if not path.is_file():
+        raise ValueError(f"unknown post pass {name!r}; have {post_pass_names()}")
+    return ShaderSource.from_file(path)

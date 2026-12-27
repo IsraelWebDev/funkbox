@@ -20,7 +20,7 @@ from funkbox.gl.encode import render_recipe
 from funkbox.gl.engine import Engine
 from funkbox.gl.loopcheck import loop_check_entry, seam_words, validate_loop
 from funkbox.gl.recipe import BLEND_MODES, LAYER_TYPES, PALETTES, Recipe2, resample_params, resolve_recipe
-from funkbox.gl.shader import ShaderSource
+from funkbox.gl.shader import SHADER_NAME_RE, ShaderSource, post_pass, post_pass_names
 from funkbox.loops import presets as presets_mod
 from funkbox.loops.presets import LOOKS, parse_palettes, parse_seeds
 from funkbox.loops.styles import apply_style, list_styles, load_style
@@ -29,7 +29,6 @@ from funkbox.tool_options import LookName, Recipe, StillSize, StyleName
 from funkbox.mcp_util import on_gl, png as _png, safe
 from funkbox.media import font
 
-NAME_RE = re.compile(r"^[a-z0-9_\-]{1,40}$")
 OUT_NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,60}$")
 MAX_SIDE, MAX_SECONDS, MAX_FPS = 1080, 20.0, 60
 
@@ -124,7 +123,7 @@ def _shader_names() -> list[str]:
 
 
 def _shader_path(name: str) -> Path:
-    if not NAME_RE.match(name or ""):
+    if not SHADER_NAME_RE.match(name or ""):
         raise ValueError(f"bad shader name {name!r}: use 1-40 chars of a-z 0-9 _ - (no paths, no dots)")
     return _shaders_dir() / f"{name}.frag"
 
@@ -184,12 +183,11 @@ def loop_list() -> str:
                 ps.append(f"{p.name}={p.type} {p.min:g}..{p.max:g} (def {p.default:g})")
         note = " [no auto loop check]" if s.no_loopcheck else ""
         lines.append(f"  {n}{note}: " + ("; ".join(ps) if ps else "no params"))
-    post_dir = Path(__file__).resolve().parents[1] / "gl" / "post"
     lines.append('== POST PASSES (recipe `post`: [{"name": ..., <param>: value}]) ==')
-    for f in sorted(post_dir.glob("*.frag")):
-        s = ShaderSource.from_file(f)
+    for name in post_pass_names():
+        s = post_pass(name)
         lines.append(
-            f"  {f.stem}: "
+            f"  {name}: "
             + ("; ".join(f"{p.name[2:]} {p.min:g}..{p.max:g} (def {p.default:g})" for p in s.params) or "no params")
         )
     lines.append(

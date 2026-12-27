@@ -23,7 +23,6 @@ if TYPE_CHECKING:  # the CLI lists the styles while it builds its parser: do not
 
 ROOT = Path(__file__).resolve().parents[2]
 STYLES_DIR = ROOT / "templates" / "styles"
-POST_DIR = Path(__file__).resolve().parents[1] / "gl" / "post"
 REFERENCE_SIDE = 540
 #: params measured in pixels (papercut scales its own distances inside the shader)
 PIXEL_PARAMS = {"chroma": ("px",), "halftone": ("cell",), "relief": ("px",), "vhs": ("jitter", "bleed")}
@@ -37,12 +36,9 @@ def list_styles() -> list[str]:
 @lru_cache(maxsize=None)
 def _pass_params(name: str) -> dict[str, Param]:
     """A post pass's params, keyed by the name a recipe uses (uniform name without its ``u_``)."""
-    from funkbox.gl.shader import parse_params
+    from funkbox.gl.shader import post_pass
 
-    path = POST_DIR / f"{name}.frag"
-    if not path.is_file():
-        raise ValueError(f"unknown post pass {name!r}; have {sorted(p.stem for p in POST_DIR.glob('*.frag'))}")
-    return {p.name.removeprefix("u_"): p for p in parse_params(path.read_text(encoding="utf-8"))}
+    return {p.name.removeprefix("u_"): p for p in post_pass(name).params}
 
 
 def load_style(name: str) -> dict:
