@@ -119,7 +119,7 @@ what the engine can't do yet (real motion of people needs an NVIDIA GPU; drop in
 
 ### What is in the box
 
-One package (`funkbox/`), one command line (`python -m funkbox`) and one MCP server (`funkbox`, 58 tools).
+One package (`funkbox/`), one command line (`python -m funkbox`) and one MCP server (`funkbox`, 59 tools).
 
 | area | what | command / tools |
 |---|---|---|

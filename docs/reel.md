@@ -259,6 +259,10 @@ declares (a per-format `"source": {"focus": "auto"}` override works too). `valid
 pin as `[x, y]`; a clip where nothing changes stays centred, with a warning. `fit: "contain"` never crops; the rest is `pad`: a colour (`"#101820"`) or `"blur"` (a blurred, dimmed
 copy of the same frame). On video, `speed: 2` plays twice as fast and `speed: [1, 3]` ramps from 1x to 3x over the
 shot; `validate` warns when a clip runs out before its shot ends (its last frame is held unless `loop` is set).
+Slow motion (`speed` under 1) uses the clip's own frames when it has enough (a 60 fps clip at half speed). When it has
+not, frames repeat and `validate` says so: `"smooth": true` draws the ones in between with ffmpeg's motion
+interpolation. The piece is made once, on the first render, and kept in `<out>/video/smooth-cache/`. Look at the shot:
+fast or crossing motion can smear.
 
 **Hiding a region (`hide`).** A generated picture or clip whose lettering came out garbled (a sign, a label, a
 screen) can still be used: `"hide": [[x, y, w, h], ...]` (fractions of the source, like a `frame` rect) blurs each

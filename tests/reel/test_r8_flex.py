@@ -234,6 +234,32 @@ def test_speed_ramp_plays_the_right_source_frame(rec, gl):
     assert abs(grey - expect) <= 10, (grey, expect)
 
 
+def test_smooth_draws_the_frames_slow_motion_lacks(rec, gl):
+    from funkbox.reel import render, validate
+
+    def greys(**src):
+        d = reel()
+        d["shots"][0] = {
+            "id": "push",
+            "source": {"video": "rec.mp4", "trim": [0.5, 1.5], "speed": 0.5, **src},
+            "duration": 1.0,
+            "motion": {"type": "none"},
+        }
+        warned = any("repeats frames" in w for w in validate.validate(d, rec).warnings)
+        plan = render.prepare(d, rec)
+        r = render.Renderer(plan.reel, plan.deck, plan.spans, width=180, height=320)
+        try:
+            return [float(r.still("push", i / 30)[:20, :20].mean()) for i in range(20)], warned
+        finally:
+            r.release()
+
+    plain, warned = greys()
+    assert warned and sum(b == a for a, b in zip(plain, plain[1:])) >= 8  # every picture shown twice
+    drawn, warned = greys(smooth=True)
+    assert not warned and all(b > a for a, b in zip(drawn, drawn[1:])), drawn
+    assert max(abs(a - b) for a, b in zip(plain, drawn)) <= 6  # same moments of the clip, trim included
+
+
 def test_contain_with_blur_pad_keeps_the_whole_frame(rec, gl):
     d = reel()
     d["shots"][0] = {

@@ -50,6 +50,18 @@ def video_trim(
 
 
 @safe
+def video_smooth(path: str, speed: float = 1.0, fps: float | None = None, name: str = "") -> str:
+    """Draw in-between frames into a new file in <out>/video/: slow motion that does not stutter (``speed`` 0.1 to 1;
+    0.5 is half speed, twice as long, sound slowed at the same pitch) or a higher frame rate (``fps``; default the
+    source's when slowed, else 60). At most 120 s of source; about 10 new 720p frames a second on a laptop CPU. Fast or
+    crossing motion can smear: look at the result. For one reel shot use the source's ``"smooth": true`` instead."""
+    from funkbox.video import clip, smooth
+
+    p = smooth.smooth(path, speed, fps, None, name)
+    return clip.info(p).text() + f"\nfile: {p}"
+
+
+@safe
 def video_subtitles(
     path: str,
     cues: list | None = None,
@@ -224,6 +236,7 @@ TOOLS = [
     video_info,
     video_scenes,
     video_trim,
+    video_smooth,
     video_subtitles,
     video_contact_sheet,
     video_edit,

@@ -79,9 +79,11 @@ def source_time(t: float, shot_seconds: float, speed: tuple[float, float]) -> fl
     return a * t + (b - a) * t * t / (2.0 * d)
 
 
-def decode_fps(fps: int, speed: tuple[float, float]) -> int:
-    """Decode rate so that every output frame maps onto a decoded frame, also at the fastest speed."""
-    return int(fps * max(1, math.ceil(max(speed))))
+def decode_fps(fps: int, speed: tuple[float, float], source_fps: float = 0.0) -> int:
+    """Decode rate so that every output frame maps onto a decoded frame, also at the fastest speed. A slowed clip that
+    has more frames than the reel (``source_fps``) is read at its own rate, so slow motion uses them."""
+    rate = int(fps * max(1, math.ceil(max(speed))))
+    return max(rate, min(math.ceil(source_fps), math.ceil(fps / min(speed)))) if min(speed) < 1 else rate
 
 
 # --------------------------------------------------------------------------- #
@@ -248,6 +250,7 @@ def needs_windowing(source: Source, motion: Motion) -> bool:
     return (
         motion.type in ("frame", "kenburns")
         or source.speed != (1.0, 1.0)
+        or source.smooth
         or source.focus is not None
         or bool(source.hide)
         or (source.fit == "contain" and source.pad != "#000000")

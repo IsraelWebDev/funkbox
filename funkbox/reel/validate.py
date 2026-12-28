@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from funkbox.config import resolve_path
+from funkbox.video import smooth
 
 from . import callouts, collision, copydeck, project, timeline
 from . import grid as grid_mod
@@ -698,6 +699,12 @@ def _check_framing(reel: Reel, rep: Report) -> None:
                         f"{end - start:.2f}s are available; the last frame is held (set loop, trim "
                         f"or a faster speed)"
                     )
+        if info is not None and min(src.speed) < 1 and not src.smooth:
+            if smooth.rate_for(info.fps, reel.settings.fps, src.speed):
+                rep.warnings.append(
+                    f"{where}: at speed {min(src.speed):g} a {info.fps:g} fps clip repeats frames; "
+                    f'"smooth": true draws the ones in between'
+                )
 
 
 def _check_reveal_timing(reel: Reel, rep: Report) -> None:

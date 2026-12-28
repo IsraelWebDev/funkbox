@@ -210,6 +210,8 @@ def export_timeline(src, base_dir=None, fmt: str | None = None) -> TimelineExpor
                     notes.append(
                         f"{sh.id}: the clip runs out {(n - placed) / fps:.2f}s early; the render holds its last frame, the export leaves a gap"
                     )
+                if src_.smooth:
+                    notes.append(f"{sh.id}: smooth (in-between frames) not carried over")
                 if tuple(src_.speed) != (1.0, 1.0):
                     notes.append(f"{sh.id}: speed ramp {list(src_.speed)} not carried over (played at 1x)")
         else:
