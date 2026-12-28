@@ -270,11 +270,17 @@ Bundled: `plasma moire warp tunnel blobs rings` (the classic looks, with `u_kale
 ```
 
 Blend modes: `normal add screen multiply overlay difference softlight hue`. Post passes: `chroma halftone
-posterize scanlines vignette grain relief vhs papercut`.
+posterize scanlines vignette grain relief vhs papercut sketch`.
 `papercut` rebuilds the picture as stacked card (`layers`, `shadow`, `offset`, `fibre`); `offset` and the fibre are
 measured at a 540 px short side and scale with the render.
 `vhs` is a worn-tape pass (`{"name": "vhs", "jitter": 3, "bleed": 4, "band": 0.6}`); on the command line:
 `funkbox loop render --preset liquid-disco --post vhs` (the band rolls once per loop, so the seam stays clean).
+
+`sketch` redraws the picture by hand (`ink`, `width`, `boil`, `tones`, `hatch`): flat washes, ink lines where they meet
+and hatched shadows. `boil` traces every drawing a little differently.
+`settings.draw_fps` (`--draw-fps N`) holds each drawing, as hand-drawn animation does: `10` gives ten different
+pictures a second in a 30 fps video. Use it with `sketch`, or the lines change on every frame. Motion blur is off
+while drawings are held.
 
 Relative paths resolve against the recipe's folder, then `FUNK_HOME`;
 **files must live inside `FUNK_HOME`, `FUNK_OUT` or `FUNK_INPUTS`** (drop your images in `inputs/`). Optional
@@ -343,13 +349,14 @@ The tools and their input schemas are listed in [docs/catalog.json](https://gith
 ## Style packs
 
 A style pack is a finish: a palette and a stack of post passes under one name. `--style NAME` (MCP: `style`) puts it
-over any look, shader or recipe and leaves the layers, text and timing alone.
+over any look, shader or recipe and leaves the layers, text, length and motion alone.
 
 | style | what it does |
 |---|---|
 | `papercraft` | stacked warm card with cast shadows, cut edges and paper fibre |
 | `print` | few flat inks, a dot screen and paper grain |
 | `tape` | home video tape: line wobble, colour bleed, tracking band, scan lines |
+| `handdrawn` | ink lines that boil, flat washes, hatched shadows, ten drawings a second |
 | `gloss` | lit edges that give flat shapes volume, with a soft lens fall-off |
 
 ```sh
@@ -358,9 +365,11 @@ funkbox loop still  --shader shaders/plasma.frag --style print -o out/print.png
 funkbox loop still  --preset liquid-disco --style all -o out/styles.png   # plain and every pack, labelled
 ```
 
-The pack replaces the recipe's palette and post passes; an explicit `--palette` or `--post` wins over the pack. The
+The pack replaces the recipe's palette and post passes, and may set `draw_fps`; an explicit `--palette`, `--post` or
+`--draw-fps` wins over the pack. The
 palette only recolours shaders that use it, not image layers. Pixel sizes follow the render size, and the sidecar
 records the resolved passes, so it reproduces the render by itself.
 
-A pack is one file, `templates/styles/NAME.json`: `{"description", "palette", "post": [{"name", <param>: value}]}`.
+A pack is one file, `templates/styles/NAME.json`: `{"description", "palette", "post": [{"name", <param>: value}]}`, with an
+optional `"draw_fps"`.
 Unknown keys, passes or params, and values outside a pass's range, are errors.

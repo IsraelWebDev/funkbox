@@ -97,7 +97,8 @@ different from the last: new pictures, another genre, another ending. Never a ka
 - **Optional finishes and features.** Nothing here is required: use one only when it serves today's idea, and many
   days need none. Vary them; the same finish every day makes the videos look alike.
   - `looks.py --style NAME`: a style pack, palette plus post passes over a look. `papercraft` (layered card with cast
-    shadows), `print` (flat inks and a dot screen), `tape` (VHS wobble and colour bleed), `gloss` (lit edges, depth).
+    shadows), `print` (flat inks and a dot screen), `tape` (VHS wobble and colour bleed), `gloss` (lit edges, depth),
+    `handdrawn` (boiling ink lines, flat washes, ten drawings a second; best on clear shapes).
   - `looks.py --relief 0.6`: gives flat shapes a light and a shadow side (0 to 1; off by default). Works with a style.
     Add either flag to `--still` first and LOOK: the effect can be faint on a busy look, and a style's palette does
     nothing on a shader with fixed colours.

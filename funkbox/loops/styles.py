@@ -1,8 +1,8 @@
 """Style packs: a named finish (palette + post passes) that goes over any look, shader or recipe.
 
-A pack is ``templates/styles/<name>.json``: ``{"description", "palette", "post": [{"name", <param>: value}]}``.
-Applying one replaces the recipe's palette and post passes and leaves its layers, text and timing alone, so the same
-picture can be restyled without editing it. The result is an ordinary recipe: the sidecar of a styled render holds
+A pack is ``templates/styles/<name>.json``: ``{"description", "palette", "post": [{"name", <param>: value}]}``,
+and optionally ``"draw_fps"`` (hold each drawing, see Settings2). Applying one replaces the recipe's palette and post
+passes and leaves its layers, text, length and motion alone, so the same picture can be restyled without editing it. The result is an ordinary recipe: the sidecar of a styled render holds
 the resolved passes and reproduces it without the pack.
 
 Pixel sizes in a pack are written for a 540 px short side and scaled to the size being rendered, so a small preview
@@ -24,9 +24,9 @@ if TYPE_CHECKING:  # the CLI lists the styles while it builds its parser: do not
 ROOT = Path(__file__).resolve().parents[2]
 STYLES_DIR = ROOT / "templates" / "styles"
 REFERENCE_SIDE = 540
-#: params measured in pixels (papercut scales its own distances inside the shader)
+#: params measured in pixels (papercut and sketch scale their own distances inside the shader)
 PIXEL_PARAMS = {"chroma": ("px",), "halftone": ("cell",), "relief": ("px",), "vhs": ("jitter", "bleed")}
-KEYS = {"description", "palette", "post"}
+KEYS = {"description", "palette", "post", "draw_fps"}
 
 
 def list_styles() -> list[str]:
@@ -54,6 +54,8 @@ def load_style(name: str) -> dict:
         raise ValueError(f"{where}: unknown key(s) {bad}; a style may set {sorted(KEYS)}")
     if pack.get("palette") not in PALETTES:
         raise ValueError(f"{where}: unknown palette {pack.get('palette')!r}; have {sorted(PALETTES)}")
+    if not 0 <= pack.get("draw_fps", 0) <= 60:
+        raise ValueError(f"{where}: draw_fps={pack['draw_fps']} is outside 0..60")
     for entry in pack.get("post", []):
         known = _pass_params(entry["name"])
         for key, value in entry.items():
@@ -85,5 +87,6 @@ def apply_style(recipe: Recipe2, name: str, size: tuple[int, int] | None = None)
     factor = min(size or (recipe.settings.width, recipe.settings.height)) / REFERENCE_SIDE
     out = copy.deepcopy(recipe)
     out.palette = pack["palette"]
+    out.settings.draw_fps = pack.get("draw_fps", out.settings.draw_fps)
     out.post = [PostPass(e["name"], _scaled(e, factor)) for e in pack.get("post", [])]
     return out
