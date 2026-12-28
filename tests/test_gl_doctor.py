@@ -166,7 +166,12 @@ def test_doctor_reports_software_only_as_success(monkeypatch, capsys, tmp_path):
     install(monkeypatch, {"default": err, "egl": err, "egl-software": True})
     missing = tmp_path / "missing"
     fake_cfg = SimpleNamespace(
-        describe=lambda: ["test config"], fastsd_dir=missing, gimp_mcp_dir=missing, gimp_exe=None, fake_sd=False
+        describe=lambda: ["test config"],
+        fastsd_dir=missing,
+        gimp_mcp_dir=missing,
+        gimp_exe=None,
+        rife_dir=missing,
+        fake_sd=False,
     )
     monkeypatch.setattr(config, "get", lambda *a, **k: fake_cfg)
     import funkbox.media as media
