@@ -98,6 +98,7 @@ def test_half_speed_is_twice_as_long_with_its_sound(work):
     p = smooth.smooth(moving(work / "a.mp4", 15, audio=True), speed=0.5, name="sm-half")
     i = clip.info(p)
     assert i.duration == pytest.approx(2.0, abs=0.12) and i.fps == 15 and i.audio
+    assert not list(p.parent.glob("*.part.mp4"))
     assert repeats(frames(p, 15)[:-3]) == 0
 
 

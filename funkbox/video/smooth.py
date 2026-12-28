@@ -85,6 +85,7 @@ def smooth(
         raise VideoError(f"smooth: {inf.duration:.0f}s is long for this (at most {MAX_SOURCE_S:g}s); trim it first")
     tag = f"slow{speed:g}".replace(".", "_") if speed < 1 else f"{out_fps:g}fps".replace(".", "_")
     out = clip._out_path(inf.path, out_dir, name or clip._default_name(inf.path, tag))
+    part = out.with_suffix(".part.mp4")  # an interrupted run must not leave half a clip that looks finished
     after = ["-t", f"{inf.duration / speed:.3f}"]
     if inf.audio:
         after += [*(["-af", _atempo(speed)] if speed < 1 else []), "-c:a", "aac", "-b:a", "192k"]
@@ -92,11 +93,11 @@ def smooth(
     if engine == "rife":
         size = _size(inf.path)
         sound = ["-i", str(inf.path), "-map", "0:v", "-map", "1:a?"]
-        _rife(inf.path, 0.0, inf.duration, inf.fps, rate, size, out_fps, [*sound, *after], out)
-        return out
+        _rife(inf.path, 0.0, inf.duration, inf.fps, rate, size, out_fps, [*sound, *after], part)
+        return part.replace(out)
     vf = f"{_filter(rate, _fit(inf.width, inf.height))},setpts=PTS/{speed:g}"
-    _encode(["-i", str(inf.path), "-vf", vf, "-r", f"{out_fps:g}", *after, "-y", str(out)], out)
-    return out
+    _encode(["-i", str(inf.path), "-vf", vf, "-r", f"{out_fps:g}", *after, "-y", str(part)], part)
+    return part.replace(out)
 
 
 def _size(path: Path) -> tuple[int, int]:
