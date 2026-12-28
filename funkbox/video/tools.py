@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from funkbox.config import cli_path
 from funkbox.mcp_util import png as _png, safe
 from funkbox.tool_options import CaptionStyle, SubtitleAnchor
@@ -47,6 +49,24 @@ def video_trim(
 
     p = clip.trim(path, start, end, None, name, accurate, duration)
     return clip.info(p).text() + f"\nfile: {p}"
+
+
+@safe
+def video_smooth(
+    path: str,
+    speed: float = 1.0,
+    fps: float | None = None,
+    name: str = "",
+    engine: Literal["auto", "rife", "ffmpeg"] = "auto",
+) -> str:
+    """Draw in-between frames into a new file in <out>/video/: slow motion that does not stutter (``speed`` 0.1 to 1;
+    0.5 is half speed, twice as long, sound slowed at the same pitch) or a higher frame rate (``fps``; default the
+    source's when slowed, else 60). At most 120 s of source; about one new 720p frame a second on a laptop.
+    ``engine`` auto draws with RIFE when it is installed, else with ffmpeg, whose fast motion ghosts: look at the result. For one reel shot use the source's ``"smooth": true`` instead."""
+    from funkbox.video import clip, smooth
+
+    p = smooth.smooth(path, speed, fps, None, name, engine)
+    return f"{clip.info(p).text()}, drawn by {smooth.engine_for(engine)}\nfile: {p}"
 
 
 @safe
@@ -224,6 +244,7 @@ TOOLS = [
     video_info,
     video_scenes,
     video_trim,
+    video_smooth,
     video_subtitles,
     video_contact_sheet,
     video_edit,

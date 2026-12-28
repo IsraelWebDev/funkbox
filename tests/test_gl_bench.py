@@ -48,7 +48,12 @@ def _doctor_env(monkeypatch, tmp_path):
 
     missing = tmp_path / "missing"
     cfg = SimpleNamespace(
-        describe=lambda: ["test config"], fastsd_dir=missing, gimp_mcp_dir=missing, gimp_exe=None, fake_sd=False
+        describe=lambda: ["test config"],
+        fastsd_dir=missing,
+        gimp_mcp_dir=missing,
+        gimp_exe=None,
+        rife_dir=missing,
+        fake_sd=False,
     )
     monkeypatch.setattr(config, "get", lambda *a, **k: cfg)
     monkeypatch.setattr(media, "ffmpeg_exe", lambda: "ffmpeg")

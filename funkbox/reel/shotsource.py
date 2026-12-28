@@ -3,6 +3,7 @@ shot's motion."""
 
 from __future__ import annotations
 
+import math
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +15,7 @@ from PIL import Image
 from funkbox.config import resolve_path
 from funkbox.gl.recipe import Recipe2, load_recipe
 from funkbox.media import require_ffmpeg
+from funkbox.video import smooth
 
 from . import captions as captions_mod
 from . import depth as depthmod
@@ -219,10 +221,17 @@ class ShotSources:
     def _windowed_video(self, span: ShotSpan, sh: Shot, stt: _SourceState, local: int) -> np.ndarray:
         src = sh.source
         if stt.video is None:
-            path = self._res(src.value)
-            dw, dh = framing.decode_size(framing.probe_video(path))
-            rate = framing.decode_fps(self.fps, src.speed)
-            stt.video = VideoStream(path, dw, dh, rate, src.trim, src.loop, "native")
+            path, trim = self._res(src.value), src.trim
+            info = framing.probe_video(path)
+            dw, dh = framing.decode_size(info)
+            rate = framing.decode_fps(self.fps, src.speed, info.fps)
+            if src.smooth and (need := smooth.rate_for(info.fps, self.fps, src.speed)):
+                seconds = (span.end_frame - span.start_frame) / self.fps
+                start, end = trim or (0.0, info.duration or math.inf)
+                length = min(end - start, framing.source_time(seconds, seconds, src.speed) + 0.1)
+                dw, dh = smooth._fit(dw, dh) or (dw, dh)
+                path, trim, rate = smooth.cached_piece(path, start, length, need, (dw, dh), info.fps), None, need
+            stt.video = VideoStream(path, dw, dh, rate, trim, src.loop, "native")
             stt.extra["decode"] = (dw, dh, rate)
         dw, dh, rate = stt.extra["decode"]
         dur = (span.end_frame - span.start_frame) / self.fps

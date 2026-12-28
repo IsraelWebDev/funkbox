@@ -33,6 +33,15 @@ def cmd_trim(a) -> int:
     return 0
 
 
+def cmd_smooth(a) -> int:
+    from funkbox.video import clip, smooth
+
+    p = smooth.smooth(cli_path(a.video), a.speed, a.fps, a.out, a.name or "", a.engine)
+    print(f"{clip.info(p).text()}, drawn by {smooth.engine_for(a.engine)}")
+    print(f"file: {p}")
+    return 0
+
+
 def cmd_subtitles(a) -> int:
     import json
     from funkbox.video import clip
@@ -165,6 +174,18 @@ def add_cli(sub) -> None:
     p.add_argument("--out")
     p.add_argument("--name")
     p.set_defaults(fn=cmd_trim)
+    p = vs.add_parser(
+        "smooth", help="draw in-between frames: slow motion that does not stutter, or a higher frame rate"
+    )
+    p.add_argument("video")
+    p.add_argument("--speed", type=float, default=1.0, help="0.1 to 1; 0.5 is half speed (default 1)")
+    p.add_argument("--fps", type=float, help="frame rate of the result (default: the source's when slowed, else 60)")
+    p.add_argument(
+        "--engine", default="auto", choices=("auto", "rife", "ffmpeg"), help="auto: RIFE when installed, else ffmpeg"
+    )
+    p.add_argument("--out")
+    p.add_argument("--name")
+    p.set_defaults(fn=cmd_smooth)
     p = vs.add_parser("subtitles", help="burn in subtitles from an .srt/.vtt or a cues JSON")
     p.add_argument("video")
     p.add_argument("--srt")

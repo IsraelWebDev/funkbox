@@ -8,6 +8,7 @@ changed and nothing is overwritten: outputs go to `FUNK_OUT/video/` and a name t
 | `video_info(path)` | `funkbox video info clip.mp4` | duration, size, frame rate, codec, audio |
 | `video_scenes(path, threshold, min_shot)` | `funkbox video scenes trailer.mp4` | finds the cuts; writes `<name>.scenes.jpg` (one frame per shot, with times) and `<name>.scenes.json`, which lists every shot as a ready reel source `{"video": ..., "trim": [start, end]}` |
 | `video_trim(path, start, end \| duration, accurate)` | `funkbox video trim clip.mp4 3.2 6.0` | a piece in a new file; frame-accurate (re-encoded H.264/AAC) by default, `--fast` copies the streams from the nearest earlier keyframe |
+| `video_smooth(path, speed, fps)` | `funkbox video smooth clip.mp4 --speed 0.5` | draws in-between frames: slow motion that does not stutter (`speed` 0.1 to 1, sound slowed at the same pitch), or a higher frame rate (`--fps 60`). At most 120 s of source, and slow to make (about one new 720p frame a second on a laptop): trim first. See [In-between frames](#in-between-frames) |
 | `video_subtitles(path, cues \| srt, style, anchor, brand, words)` | `funkbox video subtitles clip.mp4 --srt subs.srt [--words clip.words.json]` | burns subtitles into a copy. `style` is one of the caption styles (auto-box, bold-pop, callout, lower-third, red-box); `anchor` is auto (the default: five frames across each caption are checked with OpenCV's Haar cascade, the least busy place that no face covers is used, and bottom when no face is seen; without OpenCV it is bottom and the audit says so), top, center or bottom. `words` (a `<name>.words.json` from `video transcribe`) makes each word appear when it is said, with the word highlight following it; the cue text is still drawn exactly, the transcript only sets the times. A cue the transcript never heard is drawn whole, and the audit says so |
 | `video_contact_sheet(path, every_s, cols, name)` | `funkbox video sheet clip.mp4 --every 2` | a grid of frames every N seconds, each labelled with its time (`<name>-contact.jpg`). Use it to find moments the cuts miss, such as single takes in home video. At most 240 frames |
 | `video_edit(cuts, transition, grade, aspect, target_mb)` | `funkbox video edit cuts.json --target-mb 8` | one render from a cut list `[{"path", "start", "end"}, ...]`: each cut framed to 9:16 or 16:9 at 30 fps (`frame`: `pad`, `crop` or `blurred-bg`), graded (`funky`, `warm` or `none`), joined with a white `flash` or a hard `cut` (audio crossfaded). `stabilize` (default `auto`) checks each source for camera shake and steadies only the shaky ones with vidstab (cached per file, cut timing kept); `off` keeps the picture as shot. `target_mb` aims the bitrate at a file size. `preview` renders half size in seconds, so check the cuts first, then render again without it. Takes the trims from `video_scenes` or the sheet. Refuses a flash cut under 0.5 s |
@@ -29,6 +30,29 @@ right-to-left for Hebrew. The text is never rewritten (tags such as `<i>` are dr
 `<name>.text_audit.json` proves every cue was drawn exactly. A portrait video uses the reels safe area (clear of the
 app's buttons); a landscape one keeps clear of the player controls.
 
+
+## In-between frames
+
+`video smooth` and a reel shot's `"smooth": true` draw with one of two engines; the command prints which one ran.
+
+- **ffmpeg** is always there. Good for gentle motion; on a fast camera move or a crossing player it ghosts.
+- **RIFE** (optional) is a small neural network that handles fast motion much better, at about the same speed. It needs
+  a GPU with Vulkan; an integrated one will do. Download the release for your system (about 400 MB, MIT) from
+  <https://github.com/nihui/rife-ncnn-vulkan/releases>, unpack it, and put the folder at `vendor/rife-ncnn-vulkan`, or
+  name it in `funkbox.toml` as `rife_dir` (or `FUNK_RIFE_DIR`). `funkbox doctor` shows whether it is found.
+
+RIFE is used when it is installed. `--engine ffmpeg` picks the other one for one command, `FUNK_RIFE_DIR=off` for
+everything. Clips are split at the cuts first, so one shot does not melt into the next; a soft cut between two similar
+pictures can be missed.
+
+Mean PSNR (dB, higher is closer) of redrawn frames against the real ones, 1280x720, i7-1255U laptop with Iris Xe:
+
+| clip | repeat | ffmpeg | RIFE 4.6 |
+|---|---|---|---|
+| game trailer, close-up | 18.2 | 24.3 | 26.0 |
+| game trailer, fast camera | 15.0 | 19.7 | 22.6 |
+| phone video | 23.0 | 31.3 | 32.0 |
+| shader loop, 720x720 | 26.9 | 38.2 | 39.4 |
 
 ## Plan-driven renders (proposed, not live)
 

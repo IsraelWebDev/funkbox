@@ -162,6 +162,7 @@ class Source:
     focus_auto: bool = False  # focus "auto": the centre of where the clip changes (reel activity), found at load
     pad: str = "#000000"  # fit=contain / framing past the edge: #hex or "blur"
     speed: tuple[float, float] = (1.0, 1.0)  # video playback speed at shot start / end (ramp)
+    smooth: bool = False  # video: draw the in-between frames a slow speed needs (funkbox.video.smooth)
     grid: Grid | None = None  # kind "grid" only
     mask_copy_id: str | None = None  # kind "funk2" only: the copy line that is the recipe's one text mask
     hide: tuple[tuple[float, float, float, float], ...] = ()  # image/video: [x, y, w, h] regions blurred out
@@ -573,6 +574,9 @@ def _parse_source(r: _R, shot_id: str = "") -> Source:
             r.errs.append(f"{r.path}.speed: expected a number or [start, end] between 0.1 and 8 (a ramp), got {sp!r}")
         if kind != "video":
             r.errs.append(f"{r.path}.speed: only a video source has a speed")
+    src.smooth = r.b("smooth", False)
+    if src.smooth and kind != "video":
+        r.errs.append(f"{r.path}.smooth: only a video source has in-between frames")
     r.finish()
     return src
 

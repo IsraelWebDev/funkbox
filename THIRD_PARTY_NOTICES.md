@@ -14,6 +14,7 @@ file is in this repository; "downloaded" means fetched on request; "optional" me
 | Piper voice `en_US-ljspeech-medium` | public-domain training data (LJ Speech); model released under MIT | downloaded by `funkbox reel setup-models` into `models/` |
 | Kokoro-82M v1.0 (ONNX) and its voice pack | Apache-2.0 | the default voice, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | LaMa (ONNX) | Apache-2.0 | the inpaint model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
+| rife-ncnn-vulkan (RIFE) | MIT | optional in-between frames for video; the user installs the program, funkbox runs it as a separate process |
 | MobileSAM (ONNX) | MIT | the click-to-mask model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | U-2-Net-P (u2netp, ONNX) | Apache-2.0 (the model card of the rembg copy says so; the upstream weight licence was not re-verified from the primary source) | the opt-in neural cut-out, downloaded by `funkbox reel setup-models` into `models/` (hash-checked). Not rembg's default bria-rmbg model, which needs a paid commercial agreement |
 | faster-whisper | MIT (optional, `requirements-transcribe.txt`) | runs Whisper speech models locally; the model files download from Hugging Face on first use |
