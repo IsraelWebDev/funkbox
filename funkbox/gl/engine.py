@@ -324,6 +324,10 @@ class Engine:
     def _render(self, recipe: Recipe2, t: float, frame: int, grain: bool) -> np.ndarray:
         prep = self.prepare(recipe)
         rec = prep.recipe
+        n = rec.settings.drawings
+        if n < rec.settings.frames:  # held drawings: everything stands still until the next one
+            t = math.floor(t * n + 1e-6) / n
+            frame = round(t * rec.settings.frames)
         self._audio = self._audio_for(rec)
         if not rec.layers:
             raise ValueError("recipe has no layers")

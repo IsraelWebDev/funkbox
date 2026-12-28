@@ -53,10 +53,16 @@ class Settings2:
     audio_loop: bool = False  # the audio is one loop long (a cut section): analysed as a circle, loop check on
     beats: int = 0  # beats per loop: drives iBeat (0 = no beat grid); an audio loop sets it to bars x meter
     meter: int = 4  # beats per bar, for iBeat's bar phase
+    draw_fps: float = 0  # drawings per second: each is held until the next, as in hand-drawn animation (0 = off)
 
     @property
     def frames(self) -> int:
         return max(1, round(self.fps * self.seconds))
+
+    @property
+    def drawings(self) -> int:
+        """Different pictures per loop: every frame, or fewer when draw_fps holds them."""
+        return min(self.frames, max(1, round(self.draw_fps * self.seconds))) if self.draw_fps else self.frames
 
 
 @dataclass
@@ -179,6 +185,7 @@ class Recipe2:
                     or (k == "audio_loop" and not v)
                     or (k == "beats" and not v)
                     or (k == "meter" and v == 4)
+                    or (k == "draw_fps" and not v)
                 )
             },
             "palette": {"name": self.palette, "cycles": self.cycles},
@@ -221,6 +228,9 @@ class Recipe2:
                 raise ValueError(
                     f"settings.{key} must be a whole number" + (" (0 or more)" if key == "beats" else " (1 or more)")
                 )
+        d_ = settings.draw_fps
+        if isinstance(d_, bool) or not isinstance(d_, (int, float)) or not 0 <= d_ <= 60:
+            raise ValueError("settings.draw_fps must be a number of drawings per second, 0 (off) to 60")
         if settings.beats and settings.beats % settings.meter:
             raise ValueError(
                 f"settings.beats ({settings.beats}) must be a whole number of bars of settings.meter "

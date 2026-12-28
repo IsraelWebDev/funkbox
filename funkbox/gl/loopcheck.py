@@ -80,7 +80,9 @@ def validate_loop(
     rec = copy.deepcopy(recipe)
     if frames is not None:
         rec.settings.fps, rec.settings.seconds = int(frames), 1.0
-    n = rec.settings.frames
+    audio_loop = bool(rec.settings.audio and rec.settings.audio_loop)
+    # held drawings (settings.draw_fps): a step is from one drawing to the next, not between two equal frames
+    n = rec.settings.frames if audio_loop else rec.settings.drawings
     aspect = rec.settings.width / rec.settings.height
     if aspect >= 1:
         h, w = size, int(round(size * aspect))
@@ -91,8 +93,7 @@ def validate_loop(
     try:
         f0 = eng.render_at_t(rec, 0.0, grain=False)
         fn = eng.render_at_t(rec, 1.0, grain=False)
-        fprev = eng.render(rec, n - 1, grain=False) if n > 1 else f0
-        audio_loop = bool(rec.settings.audio and rec.settings.audio_loop)
+        fprev = eng.render_at_t(rec, (n - 1) / n, grain=False) if n > 1 else f0
         steps = []
         wrap_step = inner_step = 0.0
         if audio_loop:  # every step, each frame rendered once
@@ -111,8 +112,8 @@ def validate_loop(
         else:
             k = max(1, n // 8)
             for i in range(0, max(1, n - 1), k):
-                a = eng.render(rec, i, grain=False)
-                b = eng.render(rec, min(i + 1, n), grain=False)
+                a = eng.render_at_t(rec, i / n, grain=False)
+                b = eng.render_at_t(rec, min(i + 1, n) / n, grain=False)
                 steps.append(_mad(a, b))
     finally:
         if own:

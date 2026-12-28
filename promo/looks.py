@@ -80,6 +80,7 @@ def recipe(
 
         styled = apply_style(Recipe2.from_dict(doc), style).to_dict()
         doc["palette"] = styled["palette"]
+        doc["settings"] = styled["settings"]  # a pack may hold its drawings (draw_fps)
         doc["post"] = post[:-1] + styled["post"]  # keep relief (first), drop the default grain
     return doc
 
@@ -173,7 +174,9 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--still", action="store_true", help="four small frames in one PNG instead of the loop")
     ap.add_argument("--relief", type=float, default=0.0, help="0 to 1: gives flat shapes volume (default off)")
-    ap.add_argument("--style", default="", help="a style pack (templates/styles): papercraft, print, tape, gloss")
+    ap.add_argument(
+        "--style", default="", help="a style pack (templates/styles): papercraft, print, tape, gloss, handdrawn"
+    )
     x = ap.parse_args()
     d = Path(x.day).resolve()
     try:

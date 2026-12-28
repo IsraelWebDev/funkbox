@@ -1,0 +1,6 @@
+{
+  "description": "Drawn by hand: ink lines that boil, flat washes, hatched shadows, ten drawings a second.",
+  "palette": "paper",
+  "draw_fps": 10,
+  "post": [{"name": "sketch"}]
+}
