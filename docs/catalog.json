@@ -602,6 +602,7 @@
               {
                 "enum": [
                   "gloss",
+                  "handdrawn",
                   "papercraft",
                   "print",
                   "tape"
@@ -870,6 +871,7 @@
               {
                 "enum": [
                   "gloss",
+                  "handdrawn",
                   "papercraft",
                   "print",
                   "tape"
@@ -1111,6 +1113,7 @@
               {
                 "enum": [
                   "gloss",
+                  "handdrawn",
                   "papercraft",
                   "print",
                   "tape"
@@ -1352,6 +1355,7 @@
               {
                 "enum": [
                   "gloss",
+                  "handdrawn",
                   "papercraft",
                   "print",
                   "tape"

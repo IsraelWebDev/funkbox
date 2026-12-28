@@ -24,7 +24,7 @@ SHUTTER = 0.5  # fraction of one frame interval the virtual shutter stays open (
 def blurred_frame(eng: Engine, rec: Recipe2, i: int, n: int, blur: int) -> np.ndarray:
     """Frame ``i`` of ``n`` as the mean of ``blur`` sub-frames spread across the shutter, centred on the frame.
     Loop time wraps (t mod 1), so frames 0 and n-1 blur across the seam and the loop stays seamless."""
-    if blur <= 1:
+    if blur <= 1 or rec.settings.drawings < rec.settings.frames:  # a held drawing does not smear into the next
         return eng.render(rec, i)
     acc = np.zeros((eng.h, eng.w, 3), np.float32)
     for j in range(blur):

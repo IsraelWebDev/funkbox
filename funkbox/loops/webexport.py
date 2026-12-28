@@ -76,6 +76,7 @@ def _uniforms(rec: Recipe2) -> dict:
         "u_pal_cycles": int(lay.extra.get("cycles", rec.cycles)),
         "iSeed": float(rec.settings.seed),
         "u_frames": int(rec.settings.frames),
+        "drawings": rec.settings.drawings if rec.settings.drawings < rec.settings.frames else 0,
         "params": params,
     }
 
@@ -153,6 +154,7 @@ const LOOP = __LOOP__;
   // draw(t): the loop at position t in [0, 1); t = 0 and t = 1 are the same frame
   const draw = (t) => {
     resize();
+    if (u.drawings) t = Math.floor(t * u.drawings + 1e-6) / u.drawings;  // held drawings (settings.draw_fps)
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform3f(U("iResolution"), canvas.width, canvas.height, 1);
     gl.uniform1f(U("iLoop"), t);

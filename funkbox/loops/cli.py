@@ -295,6 +295,10 @@ def _finish(rec, args, size: tuple[int, int] | None = None):
         rec.palette = args.palette
     if args.post:
         rec.post = _parse_post(args.post)
+    if args.draw_fps is not None:
+        if not 0 <= args.draw_fps <= 60:
+            raise UsageError("--draw-fps: drawings per second, 0 (off) to 60")
+        rec.settings.draw_fps = args.draw_fps
     if rec.palette not in PALETTES:
         raise UsageError(f"unknown palette {rec.palette!r}; have {sorted(PALETTES)}")
     return rec
@@ -630,6 +634,9 @@ def _add_source_args(p: argparse.ArgumentParser, *, render: bool = False, extra_
         choices=[*list_styles(), *extra_styles],
         help="a style pack: its palette and post passes (see: loop list)"
         + ("; all: one labelled sheet of the plain frame and every pack" if extra_styles else ""),
+    )
+    p.add_argument(
+        "--draw-fps", type=float, metavar="N", help="hold each drawing: N different pictures a second (0 = every frame)"
     )
     if render:
         p.add_argument("--fps", type=int)

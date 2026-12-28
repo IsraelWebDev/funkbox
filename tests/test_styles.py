@@ -26,7 +26,7 @@ def small(**kw):
 
 
 def test_the_shipped_packs():
-    assert styles.list_styles() == ["gloss", "papercraft", "print", "tape"]
+    assert styles.list_styles() == ["gloss", "handdrawn", "papercraft", "print", "tape"]
 
 
 @pytest.mark.parametrize("name", styles.list_styles())
@@ -37,7 +37,9 @@ def test_a_pack_replaces_only_the_finish(name):
     pack = styles.load_style(name)
     assert out.palette == pack["palette"]
     assert [p.name for p in out.post] == [e["name"] for e in pack["post"]]
-    assert out.layers == base.layers and out.text == base.text and out.settings == base.settings
+    assert out.layers == base.layers and out.text == base.text
+    out.settings.draw_fps = base.settings.draw_fps  # the one setting a pack may change
+    assert out.settings == base.settings
     assert base.to_dict() == before  # the input is not modified
 
 
@@ -70,6 +72,7 @@ def test_scaled_params_include_the_shader_defaults():
         ({"palette": "nope"}, "unknown palette"),
         ({"palette": "acid", "fonts": []}, "unknown key"),
         ({"palette": "acid", "post": [{"name": "nope"}]}, "unknown post pass"),
+        ({"palette": "acid", "draw_fps": 90}, "outside 0..60"),
         ({"palette": "acid", "post": [{"name": "grain", "amout": 0.1}]}, "no param"),
         ({"palette": "acid", "post": [{"name": "grain", "amount": 5}]}, "outside"),
     ],
