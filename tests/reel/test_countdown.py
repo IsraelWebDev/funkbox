@@ -90,3 +90,53 @@ def test_every_number_is_drawn_on_its_beat_and_audited(deck, gl):
     assert all(e["text_exact"] and e["copy_id"] is None for e in nums)
     fps = audit["fps"]  # 120 BPM: a number every half second
     assert [e["first_frame"] for e in nums] == [round(i * fps / 2) for i in range(5)]
+
+
+def test_over_counts_to_a_large_number_in_a_few_eased_steps():
+    cd = S.parse_reel(reel_dict({"from": 0, "to": 1839, "over": "beats:2"})).shots[0].countdown
+    values = cd.values
+    assert values[0] == 0 and values[-1] == 1839 and len(values) == 13
+    gaps = [b - a for a, b in zip(values, values[1:])]
+    assert gaps == sorted(gaps, reverse=True) and min(gaps) > 0, "big jumps first, always upwards"
+    assert timeline.countdown_step(cd, 0.5) == pytest.approx(1.0 / 12)
+    down = S.parse_reel(reel_dict({"from": 500, "to": 1, "over": 1})).shots[0].countdown.values
+    assert down[0] == 500 and down[-1] == 1 and down == sorted(down, reverse=True)
+    assert S.parse_reel(reel_dict({"from": 0, "to": 3, "over": "bars:0.5"})).shots[0].countdown.values == [0, 1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"from": 0, "to": 50, "over": 0.2},
+        {"from": 0, "to": 50, "over": "beats:0"},
+        {"from": 0, "to": 50, "over": 1, "every": "beats:1"},
+    ],
+)
+def test_a_bad_over_is_a_reel_error_at_its_path(bad):
+    with pytest.raises(S.ReelError) as e:
+        S.parse_reel(reel_dict(bad))
+    assert "countdown.over" in str(e.value)
+
+
+def test_over_too_short_in_beats_or_too_long_for_the_shot_is_an_error(deck):
+    rep = validate(reel_dict({"from": 0, "to": 50, "over": "beats:1"}), base_dir=deck, deep=False)
+    assert any("at least 0.6s" in e for e in rep.errors), rep.errors
+    rep = validate(reel_dict({"from": 0, "to": 50, "over": "beats:8"}), base_dir=deck, deep=False)
+    assert any("do not fit the shot" in e for e in rep.errors), rep.errors
+
+
+def test_over_draws_every_step_and_ends_on_the_exact_number(deck, gl):
+    out = render.render_reel(
+        reel_dict({"from": 0, "to": 1839, "over": "beats:2"}),
+        "countup",
+        base_dir=deck,
+        out_dir=deck,
+        draft=True,
+        audit=True,
+        with_audio=False,
+    )
+    audit = json.loads(Path(out.paths["text_audit"]).read_text(encoding="utf-8"))
+    assert audit["ok"] is True, audit["missing"] + audit["inexact"]
+    nums = [e for e in audit["entries"] if e["slot"] == "countdown"]
+    assert len(nums) == 13 and nums[-1]["text"] == "1839"
+    assert nums[-1]["first_frame"] == round(audit["fps"] * 1.0), "the exact number arrives after two beats"

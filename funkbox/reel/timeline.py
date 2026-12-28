@@ -8,7 +8,7 @@ import math
 import statistics
 from dataclasses import dataclass
 
-from .schema import BEATS_RE, Reel
+from .schema import BEATS_RE, MIN_OVER, Reel
 
 VO_LEAD = 0.1  # VO clip starts this long after its shot starts
 VO_TAIL = 0.35  # a shot is at least VO length + this long
@@ -84,7 +84,18 @@ def beat_period(beats: list[float]) -> float:
 
 def countdown_step(countdown, period: float | None) -> float:
     """Seconds each number of a countdown is up: the given seconds, ``beats:N`` times the beat period, or the
-    default (one beat with a beat grid, else 1 s)."""
+    default (one beat with a beat grid, else 1 s). With ``over``, that time shared between its steps."""
+    if countdown.over is not None:
+        total = countdown.over
+        if isinstance(total, str):
+            if not period:
+                raise TimelineError(
+                    f"countdown over {total!r} needs a beat grid (set audio.bpm, or audio.music, or use seconds)"
+                )
+            total = float(total[6:]) * period
+        if total < MIN_OVER - 1e-6:
+            raise TimelineError(f"countdown over {countdown.over!r} is {total:.2f}s; give it at least {MIN_OVER}s")
+        return float(total) / max(1, len(countdown.values) - 1)
     every = countdown.every
     if every is None:
         return period if period else 1.0
