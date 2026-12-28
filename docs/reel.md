@@ -261,7 +261,7 @@ copy of the same frame). On video, `speed: 2` plays twice as fast and `speed: [1
 shot; `validate` warns when a clip runs out before its shot ends (its last frame is held unless `loop` is set).
 Slow motion (`speed` under 1) uses the clip's own frames when it has enough (a 60 fps clip at half speed). When it has
 not, frames repeat and `validate` says so: `"smooth": true` draws the ones in between with ffmpeg's motion
-interpolation. The piece is made once, on the first render, and kept in `<out>/video/smooth-cache/`. Look at the shot:
+interpolation. The piece is made once, on the first render (about a second per new 720p frame on a laptop), and kept in `<out>/video/smooth-cache/`. Look at the shot:
 fast or crossing motion can smear.
 
 **Hiding a region (`hide`).** A generated picture or clip whose lettering came out garbled (a sign, a label, a
