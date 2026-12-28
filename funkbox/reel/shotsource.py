@@ -230,7 +230,7 @@ class ShotSources:
                 start, end = trim or (0.0, info.duration or math.inf)
                 length = min(end - start, framing.source_time(seconds, seconds, src.speed) + 0.1)
                 dw, dh = smooth._fit(dw, dh) or (dw, dh)
-                path, trim, rate = smooth.cached_piece(path, start, length, need, (dw, dh)), None, need
+                path, trim, rate = smooth.cached_piece(path, start, length, need, (dw, dh), info.fps), None, need
             stt.video = VideoStream(path, dw, dh, rate, trim, src.loop, "native")
             stt.extra["decode"] = (dw, dh, rate)
         dw, dh, rate = stt.extra["decode"]

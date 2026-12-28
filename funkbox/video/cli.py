@@ -36,8 +36,8 @@ def cmd_trim(a) -> int:
 def cmd_smooth(a) -> int:
     from funkbox.video import clip, smooth
 
-    p = smooth.smooth(cli_path(a.video), a.speed, a.fps, a.out, a.name or "")
-    print(clip.info(p).text())
+    p = smooth.smooth(cli_path(a.video), a.speed, a.fps, a.out, a.name or "", a.engine)
+    print(f"{clip.info(p).text()}, drawn by {smooth.engine_for(a.engine)}")
     print(f"file: {p}")
     return 0
 
@@ -180,6 +180,9 @@ def add_cli(sub) -> None:
     p.add_argument("video")
     p.add_argument("--speed", type=float, default=1.0, help="0.1 to 1; 0.5 is half speed (default 1)")
     p.add_argument("--fps", type=float, help="frame rate of the result (default: the source's when slowed, else 60)")
+    p.add_argument(
+        "--engine", default="auto", choices=("auto", "rife", "ffmpeg"), help="auto: RIFE when installed, else ffmpeg"
+    )
     p.add_argument("--out")
     p.add_argument("--name")
     p.set_defaults(fn=cmd_smooth)

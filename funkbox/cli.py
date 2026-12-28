@@ -90,6 +90,9 @@ def cmd_doctor(args) -> int:
         "gimp-mcp",
         f"{cfg.gimp_mcp_dir}" + ("" if cfg.gimp_mcp_dir.exists() else " (not installed)"),
     )
+    from funkbox.video import rife
+
+    line(True if rife.program() else None, "RIFE", str(rife.program() or f"{cfg.rife_dir} (not installed)"))
     line(True if cfg.gimp_exe else None, "GIMP", cfg.gimp_exe or "not found")
     line(None, "image tools", "stub (STUDIO_FAKE_SD)" if cfg.fake_sd else "FastSD")
     if getattr(args, "bench", False):

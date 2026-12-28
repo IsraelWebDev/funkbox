@@ -39,6 +39,7 @@ _SOURCES: dict[str, str] = {
     "fastsd_dir": "FASTSD_DIR",
     "gimp_mcp_dir": "GIMP_MCP_DIR",
     "gimp_exe": "GIMP_EXE",
+    "rife_dir": "FUNK_RIFE_DIR",
     "gl_backend": "FUNK_GL_BACKEND",
     "fastsd_port": "FASTSD_PORT",
     "gimp_port": "GIMP_MCP_PORT",
@@ -62,6 +63,7 @@ class Config:
     fastsd_dir: Path
     gimp_mcp_dir: Path
     gimp_exe: str | None
+    rife_dir: Path  # an unpacked rife-ncnn-vulkan release (optional: better in-between frames)
     gl_backend: str  # "egl" | "default" | "software" | "" (default, EGL, then software)
     fastsd_port: int
     gimp_port: int
@@ -200,6 +202,7 @@ def get(root: Path | str | None = None) -> Config:
         fastsd_dir=path("fastsd_dir", base / "vendor" / "fastsdcpu", resolve=False),
         gimp_mcp_dir=path("gimp_mcp_dir", base / "vendor" / "gimp-mcp", resolve=False),
         gimp_exe=raw("gimp_exe"),
+        rife_dir=path("rife_dir", base / "vendor" / "rife-ncnn-vulkan", resolve=False),
         gl_backend=backend,
         fastsd_port=num("fastsd_port", 8000, int),
         gimp_port=num("gimp_port", 9877, int),
