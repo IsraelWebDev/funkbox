@@ -189,6 +189,7 @@ A shot can count down (or up) in large numbers, one on each beat, without a copy
 
 - `from`, `to` (required): whole numbers from 0 to 9999, both included, at most 100 numbers. `from` below `to` counts up.
 - `every` (optional): how long each number is up, as seconds (0.1 to 10), `"beats:N"` or `"bars:N"`. Default: one beat with a beat grid (`audio.bpm` or music), else 1 s. The last number holds until the shot ends.
+- `over` (optional, instead of `every`): count to `to` in this long, as seconds (0.6 to 10), `"beats:N"` or `"bars:N"`, however far it is: `{"from": 0, "to": 1839, "over": "beats:2"}` for a recap or milestone figure. It draws up to 13 numbers, big jumps first and small ones last, then holds `to`. The 100-number limit does not apply, and the audit lists the numbers drawn, not every one between.
 - `at` (optional): the number's centre, as [x, y] fractions of the frame. Default `[0.5, 0.5]`; it is pulled into the safe area.
 - `style` (optional): a caption style. Default `countdown` (templates/captions/countdown.json).
 

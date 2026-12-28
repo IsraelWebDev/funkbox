@@ -226,17 +226,23 @@ class Callout:
 
 @dataclass
 class Countdown:
-    """``countdown``: large numbers from ``start`` to ``stop`` (both included), one every ``every``. The digits are
-    generated, not typed, so they need no copy line; each one is listed in the text audit."""
+    """``countdown``: large numbers from ``start`` to ``stop`` (both included), one every ``every``, or, with
+    ``over``, in a few eased steps that reach ``stop`` after that long. The digits are generated, not typed, so they
+    need no copy line; each one drawn is listed in the text audit."""
 
     start: int = 10  # "from"
     stop: int = 1  # "to"
     every: float | str | None = None  # seconds | "beats:N" | None (= beats:1 with a beat grid, else 1 s)
     at: tuple = (0.5, 0.5)  # the number's centre, as fractions of the frame
     style: str = "countdown"
+    over: float | str | None = None  # seconds | "beats:N": reach ``stop`` after this long, however far it is
 
     @property
     def values(self) -> list[int]:
+        if self.over is not None:  # ease out: big jumps first, the last few small
+            span = self.stop - self.start
+            eased = (self.start + round(span * (1 - (1 - i / OVER_STEPS) ** 3)) for i in range(OVER_STEPS + 1))
+            return list(dict.fromkeys(eased))
         step = 1 if self.stop >= self.start else -1
         return list(range(self.start, self.stop + step, step))
 
@@ -804,6 +810,8 @@ def _parse_callout(r: _R) -> Callout:
 
 
 MAX_COUNTDOWN = 100  # numbers in one countdown
+OVER_STEPS = 12  # steps of a countdown with "over"
+MIN_OVER = 0.6  # s: shorter, and a step would be less than one frame
 
 
 def _parse_countdown(r: _R) -> Countdown:
@@ -813,7 +821,7 @@ def _parse_countdown(r: _R) -> Countdown:
             r.errs.append(f"{r._p(key)}: required")
     cd.start = r.num("from", 10, lo=0, hi=9999, integer=True)
     cd.stop = r.num("to", 1, lo=0, hi=9999, integer=True)
-    if abs(cd.stop - cd.start) >= MAX_COUNTDOWN:
+    if not r.has("over") and abs(cd.stop - cd.start) >= MAX_COUNTDOWN:
         r.errs.append(f"{r.path}: at most {MAX_COUNTDOWN} numbers, got {abs(cd.stop - cd.start) + 1}")
         cd.stop = cd.start
     if r.raw("every", None) is not None:
@@ -824,6 +832,18 @@ def _parse_countdown(r: _R) -> Countdown:
             cd.every = float(every)
         else:
             r.errs.append(f'{r._p("every")}: expected seconds (0.1..10), "beats:N" or "bars:N" (N > 0), got {every!r}')
+    if r.raw("over", None) is not None:
+        over = bars_to_beats(r.raw("over"))
+        if isinstance(over, str) and re.match(r"^beats:\d+(\.\d+)?$", over) and float(over[6:]) > 0:
+            cd.over = over
+        elif isinstance(over, (int, float)) and not isinstance(over, bool) and MIN_OVER <= over <= 10:
+            cd.over = float(over)
+        else:
+            r.errs.append(
+                f'{r._p("over")}: expected seconds ({MIN_OVER}..10), "beats:N" or "bars:N" (N > 0), got {over!r}'
+            )
+        if r.has("every"):
+            r.errs.append(f'{r._p("over")}: use "over" or "every", not both')
     cd.at = _point(r, "at") or (0.5, 0.5)
     cd.style = r.s("style", "countdown", pattern=ID_RE) or "countdown"
     r.finish()
