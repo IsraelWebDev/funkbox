@@ -14,7 +14,7 @@ from PIL import Image
 
 from funkbox.reel.depth import models_dir, models_manifest
 
-TILE = 256  # side of the part of a tile that is kept
+TILE = 512  # side of the part of a tile that is kept; bigger ones spend less of the time on the context
 PAD = 40  # context around it; wider than the network can see (about 37 px), so tiles leave no seams
 MAX_PIXELS = 40_000_000  # of the result
 
