@@ -23,12 +23,13 @@ from . import product as product_mod
 from . import textaudit
 from . import timeline as timeline_mod
 from .copydeck import CopyDeck
+from .drawon import draw_on
 from .schema import CaptionSpec, Reel, hex_rgb
 from .shotsource import ShotSources
 from .timeline import ShotSpan, resolve_transitions
 
 DRAFT_WIDTH, DRAFT_FPS = 540, 24
-TRANSITION_SECONDS = {"flash": 0.0, "push": 0.25, "crossfade": 0.3, "zoom-punch": 0.2}
+TRANSITION_SECONDS = {"flash": 0.0, "push": 0.25, "crossfade": 0.3, "zoom-punch": 0.2, "draw": 0.8}
 FLASH_FRAMES = 3
 _UNSET = object()  # "not computed yet" (None is a real beat-period result: no beat grid)
 
@@ -408,6 +409,8 @@ class Renderer:
         if kind == "zoom-punch":
             s = 1.08 - 0.08 * p
             return _zoom_about_center(cur, s)
+        if kind == "draw":  # over paper, not the outgoing shot
+            return draw_on(cur, p)
         prev = self._prev_last(span)
         if kind == "crossfade":
             return np.clip(prev * (1 - p) + cur * p + 0.5, 0, 255).astype(np.uint8)

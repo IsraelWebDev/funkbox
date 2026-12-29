@@ -159,6 +159,12 @@ A caption can put a pill behind the word the typewriter has reached. Set it in a
 - A caption cannot switch off its style's pill yet; use a style without one.
 - The text audit records the copy only, not the highlight.
 
+## Transitions
+
+A shot's `transition_in` says how it enters: `cut` (the default), `flash` (3 white frames), `push` (it slides up over the last shot), `crossfade`, `zoom-punch` (a short zoom that settles), `draw`, or `auto` (one of `flash`, `push`, `zoom-punch` and `crossfade`, the same on every render).
+
+`"transition_in": "draw"` makes the picture, clip or loop sketch itself in over 0.8 s: ink lines appear on paper where its edges are, swept from the top left, then its colours wash in the same way. It works best on pictures with clear shapes; fine texture turns into a lot of small lines. Captions and other overlays are part of the drawing. The outgoing shot is replaced by paper at once, so put the cut on a beat.
+
 ## Callout tags
 
 A shot can carry labels that point at a place in the picture. Each label shows a line of deck copy, centred on an anchor point, with an optional leader line to a second point:
