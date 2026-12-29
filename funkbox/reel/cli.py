@@ -694,7 +694,7 @@ def add_cli(sub) -> None:
     p = rsub.add_parser(
         "setup-models", help="download + verify the depth, voice (Piper, Kokoro) and LaMa models (once)"
     )
-    p.add_argument("--only", nargs="*", choices=["depth", "voice", "kokoro", "lama", "mobilesam", "u2netp"])
+    p.add_argument("--only", nargs="*", choices=["depth", "voice", "kokoro", "lama", "mobilesam", "u2netp", "edsr"])
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_setup_models)
     p = rsub.add_parser("cutout", help="alpha cut-out of a product photo on a plain background")

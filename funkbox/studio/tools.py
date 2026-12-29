@@ -86,10 +86,11 @@ def image_restyle(
 
 
 @safe
-def image_upscale(path: str, name: str = "") -> list:
-    """2x upscale of an image (factor 2 only). Uses FastSD's upscaler when it works on this machine, otherwise
-    LANCZOS plus a mild unsharp mask; the result says which method ran. Saved next to the other inputs."""
-    return _blocks(images.upscale(path, name))
+def image_upscale(path: str, name: str = "", factor: int = 2) -> list:
+    """2x or 4x upscale of an image. With the EDSR model installed (`funkbox reel setup-models --only edsr`) it needs
+    no FastSD; without it only 2x works (FastSD's upscaler, else LANCZOS plus a mild unsharp mask). The result says
+    which method ran. Saved next to the other inputs."""
+    return _blocks(images.upscale(path, name, factor))
 
 
 @safe

@@ -340,9 +340,13 @@
     },
     {
       "area": "image",
-      "description": "2x upscale of an image (factor 2 only). Uses FastSD's upscaler when it works on this machine, otherwise\nLANCZOS plus a mild unsharp mask; the result says which method ran. Saved next to the other inputs.",
+      "description": "2x or 4x upscale of an image. With the EDSR model installed (`funkbox reel setup-models --only edsr`) it needs\nno FastSD; without it only 2x works (FastSD's upscaler, else LANCZOS plus a mild unsharp mask). The result says\nwhich method ran. Saved next to the other inputs.",
       "input_schema": {
         "properties": {
+          "factor": {
+            "default": 2,
+            "type": "integer"
+          },
           "name": {
             "default": "",
             "type": "string"

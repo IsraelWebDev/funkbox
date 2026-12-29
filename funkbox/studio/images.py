@@ -22,6 +22,7 @@ from pathlib import Path
 from PIL import Image as PILImage
 
 from funkbox import config
+from funkbox.stills import superres
 from funkbox.studio import apps, sdcore
 
 
@@ -270,24 +271,31 @@ def restyle(
     return _result([res], prompt, nm, f"restyled {_rel(src)} at strength {strength:g}")
 
 
-def upscale(path: str, name: str = "") -> ImageResult:
-    """2x upscale of an image (factor 2 only). Uses FastSD's upscaler when it works on this machine, otherwise
-    LANCZOS plus a mild unsharp mask; the result says which method ran. Saved next to the other inputs."""
+def upscale(path: str, name: str = "", factor: int = 2) -> ImageResult:
+    """2x or 4x upscale of an image. With the EDSR model installed it runs here, without FastSD. Without the model, 2x
+    uses FastSD's upscaler when it works on this machine, otherwise LANCZOS plus a mild unsharp mask, and 4x is
+    refused. The result says which method ran. Saved next to the other inputs."""
+    if factor not in (2, 4):
+        raise ValueError("factor must be 2 or 4")
     src = find_image(path)
-    nm = sdcore.safe_name(name, src.stem[:50] + "-2x")
+    nm = sdcore.safe_name(name, src.stem[:50] + f"-{factor}x")
     cfg = config.get()
-    if cfg.fake_sd:
+    local = superres.available()
+    if not local and factor == 4:
+        raise ValueError(f"4x needs the upscale model: {superres.unavailable_reason()}")
+    if local or cfg.fake_sd:
         with PILImage.open(src) as im:
-            out = sdcore.upscale_lanczos(im)
+            out = superres.upscale(im, factor) if local else sdcore.upscale_lanczos(im)
         cfg.inputs.mkdir(parents=True, exist_ok=True)
         dest = cfg.inputs / (nm + ".png")
         out.save(dest)
-        res = {"path": str(dest), "width": out.width, "height": out.height, "method": "lanczos+unsharp (stub)"}
+        method = "edsr" if local else "lanczos+unsharp (stub)"
+        res = {"path": str(dest), "width": out.width, "height": out.height, "method": method}
     else:
         res = apps.fastsd.upscale({"path": str(src), "factor": 2, "name": nm})
     dest = Path(res["path"])
     return ImageResult(
-        f"saved {dest}\nimage path: {_rel(dest)}\n{res['width']}x{res['height']} (2x of {src.name}); "
+        f"saved {dest}\nimage path: {_rel(dest)}\n{res['width']}x{res['height']} ({factor}x of {src.name}); "
         f"method: {res['method']}",
         PILImage.open(dest),
     )
@@ -355,10 +363,11 @@ def add_cli(sub) -> None:
             stock.find(a.query, people=a.people, orientation=a.orientation, fallback=a.fallback, name=a.name)
         )
     )
-    p = ap.add_parser("upscale", help="2x upscale (FastSD's upscaler, else LANCZOS + unsharp)")
+    p = ap.add_parser("upscale", help="2x or 4x upscale (EDSR; without its model 2x only, through FastSD)")
     p.add_argument("path")
     p.add_argument("--name", default="")
-    p.set_defaults(fn=lambda a: _show(upscale(a.path, a.name)))
+    p.add_argument("--factor", type=int, default=2, choices=(2, 4))
+    p.set_defaults(fn=lambda a: _show(upscale(a.path, a.name, a.factor)))
 
 
 def image_group(sub):
