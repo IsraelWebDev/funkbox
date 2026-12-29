@@ -15,6 +15,7 @@ file is in this repository; "downloaded" means fetched on request; "optional" me
 | Kokoro-82M v1.0 (ONNX) and its voice pack | Apache-2.0 | the default voice, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | LaMa (ONNX) | Apache-2.0 | the inpaint model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | rife-ncnn-vulkan (RIFE) | MIT | optional in-between frames for video; the user installs the program, funkbox runs it as a separate process |
+| EDSR-base x2 (ONNX) | Apache-2.0 (the export has no card; its weights are identical to `eugenesiow/edsr-base`) | the upscale model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked); FastSD downloads the same file for itself. Trained on DIV2K, which its site limits to academic research |
 | MobileSAM (ONNX) | MIT | the click-to-mask model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | U-2-Net-P (u2netp, ONNX) | Apache-2.0 (the model card of the rembg copy says so; the upstream weight licence was not re-verified from the primary source) | the opt-in neural cut-out, downloaded by `funkbox reel setup-models` into `models/` (hash-checked). Not rembg's default bria-rmbg model, which needs a paid commercial agreement |
 | faster-whisper | MIT (optional, `requirements-transcribe.txt`) | runs Whisper speech models locally; the model files download from Hugging Face on first use |

@@ -112,5 +112,21 @@
     "license": "Apache-2.0",
     "license_note": "U-2-Net code and the u2netp weights are Apache-2.0 (xuebinqin/U-2-Net). This ONNX copy is the one rembg distributes (MD5 8e83ca70e441ab06c318d82300c84806, the value rembg publishes); upstream weight provenance not re-verified here. Do NOT swap in rembg's default bria-rmbg model: it needs a paid commercial agreement.",
     "license_url": "https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE"
+  },
+  "edsr": {
+    "name": "EDSR-base x2 (ONNX): the super-resolution model of image upscale",
+    "repo": "rupeshs/edsr-onnx",
+    "revision": "a6f8df241e6134c3d27d651a65386f118343013d",
+    "files": [
+      {
+        "url": "https://huggingface.co/rupeshs/edsr-onnx/resolve/a6f8df241e6134c3d27d651a65386f118343013d/edsr_onnxsim_2x.onnx",
+        "dest": "edsr_base_x2.onnx",
+        "sha256": "ab01e3530e5fd4761d2bcae41540092be5bc0b510c9327fa876ed4951a77ea75",
+        "size": 5501036
+      }
+    ],
+    "license": "Apache-2.0",
+    "license_note": "The ONNX export has no model card. Its 72 weight tensors are identical to pytorch_model_2x.pt of eugenesiow/edsr-base (Apache-2.0), checked 2026-12-29. EDSR was trained on DIV2K, which its site limits to academic research.",
+    "license_url": "https://huggingface.co/eugenesiow/edsr-base"
   }
 }
