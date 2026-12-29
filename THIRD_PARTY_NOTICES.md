@@ -14,7 +14,7 @@ file is in this repository; "downloaded" means fetched on request; "optional" me
 | Piper voice `en_US-ljspeech-medium` | public-domain training data (LJ Speech); model released under MIT | downloaded by `funkbox reel setup-models` into `models/` |
 | Kokoro-82M v1.0 (ONNX) and its voice pack | Apache-2.0 | the default voice, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | LaMa (ONNX) | Apache-2.0 | the inpaint model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
-| rife-ncnn-vulkan (RIFE) | MIT | optional in-between frames for video; the user installs the program, funkbox runs it as a separate process |
+| rife-ncnn-vulkan (RIFE) | MIT | optional in-between frames for video; the user installs the program, funkbox runs it as a separate process. Training data: see the note below |
 | MobileSAM (ONNX) | MIT | the click-to-mask model, downloaded by `funkbox reel setup-models` into `models/` (hash-checked) |
 | U-2-Net-P (u2netp, ONNX) | Apache-2.0 (the model card of the rembg copy says so; the upstream weight licence was not re-verified from the primary source) | the opt-in neural cut-out, downloaded by `funkbox reel setup-models` into `models/` (hash-checked). Not rembg's default bria-rmbg model, which needs a paid commercial agreement |
 | faster-whisper | MIT (optional, `requirements-transcribe.txt`) | runs Whisper speech models locally; the model files download from Hugging Face on first use |
@@ -36,6 +36,10 @@ Python dependencies (numpy, Pillow, imageio-ffmpeg, mcp, moderngl, fonttools, uh
 own licences; imageio-ffmpeg downloads an ffmpeg binary (LGPL/GPL builds, see imageio-ffmpeg).
 Because the GPL components are neither bundled nor linked into funkbox, funkbox stays MIT; if you redistribute a
 build that includes them, their licences apply to that distribution.
+
+**Training data.** funkbox goes by the licence of a model's own weights and code. The pictures a model was trained on
+can carry other terms, which the model's licence does not settle: LaMa was trained on Places2, which has its own
+terms, and RIFE on Vimeo-90K, made from clips published on Vimeo. Check them if that matters for your use.
 
 **SD-Turbo / Stability AI Community License.** Images made with FastSD's default model (SD-Turbo) fall under the
 Stability AI Community License: commercial use is free for individuals and organisations under US$1M in annual

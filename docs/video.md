@@ -43,7 +43,8 @@ app's buttons); a landscape one keeps clear of the player controls.
 
 RIFE is used when it is installed. `--engine ffmpeg` picks the other one for one command, `FUNK_RIFE_DIR=off` for
 everything. Clips are split at the cuts first, so one shot does not melt into the next; a soft cut between two similar
-pictures can be missed.
+pictures can be missed. RIFE was trained on Vimeo-90K, clips published on Vimeo; see
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 Mean PSNR (dB, higher is closer) of redrawn frames against the real ones, 1280x720, i7-1255U laptop with Iris Xe:
 
