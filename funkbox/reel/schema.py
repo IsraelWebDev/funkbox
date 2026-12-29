@@ -21,7 +21,15 @@ REVEALS = ("none", "typewriter", "words", "pop")
 FLY_FROM = ("none", "left", "right", "up", "down")  # a caption flies in from this edge; "none" = it stays put
 GRID_REVEALS = ("none", "sequence")  # grid source: all cells at once | one after another
 ANCHORS = ("top", "center", "bottom", "auto")  # "auto": the renderer picks from the frame (else bottom)
-TRANSITIONS = ("cut", "flash", "push", "crossfade", "zoom-punch", "auto")  # "auto": resolved per shot, see timeline
+TRANSITIONS = (
+    "cut",
+    "flash",
+    "push",
+    "crossfade",
+    "zoom-punch",
+    "draw",
+    "auto",
+)  # "auto": resolved per shot, see timeline
 END_AUDIO = ("silence", "keep")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
