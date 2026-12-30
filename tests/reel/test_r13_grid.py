@@ -54,13 +54,30 @@ def test_bad_stagger_and_gap():
     assert any("grid.stagger" in e for e in errs) and any("grid.gap" in e for e in errs), errs
 
 
-def test_cell_with_neither_video_nor_image_is_an_error_and_image_cells_are_not_supported():
-    cells = [{"video": "a.mp4"}, {"fit": "cover"}, {"image": "i.png"}, {"video": "a.mp4"}]
+def test_a_cell_takes_exactly_one_of_video_and_image():
+    cells = [{"video": "a.mp4"}, {"fit": "cover"}, {"image": "i.png", "video": "a.mp4"}, {"image": "i.png"}]
     errs = _errors(_parse_reel({"cells": cells}))
-    assert any("cells[1]" in e and "needs a video" in e and "neither video nor image" in e for e in errs), errs
-    assert any("cells[2]" in e and "needs a video" in e for e in errs), errs  # an image alone is not a cell
-    assert any("cells[2]" in e and "image" in e and "unknown" in e.lower() for e in errs), errs
+    assert any("cells[1]" in e and "exactly one of video" in e for e in errs), errs
+    assert any("cells[2]" in e and "exactly one of video" in e for e in errs), errs
     assert not any("cells[0]" in e or "cells[3]" in e for e in errs)
+
+
+def test_frame_parses_and_a_bad_one_is_an_error():
+    assert S.parse_reel(_parse_reel()).shots[0].source.grid.frame == "none"
+    assert S.parse_reel(_parse_reel({"frame": "card"})).shots[0].source.grid.frame == "card"
+    assert any("grid.frame" in e for e in _errors(_parse_reel({"frame": "gilt"})))
+
+
+def test_a_card_keeps_its_picture_inside_the_cell_and_tilts_by_index():
+    x, y, w, h = G.card_photo_rect(270, 480)
+    assert x > 0 and y > 0 and x + w < 270 and y + h < 480 and 480 - (y + h) > y  # the wider foot
+    red = np.zeros((h, w, 3), np.uint8)
+    red[..., 0] = 255
+    a, b = (G.Card(i, 270, 480, PAD).draw(red) for i in (0, 1))
+    assert a.shape == (480, 270, 3) and not np.array_equal(a, b)
+    assert tuple(a[0, 0]) == PAD  # the board shows round the card
+    assert tuple(a[y + h // 2, x + w // 2]) == (255, 0, 0)
+    assert tuple(a[y + h + (480 - y - h) // 3, 135]) == G.CARD_PAPER
 
 
 def test_a_bad_cols_or_rows_is_reported_once_not_as_a_misleading_count_error():
@@ -223,6 +240,25 @@ def _renderer(demo, d, **kw):
 def _is_pad(fr, rect):
     x, y, w, h = rect
     return bool((fr[y : y + h, x : x + w] == PAD).all())
+
+
+def test_still_and_clip_cells_render_framed_as_cards(demo, gl, work, clips, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setenv("REEL_DEPTH", "stub")
+    d = grid_reel(demo, clips, reveal="none", stagger=None, labels=None, frame="card")
+    cells = d["shots"][0]["source"]["grid"]["cells"]
+    for i, rgb in enumerate(list(COLOURS.values())[:2]):  # two stills beside two clips
+        Image.new("RGB", (90, 160), rgb).save(work / f"still{i}.png")
+        cells[i] = {"image": str(work / f"still{i}.png"), "fit": "cover"}
+    r = _renderer(demo, d)
+    try:
+        frame = r.still("g1", 1.0)
+        for (x, y, w, h), rgb in zip(G.cell_rects(2, 2, 0.02, W, H), COLOURS.values()):
+            assert _near(_centre(frame, (x, y, w, h)), rgb)
+            assert _near(tuple(int(v) for v in frame[y + 1, x + 1]), PAD, 20)  # the board round the card
+    finally:
+        r.release()
 
 
 def test_sequence_reveal_cell_i_arrives_at_i_times_the_stagger(demo, gl, clips, monkeypatch):

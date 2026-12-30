@@ -199,6 +199,7 @@ def _check_files(reel: Reel, rep: Report) -> None:
         if sh.source.grid is not None:
             for j, cell in enumerate(sh.source.grid.cells):
                 need(f"{w}.source.grid.cells[{j}].video", cell.video)
+                need(f"{w}.source.grid.cells[{j}].image", cell.image)
         elif sh.source.kind != "color":
             need(f"{w}.source.{sh.source.kind}", sh.source.value)
         if sh.source.kind == "funk2":

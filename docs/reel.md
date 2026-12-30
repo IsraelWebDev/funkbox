@@ -311,10 +311,14 @@ arriving one after another, each with a label from the copy deck:
 ```
 
 - `cells` is row-major and must have exactly `cols * rows` entries (the error names the shot and both counts). Each cell
-  takes a `video` (a path, resolved like other sources; image cells are not supported) and `fit`: `contain` (default) or `cover`. The pad
+  takes a `video` (a clip) or an `image` (a still), exactly one, with a path resolved like other sources, and `fit`: `contain` (default) or `cover`. The pad
   colour is the source's `pad` (default black, `"blur"` pads each cell with a blurred copy; the gaps then stay black).
 - `gap` is a fraction of the output width, 0 to 0.2 (default 0.02), between columns and between rows. Cells are equal in
-  size and have no border.
+  size and, unless `frame` says otherwise, have no border.
+- `frame`: `none` (default) or `card`: every cell's picture sits on a photo card (white border, wider at the bottom, soft
+  shadow, a slight tilt that is the same on every render) over the pad colour, so a folder of pictures becomes a pinned-up
+  board: `{"grid": {"cols": 2, "rows": 2, "frame": "card", "reveal": "sequence", "cells": [{"image": "sea.jpg", "fit": "cover"}, ...]}}`.
+  Labels are drawn upright at the bottom of the cell, over the card.
 - `label` is a copy id (never text; validation checks it against the deck like a caption's). It is drawn with the caption
   path (`label_style`, default `bold-pop`) at the bottom of its cell, laid out and fit-checked against the cell's size
   (so the type scales with the cell, and the 0.032 minimum is measured on the cell's height) and kept out of the reel's

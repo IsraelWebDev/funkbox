@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Callable
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from funkbox.config import resolve_path
 from funkbox.gl.recipe import Recipe2, load_recipe
@@ -113,8 +113,10 @@ class VideoStream:
 class _GridCell:
     rect: tuple[int, int, int, int]  # x, y, w, h in the output frame
     size: tuple[int, int]  # source pixels
-    video: VideoStream
+    video: VideoStream | None  # None: a still cell
     label: captions_mod.Layout | None = None  # laid out for the cell, not the frame
+    still: np.ndarray | None = None  # an image cell's tile, drawn once
+    card: grid_mod.Card | None = None  # frame "card"
 
 
 @dataclass
@@ -257,13 +259,21 @@ class ShotSources:
         g = sh.source.grid
         assert g is not None
         cells: list[_GridCell] = []
+        pad = sh.source.pad
+        bg = (0, 0, 0) if pad == "blur" else hex_rgb(pad)
         for j, (c, rect) in enumerate(zip(g.cells, grid_mod.cell_rects(g.cols, g.rows, g.gap, self.w, self.h))):
             cw, ch = rect[2], rect[3]
-            path = self._res(c.video)
-            dw, dh = framing.decode_size(framing.probe_video(path))
-            k = min(1.0, 2.0 * max(cw, ch) / max(dw, dh))  # no need to decode far above the cell
-            dw, dh = max(2, int(dw * k) // 2 * 2), max(2, int(dh * k) // 2 * 2)
-            gc = _GridCell(rect, (dw, dh), VideoStream(path, dw, dh, self.fps, None, False, "native"))
+            card = grid_mod.Card(j, cw, ch, bg) if g.frame == "card" else None
+            if c.image is not None:
+                im = ImageOps.exif_transpose(Image.open(self._res(c.image))).convert("RGB")
+                gc = _GridCell(rect, im.size, None, card=card)
+                gc.still = self._grid_tile(gc, c.fit, im, pad)
+            else:
+                path = self._res(c.video)
+                dw, dh = framing.decode_size(framing.probe_video(path))
+                k = min(1.0, 2.0 * max(cw, ch) / max(dw, dh))  # no need to decode far above the cell
+                dw, dh = max(2, int(dw * k) // 2 * 2), max(2, int(dh * k) // 2 * 2)
+                gc = _GridCell(rect, (dw, dh), VideoStream(path, dw, dh, self.fps, None, False, "native"), card=card)
             lab = grid_mod.label_for(c, j, self.deck.text)
             if lab is not None:
                 gc.label = grid_mod.layout_label(
@@ -278,10 +288,16 @@ class ShotSources:
                     self.reel.settings.safe_area,
                 )
             cells.append(gc)
-        pad = sh.source.pad
         stagger = grid_mod.stagger_seconds(g, self._beat_period()) if g.reveal == "sequence" else 0.0
-        stt.grid = _GridState(cells, stagger, (0, 0, 0) if pad == "blur" else hex_rgb(pad))
+        stt.grid = _GridState(cells, stagger, bg)
         return stt.grid
+
+    def _grid_tile(self, gc: _GridCell, fit: str, picture, pad: str) -> np.ndarray:
+        """A cell's picture cropped or padded to the cell, or to the photo area of its card."""
+        cw, ch = gc.rect[2:] if gc.card is None else gc.card.photo[2:]
+        win = framing.window(framing.FULL, gc.size[0], gc.size[1], cw, ch, fit=fit)
+        tile = framing.draw(picture, win, cw, ch, pad)
+        return tile if gc.card is None else gc.card.draw(tile)
 
     def _grid_frame(self, span: ShotSpan, sh: Shot, stt: _SourceState, local: int, note: bool) -> np.ndarray:
         g, src = sh.source.grid, sh.source
@@ -297,9 +313,11 @@ class ShotSources:
                 continue
             alpha, dy = ps
             x, y, cw, ch = gc.rect
-            frm = gc.video.frame(max(0, int(round(since * self.fps))))
-            win = framing.window(framing.FULL, gc.size[0], gc.size[1], cw, ch, fit=c.fit)
-            tile = framing.draw(frm, win, cw, ch, src.pad)
+            if gc.video is None:
+                tile = gc.still
+            else:
+                frm = gc.video.frame(max(0, int(round(since * self.fps))))
+                tile = self._grid_tile(gc, c.fit, frm, src.pad)
             if gc.label is not None:  # the label arrives with its cell (reveal "none")
                 spr = captions_mod.render_caption(gc.label, "none", since, None, span.duration)
                 if spr is not None:
@@ -382,7 +400,8 @@ class ShotSources:
                 s.video.close()
             if s.grid:
                 for gc in s.grid.cells:
-                    gc.video.close()
+                    if gc.video:
+                        gc.video.close()
         self._state.clear()
         if self._funk_engine is not None:
             self._funk_engine.release()
