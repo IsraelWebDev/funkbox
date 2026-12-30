@@ -20,6 +20,7 @@ EASES = ("smooth", "linear", "in", "out", "hold")
 REVEALS = ("none", "typewriter", "words", "pop")
 FLY_FROM = ("none", "left", "right", "up", "down")  # a caption flies in from this edge; "none" = it stays put
 GRID_REVEALS = ("none", "sequence")  # grid source: all cells at once | one after another
+GRID_FRAMES = ("none", "card")  # grid source: bare cells | each cell a pinned-up photo card
 ANCHORS = ("top", "center", "bottom", "auto")  # "auto": the renderer picks from the frame (else bottom)
 TRANSITIONS = (
     "cut",
@@ -139,7 +140,8 @@ class Audio:
 
 @dataclass(frozen=True)
 class GridCell:
-    video: str | None = None  # a path (video only: image cells are not supported)
+    video: str | None = None  # a path to a clip; exactly one of video and image
+    image: str | None = None  # a path to a still
     fit: str = "contain"  # cover | contain
     label: str | None = None  # a copy ID (never text), drawn at the bottom of the cell
     label_style: str = "bold-pop"
@@ -156,6 +158,7 @@ class Grid:
     reveal: str = "none"  # none | sequence
     stagger: float | str | None = None  # seconds | "beats:N" | None (= beats:1 with a beat grid, else 0.25 s)
     ease: str = "out"
+    frame: str = "none"  # none | card
     cells: tuple[GridCell, ...] = ()
 
 
@@ -439,12 +442,9 @@ def scan_forbidden(obj: Any, path: str = "") -> list[str]:
 # Parse
 # --------------------------------------------------------------------------- #
 def _parse_grid_cell(r: _R) -> GridCell:
-    """One grid cell: a ``video`` path (image cells are not supported), ``fit``, an optional ``label`` copy id."""
-    if not r.has("video"):
-        r.errs.append(
-            f"{r.path}: needs a video (a path); a cell with neither video nor image is not allowed "
-            f"(image cells are not supported)"
-        )
+    """One grid cell: a ``video`` or ``image`` path, ``fit``, an optional ``label`` copy id."""
+    if r.has("video") == r.has("image"):
+        r.errs.append(f"{r.path}: needs exactly one of video (a clip) or image (a still)")
     raw_label = r.raw("label")
     label, label_index = None, False
     if isinstance(raw_label, dict):
@@ -457,6 +457,7 @@ def _parse_grid_cell(r: _R) -> GridCell:
         label = r.s("label", None, pattern=ID_RE)
     c = GridCell(
         video=r.s("video", None),
+        image=r.s("image", None),
         fit=r.s("fit", "contain", ("cover", "contain")) or "contain",
         label=label,
         label_index=label_index,
@@ -467,7 +468,7 @@ def _parse_grid_cell(r: _R) -> GridCell:
 
 
 def _parse_grid(r: _R, shot_id: str) -> Grid:
-    """``source.grid``: cols/rows (required), gap, reveal, stagger, ease and row-major ``cells``."""
+    """``source.grid``: cols/rows (required), gap, reveal, stagger, ease, frame and row-major ``cells``."""
     dims_before = len(r.errs)
     for k in ("cols", "rows"):
         if not r.has(k):
@@ -480,6 +481,7 @@ def _parse_grid(r: _R, shot_id: str) -> Grid:
         gap=r.num("gap", 0.02, 0.0, 0.2),
         reveal=r.s("reveal", "none", GRID_REVEALS) or "none",
         ease=r.s("ease", "out", EASES) or "out",
+        frame=r.s("frame", "none", GRID_FRAMES) or "none",
     )
     if r.has("stagger"):
         st = bars_to_beats(r.raw("stagger"))
@@ -494,7 +496,7 @@ def _parse_grid(r: _R, shot_id: str) -> Grid:
             g.stagger = float(st) if isinstance(st, (int, float)) else st
     raw = r.raw("cells")
     if not isinstance(raw, list):
-        r.errs.append(f"{r._p('cells')}: required, a list of {{video, fit, label, label_style}}, row-major")
+        r.errs.append(f"{r._p('cells')}: required, a list of {{video or image, fit, label, label_style}}, row-major")
         raw = []
     elif dims_ok and len(raw) != g.cols * g.rows:
         r.errs.append(
