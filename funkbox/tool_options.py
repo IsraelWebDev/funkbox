@@ -50,6 +50,23 @@ StockOrientation = Literal["landscape", "portrait", "square"]
 #: what image_find does when stock has nothing: nothing, or a FastSD scene (never for people)
 StockFallback = Literal["none", "fastsd_scene"]
 
+#: words drawn by the poster text pipeline: a layer's mask, or a shader layer's channel
+_TYPED_TEXT = {
+    "type": "object",
+    "properties": {
+        "text": {"type": "string", "description": "The words to draw."},
+        "font": {"type": "string", "description": "A font, as the poster text uses."},
+        "size": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 0.5,
+            "description": "Text height as a fraction of the frame height (poster range).",
+        },
+        "align": {"type": "string", "enum": ["left", "center", "right"]},
+    },
+    "required": ["text"],
+}
+
 #: the recipe's closed options, as JSON-schema properties (the recipe itself stays an open object)
 RECIPE_PROPERTIES = {
     "palette": {
@@ -71,22 +88,15 @@ RECIPE_PROPERTIES = {
                     "by the poster text pipeline (the text is checked, so it is drawn exactly).",
                     "anyOf": [
                         {"type": "string"},
-                        {
-                            "type": "object",
-                            "properties": {
-                                "text": {"type": "string", "description": "The words to draw."},
-                                "font": {"type": "string", "description": "A font, as the poster text uses."},
-                                "size": {
-                                    "type": "number",
-                                    "minimum": 0.01,
-                                    "maximum": 0.5,
-                                    "description": "Text height as a fraction of the frame height (poster range).",
-                                },
-                                "align": {"type": "string", "enum": ["left", "center", "right"]},
-                            },
-                            "required": ["text"],
-                        },
+                        _TYPED_TEXT,
                     ],
+                },
+                "channels": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "description": "Shader layers: what iChannel1..3 hold, each an image path or typed text. Read text with "
+                    "textAt(iChannel1, p): x is its coverage, y the distance to the letters' edge (negative inside).",
+                    "items": {"anyOf": [{"type": "string"}, _TYPED_TEXT]},
                 },
                 "mask_fit": {"type": "string", "enum": ["cover", "contain", "stretch"]},
                 "bevel": {

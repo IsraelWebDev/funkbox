@@ -477,6 +477,48 @@
                           ],
                           "type": "string"
                         },
+                        "channels": {
+                          "description": "Shader layers: what iChannel1..3 hold, each an image path or typed text. Read text with textAt(iChannel1, p): x is its coverage, y the distance to the letters' edge (negative inside).",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "properties": {
+                                  "align": {
+                                    "enum": [
+                                      "left",
+                                      "center",
+                                      "right"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "font": {
+                                    "description": "A font, as the poster text uses.",
+                                    "type": "string"
+                                  },
+                                  "size": {
+                                    "description": "Text height as a fraction of the frame height (poster range).",
+                                    "maximum": 0.5,
+                                    "minimum": 0.01,
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "description": "The words to draw.",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "maxItems": 3,
+                          "type": "array"
+                        },
                         "effect": {
                           "enum": [
                             "plasma",
@@ -750,6 +792,48 @@
                           ],
                           "type": "string"
                         },
+                        "channels": {
+                          "description": "Shader layers: what iChannel1..3 hold, each an image path or typed text. Read text with textAt(iChannel1, p): x is its coverage, y the distance to the letters' edge (negative inside).",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "properties": {
+                                  "align": {
+                                    "enum": [
+                                      "left",
+                                      "center",
+                                      "right"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "font": {
+                                    "description": "A font, as the poster text uses.",
+                                    "type": "string"
+                                  },
+                                  "size": {
+                                    "description": "Text height as a fraction of the frame height (poster range).",
+                                    "maximum": 0.5,
+                                    "minimum": 0.01,
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "description": "The words to draw.",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "maxItems": 3,
+                          "type": "array"
+                        },
                         "effect": {
                           "enum": [
                             "plasma",
@@ -987,6 +1071,48 @@
                             "hue"
                           ],
                           "type": "string"
+                        },
+                        "channels": {
+                          "description": "Shader layers: what iChannel1..3 hold, each an image path or typed text. Read text with textAt(iChannel1, p): x is its coverage, y the distance to the letters' edge (negative inside).",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "properties": {
+                                  "align": {
+                                    "enum": [
+                                      "left",
+                                      "center",
+                                      "right"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "font": {
+                                    "description": "A font, as the poster text uses.",
+                                    "type": "string"
+                                  },
+                                  "size": {
+                                    "description": "Text height as a fraction of the frame height (poster range).",
+                                    "maximum": 0.5,
+                                    "minimum": 0.01,
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "description": "The words to draw.",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "maxItems": 3,
+                          "type": "array"
                         },
                         "effect": {
                           "enum": [
@@ -1233,6 +1359,48 @@
                             "hue"
                           ],
                           "type": "string"
+                        },
+                        "channels": {
+                          "description": "Shader layers: what iChannel1..3 hold, each an image path or typed text. Read text with textAt(iChannel1, p): x is its coverage, y the distance to the letters' edge (negative inside).",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "properties": {
+                                  "align": {
+                                    "enum": [
+                                      "left",
+                                      "center",
+                                      "right"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "font": {
+                                    "description": "A font, as the poster text uses.",
+                                    "type": "string"
+                                  },
+                                  "size": {
+                                    "description": "Text height as a fraction of the frame height (poster range).",
+                                    "maximum": 0.5,
+                                    "minimum": 0.01,
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "description": "The words to draw.",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "maxItems": 3,
+                          "type": "array"
                         },
                         "effect": {
                           "enum": [

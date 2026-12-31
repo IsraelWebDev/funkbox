@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "settings": {"width": 720, "height": 720, "fps": 30, "seconds": 4, "seed": 7},
+  "layers": [
+    {"type": "shader", "shader": "sand.frag", "channels": [{"text": "SUMMER", "size": 0.2}]}
+  ]
+}

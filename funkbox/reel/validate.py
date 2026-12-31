@@ -223,6 +223,13 @@ def _check_funk2_text(reel: Reel, path: str, where: str, rep: Report) -> None:
             f"{where}.source.funk2: recipe {path!r} draws text; remove its `text` block "
             f"(on-screen text comes only from the copy deck)"
         )
+    layers = d.get("layers") if isinstance(d, dict) else None
+    chans = [c for lay in layers or [] if isinstance(lay, dict) for c in lay.get("channels") or []]
+    if any(isinstance(c, dict) for c in chans):
+        rep.errors.append(
+            f"{where}.source.funk2: recipe {path!r} draws text through a shader channel; use a text mask with "
+            f"mask_copy_id (on-screen text comes only from the copy deck)"
+        )
 
 
 def _check_funk2_mask(reel: Reel, path: str, copy_id: str | None, where: str, rep: Report) -> None:

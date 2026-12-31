@@ -233,7 +233,7 @@ or Shadertoy's `void mainImage(out vec4 fragColor, in vec2 fragCoord)`.
 | `iFrame` | int | frame index |
 | `iSeed` | float | the seed, for per-variation offsets |
 | `iChannel0` | sampler2D | everything composited below this layer (post passes: their input) |
-| `iChannel1..3` | sampler2D | images listed in the layer's `channels`; with audio, `iChannel3` is the 512x1 log spectrum |
+| `iChannel1..3` | sampler2D | images or typed text listed in the layer's `channels`; with audio, `iChannel3` is the 512x1 log spectrum |
 | `iAudio` | vec4 | (bass, mid, treble, level) 0..1 for this frame; zeros without audio |
 | `iBeat` | vec4 | (beat phase 0..1, bar phase 0..1, beat index, beats per loop) from `settings.beats`; zeros without it. Loop-safe: a flash on `iBeat.x` hits every beat and the loop still holds |
 | `uv()` | vec2 | centred coords, short side spans [-1, 1], **+y points up** |
@@ -241,6 +241,7 @@ or Shadertoy's `void mainImage(out vec4 fragColor, in vec2 fragCoord)`.
 | `pal(x,a,b,c,d)` | vec3 | Inigo Quilez cosine palette |
 | `loopNoise(p, r)` | float | 2D simplex noise that loops exactly (circle of radius r in 4D noise) |
 | `snoise2/3/4` | float | ashima/webgl-noise simplex noise (MIT) |
+| `textAt(iChannel1, p)` | vec2 | a text channel at centred coords: x = coverage 0..1, y = distance to the letters' edge in `uv()` units, negative inside |
 | `rot(p,a)`, `wrap01(x)`, `src0(p)` | | rotate; fract; sample `iChannel0` at centred coords |
 
 Parameters: `uniform float u_freq; // @param 2.0 9.0 4.0` (min max default), `uniform int u_arms; // @param 2 8 5`,
@@ -321,6 +322,19 @@ by the poster text pipeline and checked by the text audit: text that is not draw
 `examples/layer_mask/funkbox-text-chrome.json` is the example. A layer with a mask can also carry a `bevel` (`width` in pixels,
 1 to 64; `strength` 0 to 1; `angle` in degrees): the mask's edges are lit so the shape reads as raised. Only colour changes;
 coverage and the interior stay as they are. A bevel needs a mask.
+
+**Typed text inside a shader.** A shader layer's `channels` also take text, with the same keys as a text mask, so a shader
+can carve, light or float real words: `examples/text_channel/sand.json` writes in sand.
+
+```json
+{"type": "shader", "shader": "sand.frag", "channels": [{"text": "2027", "font": "Rubik:800", "size": 0.2}]}
+```
+
+`textAt(iChannel1, p)` reads it: a groove is `smoothstep(0.0, -0.05, textAt(iChannel1, p).y)`, a neon glow
+`exp(-9.0 * abs(textAt(iChannel1, p).y))`. The text is drawn by the poster text pipeline; text that is not drawn exactly
+is an error. It sits where a text mask would put it (near the top of the frame); shift `p` to move it. What the shader then does to the letters is up to the shader, so look at the result. With audio,
+`iChannel3` is the spectrum, so text goes in the first two. In a reel, a `funk2` source may not carry text of its own:
+use a text mask with `mask_copy_id`, or render the loop to a video first.
 
 A legacy layer `{"type": "v1", "effect": "blobs"}` is still accepted and converted to the matching shader layer when
 the recipe loads. Per-layer `palette` and `cycles` (as `extra` keys of a layer) are honoured by the engine.

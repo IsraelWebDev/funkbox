@@ -273,6 +273,21 @@ class Engine:
         self._img_cache[key] = res
         return res
 
+    def _text_field_tex(self, spec: dict, rec: Recipe2) -> moderngl.Texture:
+        """A shader layer's text channel as a frame-sized float texture (cached): coverage and signed distance."""
+        key = ("textfield", json.dumps(spec, sort_keys=True), self.w, self.h)
+        hit = self._img_cache.get(key)
+        if hit:
+            return hit[0]
+        from .masks import text_field
+
+        arr = np.ascontiguousarray(text_field(spec, self.w, self.h, rec.base_dir)[::-1])  # GL row 0 is the bottom
+        tex = self.ctx.texture((self.w, self.h), 2, arr.tobytes(), dtype="f4")
+        tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        tex.repeat_x = tex.repeat_y = False  # beyond the frame: the edge's distance, not the far side's letters
+        self._img_cache[key] = (tex, (self.w, self.h))
+        return tex
+
     def _render_mask(self, lay: Layer, rec: Recipe2, t: float, frame: int) -> None:
         """Draw the layer's mask into target M, fitted to the frame exactly as an image layer is."""
         prog = self._mask_prog
@@ -342,7 +357,9 @@ class Engine:
             if lay.type == "shader":
                 chans: dict[int, moderngl.Texture | None] = {0: self._tex[A]}
                 for k, cp in enumerate(lay.channels[:3]):
-                    chans[k + 1] = self._load_image(cp, rec.base_dir)[0]
+                    chans[k + 1] = (
+                        self._text_field_tex(cp, rec) if isinstance(cp, dict) else self._load_image(cp, rec.base_dir)[0]
+                    )
                 self._bind(chans, frame)
                 self._set_params(p.prog, prep.layer_params[i], p.src.params)
             else:  # image layer
