@@ -74,6 +74,42 @@ class Words:
         return [self.text[a:b] for a, b in self.lines]
 
 
+# What a reel's "theme_style" may set: three colours and a face.
+STYLE_COLOURS = ("background", "ink", "accent")  # "ink": the words ("text" is a reel's own forbidden key)
+STYLE_FONTS = {
+    "serif": SERIF,
+    "sans": SANS,
+    "rounded": "Rubik-Medium.ttf",
+    "friendly": "Fredoka-SemiBold.ttf",
+    "condensed": "Oswald-SemiBold.ttf",
+    "modern": "SpaceGrotesk-Bold.ttf",
+}
+READABLE, VISIBLE = 4.5, 3.0  # the least contrast of words, and of an accent, against what they stand on
+NEAR_WHITE, NEAR_BLACK = (250, 249, 246), (20, 18, 20)
+
+
+def rgb(colour: str) -> tuple[int, int, int]:
+    """ "#rrggbb" as (r, g, b)."""
+    return tuple(int(colour[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def mix(one: tuple, other: tuple, share: float) -> tuple:
+    """``one`` moved ``share`` of the way to ``other``."""
+    return tuple(round(a + (b - a) * share) for a, b in zip(one, other))
+
+
+def readable(colour: tuple, surface: tuple, least: float) -> tuple:
+    """``colour``, moved towards white or black (whichever stands out more on ``surface``) until its contrast is at
+    least ``least``."""
+    end = max(((255, 255, 255), (0, 0, 0)), key=lambda c: contrast(c, surface))
+    share = 0.0
+    made = colour
+    while contrast(made, surface) < least and share < 1:
+        share = min(1.0, share + 0.05)
+        made = mix(colour, end, share)
+    return made
+
+
 @dataclass
 class Page:
     """One page being composed: ``art`` under, ``ink`` (transparent) for the words, ``words`` what was written on it as
@@ -89,6 +125,31 @@ class Page:
     words: list[tuple[str, Words]] = field(default_factory=list)
 
     size: tuple[int, int] = PAGE
+    style: dict = field(default_factory=dict)  # the reel's "theme_style"
+
+    def colours(self, background: tuple, text: tuple, accent: tuple, on: tuple | None = None) -> tuple:
+        """(background, ink, accent): the theme's own, or the reel's where it names them. ``on`` is what the words
+        stand on when that is not the background. A colour the reel names keeps its hue, made lighter or darker only as
+        far as it must be to read there; the theme's own give way the same. An ink and a background that the reel names
+        together and that cannot be read one on the other are an error (ValueError)."""
+        given = {key: rgb(value) for key, value in self.style.items() if key in STYLE_COLOURS}
+        if not given:  # only a font, or nothing: the theme's colours stand exactly
+            return background, text, accent
+        if "ink" in given and "background" in given and contrast(given["ink"], given["background"]) < READABLE:
+            raise ValueError(
+                f"theme_style.ink {self.style['ink']} is hard to read on {self.style['background']}: "
+                "choose two colours further apart"
+            )
+        background = given.get("background", background)
+        surface = background if on is None else on
+        ink = given.get("ink")
+        if ink is not None:
+            ink = readable(ink, surface, READABLE)
+        elif contrast(text, surface) >= READABLE:
+            ink = text
+        else:  # the theme's own text cannot be read on the new colour: clean white or black, not a greyed shade
+            ink = max((NEAR_WHITE, NEAR_BLACK), key=lambda c: contrast(c, surface))
+        return background, ink, readable(given.get("accent", accent), surface, VISIBLE)
 
     def __post_init__(self) -> None:
         self.ink = Image.new("RGBA", self.size, (0, 0, 0, 0))
@@ -158,7 +219,10 @@ class Page:
         return sorted((s for s in self.lines if s.startswith("item")), key=lambda s: int(s[4:]))
 
     def face(self, name: str, size: int, text: str) -> ImageFont.FreeTypeFont:
-        """The theme's font ``name``, or the brand's fallback when it lacks a character of ``text``."""
+        """The theme's font ``name`` (or the one the reel's style names), or the brand's fallback when it lacks a
+        character of ``text``."""
+        if "font" in self.style:
+            name = STYLE_FONTS[self.style["font"]]
         fonts = C.Fonts(_font_path(name), _font_path(name), self.fonts.fallback)
         return ImageFont.truetype(str(fonts.path_for("caption", text)), size)
 

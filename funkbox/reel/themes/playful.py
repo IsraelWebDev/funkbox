@@ -56,6 +56,7 @@ def _stickers(made, first, second, above: float | None = None) -> None:
 
 def page(pg: Page) -> None:
     ground, first, second = TONES[pg.tone]
+    ground, ink, first = pg.colours(ground, INK, first)
     pg.art = made = Image.new("RGB", pg.size, ground)
     photo = pg.photo
     left, right = pg.column(0.55)
@@ -76,7 +77,7 @@ def page(pg: Page) -> None:
     )
     if photo is None:
         _stickers(made, first, second)
-        put(made, pg.h * 0.48 - height / 2, INK, INK, dots)
+        put(made, pg.h * 0.48 - height / 2, ink, ink, dots)
         return
     box, top = pg.zones(height, 0.55, gap=50)
     inner = (box[0] + 100, box[1] + 50, box[2] - 100, box[3] - 40)
@@ -90,14 +91,15 @@ def page(pg: Page) -> None:
     made.paste(tuple(int(band * 0.7) for band in ground), (at[0] + 14, at[1] + 20), turned.getchannel("A"))
     made.paste(turned, at, turned)
     _stickers(made, first, second, None if pg.wide or pg.story else top)
-    put(made, top, INK, INK, dots)
+    put(made, top, ink, ink, dots)
 
 
 def closing(pg: Page) -> None:
     ground, first, second = TONES[pg.tone]
+    ground, ink, first = pg.colours(ground, INK, first)
     pg.art = made = Image.new("RGB", pg.size, ground)
     _stickers(made, first, second)
-    closing_words(pg, made, INK, INK, font=FREDOKA, size=130, mark=dots)
+    closing_words(pg, made, ink, ink, font=FREDOKA, size=130, mark=dots)
 
 
 THEME = Theme(

@@ -50,7 +50,7 @@ def _set_row(pg: Page, slot: str, size: int, width: float):
 
 
 def page(pg: Page) -> None:
-    card, ink, accent = TONES[pg.tone]
+    card, ink, accent = pg.colours(*TONES[pg.tone])
     pg.art = made = Image.new("RGB", pg.size, card)
     photo = pg.photo
     if photo and pg.wide:
@@ -92,7 +92,7 @@ def page(pg: Page) -> None:
 
 
 def closing(pg: Page) -> None:
-    card, ink, accent = TONES[pg.tone]
+    card, ink, accent = pg.colours(*TONES[pg.tone])
     pg.art = made = Image.new("RGB", pg.size, card)
     draw = ImageDraw.Draw(made)
     for y in (pg.top - 20, pg.h - pg.top + 14):

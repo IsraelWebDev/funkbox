@@ -80,7 +80,8 @@ Shape: `{"audience": "...", "length_s": 20, "omit": [...], "sources": ["footage"
    - **Themes** (9:16 to 16:9, `docs/themes.md`): `theme="warm"` (food), `"soft"` (beauty), `"elegant"`, `"listing"`,
      `"drive"` (fitness), `"playful"` (kids, pets), `"proof"` (before and after), `"menu"` (price list, rows in
      `theme_items`), `"event"` (date, time, place in `theme_items`), `"cover"` (magazine, masthead in `theme_tag`),
-     `"collage"` (more photos in `theme_images`). Offer the one that fits the
+     `"collage"` (more photos in `theme_images`). For the person's own colours or face add
+     `"theme_style": {"background", "ink", "accent": "#rrggbb", "font": "rounded"}`. Offer the one that fits the
      business. It brings its own music when the project has none. For still posts from a themed reel call
      `reel_pictures` (story, portrait, square, landscape).
    - **Recorded clips with marks** (a live app): `funkbox reel record <scene>.json --record` drives the page in

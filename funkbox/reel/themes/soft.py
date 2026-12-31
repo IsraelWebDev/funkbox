@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from PIL import Image
 
-from .base import Page, Theme, arch, block, closing_words, dots, filling, opened
+from .base import Page, Theme, arch, block, closing_words, dots, filling, mix, opened
 
 ROUND = "Rubik-Medium.ttf"
 # Grounds that take turns from video to video: (ground, arch, ink, accent).
@@ -26,8 +26,17 @@ def _window(made, box: tuple, photo, ring) -> None:
     made.paste(cut, box[:2], mask)
 
 
-def page(pg: Page) -> None:
+def _colours(pg: Page) -> tuple:
+    """(ground, the arch's shade, text, accent)."""
     ground, shade, ink, accent = TONES[pg.tone]
+    ground, ink, accent = pg.colours(ground, ink, accent)
+    if "background" in pg.style or "accent" in pg.style:
+        shade = mix(ground, accent, 0.25)
+    return ground, shade, ink, accent
+
+
+def page(pg: Page) -> None:
+    ground, shade, ink, accent = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, ground)
     left, right = pg.column(0.5)
     photo = pg.photo
@@ -47,6 +56,7 @@ def page(pg: Page) -> None:
     if photo is None:
         half = min(450, (pg.w - 180) // 2)
         arch(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, pg.h - pg.top), shade)
+        _, ink, _ = pg.colours(shade, ink, accent, on=shade)
         put(made, pg.h * 0.52 - height / 2, ink, ink, dots)
     else:
         box, top = pg.zones(height, 0.5, gap=70)
@@ -58,7 +68,7 @@ def page(pg: Page) -> None:
 
 
 def closing(pg: Page) -> None:
-    ground, shade, ink, accent = TONES[pg.tone]
+    ground, shade, ink, accent = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, ground)
     half = min(450, (pg.w - 180) // 2)
     low = pg.bottom - 80 if pg.story else pg.h - 190  # the window's foot

@@ -8,7 +8,7 @@ import math
 
 from PIL import Image
 
-from .base import SERIF, Page, Theme, arch, block, closing_words, opened, paint, rounded, shadow, whole
+from .base import SERIF, Page, Theme, arch, block, closing_words, mix, opened, paint, rgb, rounded, shadow, whole
 
 CREAM = (252, 242, 224)
 # Colours that take turns from video to video: (warm, deep, accent). Words are cream on either; the price is the accent.
@@ -72,12 +72,12 @@ def _awning(made, warm, deep, split: int) -> None:
     paint(made, box, warm, scallops(0))
 
 
-def _window(made, box: tuple, warm) -> None:
+def _window(made, box: tuple, warm, cream) -> None:
     """An arched window with a fine cream line inside its edge, headed by the twig."""
     arch(made, box, warm)
-    arch(made, box, CREAM, 26)
+    arch(made, box, cream, 26)
     arch(made, box, warm, 29)
-    _sprig(made, None, made.width / 2, box[1] + (box[2] - box[0]) * 0.2, CREAM, 190)
+    _sprig(made, None, made.width / 2, box[1] + (box[2] - box[0]) * 0.2, cream, 190)
 
 
 def _print(made, photo, box: tuple) -> None:
@@ -89,8 +89,19 @@ def _print(made, photo, box: tuple) -> None:
     rounded(made, front, at, 16)
 
 
-def page(pg: Page) -> None:
+def _colours(pg: Page) -> tuple:
+    """(warm, deep, accent, the words' colour). A background asked for is the warm colour, and the deep one under the
+    words is a darker shade of it."""
     warm, deep, accent = TONES[pg.tone]
+    if "background" in pg.style:
+        warm = rgb(pg.style["background"])
+        deep = mix(warm, (0, 0, 0), 0.1 if sum(warm) > 480 else 0.45)  # a pale ground stays pale
+    _, ink, accent = pg.colours(deep, CREAM, accent, on=deep)
+    return warm, deep, accent, ink
+
+
+def page(pg: Page) -> None:
+    warm, deep, accent, ink = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, deep)
     photo = pg.photo
     left, right = pg.column(0.58, 110)
@@ -110,8 +121,9 @@ def page(pg: Page) -> None:
     )
     if photo is None:
         half = min(450, (pg.w - 180) // 2)
-        _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, pg.h - pg.top), warm)
-        put(made, pg.h * 0.52 - height / 2, CREAM, CREAM, _sprig)
+        _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, pg.h - pg.top), warm, ink)
+        _, within, _ = pg.colours(warm, ink, accent)
+        put(made, pg.h * 0.52 - height / 2, within, within, _sprig)
         return
     box, top = pg.zones(height, 0.58, gap=130)
     if pg.wide:  # the awning stands on its side: drawn lying down, then turned
@@ -121,20 +133,21 @@ def page(pg: Page) -> None:
     else:
         _awning(made, warm, deep, box[3] + 40)
     _print(made, opened(photo, CREAM), box)
-    put(made, top, CREAM, accent, _sprig)
+    put(made, top, ink, accent, _sprig)
 
 
 def closing(pg: Page) -> None:
-    warm, deep, accent = TONES[pg.tone]
+    warm, deep, accent, ink = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, deep)
     half = min(450, (pg.w - 180) // 2)
     low = pg.bottom - 80 if pg.story else pg.h - 190  # the window's foot
-    _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, low), warm)
+    _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, low), warm, ink)
+    _, within, _ = pg.colours(warm, ink, accent)
     closing_words(
         pg,
         made,
-        CREAM,
-        CREAM,
+        within,
+        within,
         size=110,
         middle=0.45,
         widest=2 * half - 140,

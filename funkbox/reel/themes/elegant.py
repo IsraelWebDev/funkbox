@@ -65,7 +65,7 @@ def _frame(pg: Page, gold) -> None:
 
 
 def page(pg: Page) -> None:
-    paper, ink, gold = TONES[pg.tone]
+    paper, ink, gold = pg.colours(*TONES[pg.tone])
     left, right = pg.column()
     height, put = block(
         pg,
@@ -81,15 +81,23 @@ def page(pg: Page) -> None:
     else:
         box, top = pg.zones(height, gap=60)
         box = (box[0] + 30, box[1], box[2] - 30, box[3])  # the mount: room between the picture and the frame
-        pg.art, tone, light = _placed(opened(pg.photo), paper, pg.size, box)
+        if "background" in pg.style:  # the colour asked for, not one taken from the photo
+            front, at = whole(opened(pg.photo), box, 100)
+            pg.art, tone, light = Image.new("RGB", pg.size, paper), paper, True
+            pg.art.paste(front, at)
+        else:
+            pg.art, tone, light = _placed(opened(pg.photo), paper, pg.size, box)
         # the gold is made for the paper: on a backdrop it would fade into, the price is in ink
-        ink, gold = (ink, gold if contrast(gold, tone) >= 3 else ink) if light else (LIGHT, PALE_GOLD)
+        if pg.style:
+            _, ink, gold = pg.colours(tone, ink if light else LIGHT, gold if light else PALE_GOLD)
+        else:
+            ink, gold = (ink, gold if contrast(gold, tone) >= 3 else ink) if light else (LIGHT, PALE_GOLD)
         put(pg.art, top, ink, gold, rule())
     _frame(pg, gold)
 
 
 def closing(pg: Page) -> None:
-    paper, ink, gold = TONES[pg.tone]
+    paper, ink, gold = pg.colours(*TONES[pg.tone])
     pg.art = Image.new("RGB", pg.size, paper)
     _frame(pg, gold)
     closing_words(pg, pg.art, ink, gold, address_ink=ink)
