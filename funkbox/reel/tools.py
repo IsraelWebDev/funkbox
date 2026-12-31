@@ -32,6 +32,7 @@ from funkbox.reel import (
 from funkbox.reel import project as projmod
 from funkbox.reel.schema import ANCHORS, MOTION_TYPES, REVEALS, TRANSITIONS
 from funkbox.reel import themes
+from funkbox.reel import pictures
 from funkbox.tool_options import CaptionStyle, Pace, ThemeName, TimelineAction
 from funkbox.reel.beataudit import report_line as _beat_line
 from funkbox.reel.storyboard import ALL_FORMATS
@@ -196,6 +197,20 @@ def reel_storyboard(reel: dict | str | None = None, project: str = "", format: s
 
     img, plan, where = on_gl(go)
     return [f"{len(plan.spans)} tiles, total {plan.spans[-1].end:.2f}s; saved {where}", _png(img, 1400)]
+
+
+@safe
+def reel_pictures(reel: dict | str | None = None, project: str = "", sizes: str = "", name: str = "") -> list:
+    """Still pictures (PNG) from a themed reel: every themed shot and the end card, laid out for each size. sizes is a
+    comma list of story, portrait, square, landscape or WIDTHxHEIGHT (9:16 to 16:9); empty means the four named ones.
+    Writes to out/pictures/<name> (the project name when name is empty)."""
+    out = funk_out() / "pictures" / _out_name(name or ("" if project else "reel"), project)
+
+    def go():
+        return pictures.export(_plan(reel, project or None), out, sizes)
+
+    made = on_gl(go)
+    return [f"{len(made)} pictures in {out}:\n" + "\n".join(p.name for p in made), _png(PILImage.open(made[0]), 720)]
 
 
 @safe
@@ -599,6 +614,7 @@ TOOLS = [
     reel_validate,
     reel_storyboard,
     reel_still,
+    reel_pictures,
     reel_render,
     reel_variants,
     reel_timeline,

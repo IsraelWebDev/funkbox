@@ -1,7 +1,8 @@
 """What the video themes share. A theme draws the page under the words (ground, photo, ornaments) and says where each
 copy line goes; the words themselves are drawn here, row by row, so that the text audit sees every string.
 
-A page is composed at PAGE size and scaled to the render. Nothing changes the case or the characters of a line.
+A page is composed with its short side at SHORT and scaled to the render, so type sizes mean the same at every shape.
+Tall and square pages put the photo over the words, wide ones beside them. Nothing changes the case or the characters of a line.
 """
 
 from __future__ import annotations
@@ -18,14 +19,12 @@ from funkbox.bidi import shown
 
 from .. import captions as C
 
-PAGE = (1080, 1920)
-MIDDLE = PAGE[0] / 2
+SHORT = 1080  # the short side a page is composed at
+PAGE = (SHORT, 1920)  # the default page: 9:16
+NARROWEST, WIDEST_PAGE = 9 / 16, 16 / 9  # the shapes (width over height) a page is drawn for
 SERIF, SANS = "DMSerifDisplay-Regular.ttf", "Inter-SemiBold.ttf"
 WIDEST = 900  # the widest a row of words may be
-WORDS_END = 1480  # words end about here, above what apps lay over a video
-MIN_PX = math.ceil(C.MIN_SIZE * PAGE[1])  # the engine's smallest readable type
 THIN = 6  # a photo longer than this many times its width is given a margin of its own edge colour
-TOP = 170  # and nothing starts above this
 STUDIO = 225  # a border at least this light is a white background
 # A price at the end of a line, after plain space, with a word or two after it ("each", "per kg"): set apart, under the
 # name. Only space may part them: a dash or colon left undrawn would no longer be the approved line.
@@ -36,6 +35,13 @@ _LEADS = re.compile(
     rf"(?:\b(?:from|to|at|for|under|over|only|just|now|save|off|and|or|was)|{_AMOUNT}|[-:\u2013\u2014,;])$",
     re.IGNORECASE,
 )
+
+
+def page_size(width: int, height: int) -> tuple[int, int]:
+    """The size a page is composed at for a render of ``width`` x ``height``."""
+    if width <= height:
+        return SHORT, round(SHORT * height / width)
+    return round(SHORT * width / height), SHORT
 
 
 @dataclass(frozen=True)
@@ -81,8 +87,66 @@ class Page:
     art: Image.Image | None = None
     words: list[tuple[str, Words]] = field(default_factory=list)
 
+    size: tuple[int, int] = PAGE
+
     def __post_init__(self) -> None:
-        self.ink = Image.new("RGBA", PAGE, (0, 0, 0, 0))
+        self.ink = Image.new("RGBA", self.size, (0, 0, 0, 0))
+
+    # ---- where things go on a page of this shape ----
+    @property
+    def w(self) -> int:
+        return self.size[0]
+
+    @property
+    def h(self) -> int:
+        return self.size[1]
+
+    @property
+    def wide(self) -> bool:
+        return self.w > self.h * 1.2
+
+    @property
+    def story(self) -> bool:
+        """A full-height page, where apps lay their own controls over the top and bottom."""
+        return self.h > self.w * 1.6
+
+    @property
+    def top(self) -> int:
+        return 170 if self.story else 70
+
+    @property
+    def bottom(self) -> int:
+        return self.h - (440 if self.story else 70)
+
+    @property
+    def side(self) -> int:
+        return 90 if self.wide else 60
+
+    @property
+    def middle(self) -> float:
+        return self.w / 2
+
+    @property
+    def min_px(self) -> int:
+        """The engine's smallest readable type on this page."""
+        return math.ceil(C.MIN_SIZE * self.h)
+
+    @property
+    def room(self) -> int:
+        """How tall the words under or beside a photo may be before their type is made smaller."""
+        tall = self.bottom - self.top
+        return tall if self.wide else round(tall * 0.32)
+
+    def column(self, share: float = 0.56, gap: int = 60) -> tuple[int, int]:
+        """(left, right) of the words' column: beside the photo on a wide page (which takes ``share``), else across."""
+        return (round(self.w * share) + gap if self.wide else self.side), self.w - self.side
+
+    def zones(self, height: int, share: float = 0.56, gap: int = 50) -> tuple[tuple, int]:
+        """(photo box, top of the words) for words ``height`` tall."""
+        if self.wide:
+            return (self.side, self.top, round(self.w * share), self.bottom), round((self.h - height) / 2)
+        y = self.bottom - height
+        return (self.side, self.top, self.w - self.side, y - gap), y
 
     def text(self, slot: str) -> str:
         return self.lines[slot][1]
@@ -132,15 +196,15 @@ def _rows(text: str, font, widest: float) -> tuple[list[tuple[int, int]], bool]:
 
 def fitted_rows(pg: Page, name: str, text: str, size: int, most_rows: int = 4, widest: float = WIDEST):
     """(font, rows, size) that hold ``text``: smaller until no row is too wide and there are not too many."""
-    size = max(size, MIN_PX)
+    size = max(size, pg.min_px)
     while True:
         font = pg.face(name, size, text)
         rows, ok = _rows(text, font, widest)
-        if ok and (len(rows) <= most_rows or size <= MIN_PX):
+        if ok and (len(rows) <= most_rows or size <= pg.min_px):
             return font, rows, size
-        if size <= MIN_PX:
+        if size <= pg.min_px:
             raise C.CaptionFitError(f"text {text!r}: a word is wider than the page at the minimum size")
-        size = max(MIN_PX, size - 4)
+        size = max(pg.min_px, size - 4)
 
 
 def _draw(draw, x: float, y: float, text: str, font, colour, anchor: str) -> None:
@@ -156,23 +220,25 @@ def spaced(
     *,
     name: str = SANS,
     spacing: int = 4,
-    middle: float = MIDDLE,
+    middle: float | None = None,
     left: float | None = None,
-    widest: float = WIDEST,
+    widest: float | None = None,
 ) -> None:
     """One row on the baseline ``y``, its letters set apart (right-to-left text is left unspaced); smaller until it
     fits. Centred, or from ``left``."""
     if C._has_rtl(text):
         spacing = 0
-    size = max(size, MIN_PX)
+    size = max(size, pg.min_px)
+    middle = pg.middle if middle is None else middle
+    widest = min(WIDEST, pg.w - 2 * pg.side) if widest is None else widest
     while True:
         font = pg.face(name, size, text)
         width = font.getlength(text) + spacing * (len(text) - 1)
         if width <= widest:
             break
-        if size <= MIN_PX:
+        if size <= pg.min_px:
             raise C.CaptionFitError(f"text {text!r} does not fit one row at the minimum size")
-        size = max(MIN_PX, size - 2)
+        size = max(pg.min_px, size - 2)
     draw = ImageDraw.Draw(pg.ink)
     x = middle - width / 2 if left is None else left
     if not spacing:
@@ -203,10 +269,10 @@ def block(
     under: int = 128,
     foot: int = 44,
     rows: int = 4,
-    widest: float = WIDEST,
+    widest: float | None = None,
     spacing: int = 4,
     left: float | None = None,
-    middle: float = MIDDLE,
+    middle: float | None = None,
     tall: float | None = None,
 ):
     """(height, put) for the copy line of ``slot``. ``put(made, top, ink, accent, mark)`` draws it from ``top``: the
@@ -215,6 +281,8 @@ def block(
     if slot not in pg.lines:  # a shot without a line: the page is its picture alone
         return 0, lambda *_: None
     text = pg.text(slot)
+    middle = pg.middle if middle is None else middle
+    widest = min(WIDEST, pg.w - 2 * pg.side) if widest is None else widest
     cut = split_price(text)
     name = text[:cut].rstrip() if cut is not None else text
     while True:
@@ -222,10 +290,10 @@ def block(
         step = round(size * 1.18)
         last = size + step * (len(lines) - 1)  # the last row's baseline, from the top
         height = last + (under if cut is not None else foot)
-        if not tall or height <= tall or size <= MIN_PX:
+        if not tall or height <= tall or size <= pg.min_px:
             break
-        size = max(MIN_PX, size - 4)
-    if height > PAGE[1] - TOP - (PAGE[1] - WORDS_END):
+        size = max(pg.min_px, size - 4)
+    if height > pg.bottom - pg.top:
         raise C.CaptionFitError(f"copy {pg.lines[slot][0]!r}: the text is taller than the page; shorten the line")
 
     def put(made, top: float, ink, accent, mark: Callable | None = None) -> None:
@@ -349,6 +417,22 @@ def resized(photo, width: float, height: float, most: float = 2.6):
     return photo.resize((max(1, round(photo.width * scale)), max(1, round(photo.height * scale))), Image.LANCZOS)
 
 
+def placed(front, box: tuple) -> tuple[int, int]:
+    """Where ``front`` goes to stand in the middle of ``box``."""
+    return (box[0] + box[2] - front.width) // 2, (box[1] + box[3] - front.height) // 2
+
+
+def whole(photo, box: tuple, most: float = 2.6):
+    """(front, at): the whole photo as large as ``box`` holds it, in its middle."""
+    front = resized(photo, box[2] - box[0], box[3] - box[1], most)
+    return front, placed(front, box)
+
+
+def filling(photo, box: tuple):
+    """The photo cut to fill ``box``, its middle kept."""
+    return ImageOps.fit(photo, (box[2] - box[0], box[3] - box[1]), Image.LANCZOS)
+
+
 def rounded(made, front, at: tuple, radius: int) -> None:
     """``front`` pasted at ``at`` with smooth round corners."""
 
@@ -412,20 +496,30 @@ def closing_words(
     *,
     font: str = SERIF,
     size: int = 112,
-    middle: float = 860,
-    widest: float = WIDEST,
+    middle: float = 0.45,
+    widest: float | None = None,
     mark: Callable | None = None,
+    left: float | None = None,
     address_at: float | None = None,
     address_ink=None,
 ) -> None:
-    """The closing line about ``middle``; a second line ("sub") and the address ("url") under it when there are."""
-    height, put = block(pg, "headline", size, font=font, widest=widest, foot=70)
-    top = middle - height / 2
+    """The closing line, a second line ("sub") and the address ("url") under it when there are, the three together about
+    ``middle`` of the page's height. ``address_at`` is a fixed baseline for the address, as a share of the height."""
+    widest = min(WIDEST, pg.w - 2 * pg.side - 60) if widest is None else widest
+    each = round((pg.bottom - pg.top) * 0.55)
+    set_ = {"font": font, "widest": widest, "left": left}
+    height, put = block(pg, "headline", size, foot=70, tall=each, **set_)
+    more, put_sub = block(pg, "sub", pg.min_px + 10, foot=20, rows=3, tall=each // 2, **set_)
+    address = 110 if "url" in pg.lines and not address_at else 0
+    total = height + (30 + more if more else 0) + address
+    top = max(pg.top, min(pg.h * middle - total / 2, pg.bottom - total))
     put(made, top, ink, accent, mark or rule(60))
     under = top + height
-    if "sub" in pg.lines:
-        more, put_sub = block(pg, "sub", MIN_PX + 6, font=font, widest=widest, foot=20, rows=3)
+    if more:
         put_sub(made, under + 30, ink, accent)
         under += 30 + more
     if "url" in pg.lines:
-        one_row(pg, "url", MIN_PX, max(address_at or 0, under + 130), address_ink or ink)
+        y = pg.h * address_at if address_at else under + address
+        text = pg.text("url")
+        spaced(pg, text, pg.min_px, y, address_ink or ink, spacing=2, left=left, widest=widest)
+        pg.wrote("url", [(0, len(text))])

@@ -8,7 +8,7 @@ import math
 
 from PIL import Image
 
-from .base import PAGE, SERIF, Page, Theme, arch, block, closing_words, opened, paint, resized, rounded, shadow
+from .base import SERIF, Page, Theme, arch, block, closing_words, opened, paint, rounded, shadow, whole
 
 CREAM = (252, 242, 224)
 # Colours that take turns from video to video: (warm, deep, accent). Words are cream on either; the price is the accent.
@@ -17,8 +17,7 @@ TONES = (
     ((181, 80, 63), (82, 26, 40), (248, 194, 142)),  # coral over wine
     ((148, 90, 24), (56, 33, 24), (242, 184, 88)),
 )  # honey over cocoa
-SPLIT, SCALLOPS = 1100, 12  # where the awning's edge is, and how many bites it has across the page
-PHOTO_WIDTH, PHOTO_TOP, PHOTO_BOTTOM = 940, 180, 1060
+BITE = 90  # how wide one scallop of the awning is
 MAT = 14  # the cream edge of a print
 
 
@@ -52,21 +51,22 @@ def _sprig(made, draw, middle: float, y: float, colour, width: float = 150) -> N
     paint(made, (middle - half - 12, y - width * 0.2 - 12, middle + half + 24, y + width * 0.2 + 12), colour, shape)
 
 
-def _awning(made, warm, deep) -> None:
-    """The warm colour down to SPLIT, its edge in scallops, and a fine line that follows them."""
-    bite = PAGE[0] / SCALLOPS
+def _awning(made, warm, deep, split: int) -> None:
+    """The warm colour down to ``split``, its edge in scallops, and a fine line that follows them."""
+    count = max(1, round(made.width / BITE))
+    bite = made.width / count
 
     def scallops(out: float):
         def shape(pen, p) -> None:
-            pen.rectangle(p(0, 0, PAGE[0], SPLIT + out), fill=255)
-            for n in range(SCALLOPS):
+            pen.rectangle(p(0, 0, made.width, split + out), fill=255)
+            for n in range(count):
                 pen.ellipse(
-                    p(n * bite - out, SPLIT - bite / 2 - out, (n + 1) * bite + out, SPLIT + bite / 2 + out), fill=255
+                    p(n * bite - out, split - bite / 2 - out, (n + 1) * bite + out, split + bite / 2 + out), fill=255
                 )
 
         return shape
 
-    box = (0, 0, PAGE[0], SPLIT + round(bite / 2) + 24)
+    box = (0, 0, made.width, split + round(bite / 2) + 24)
     paint(made, box, tuple((a + b) // 2 for a, b in zip(CREAM, warm)), scallops(19))
     paint(made, box, deep, scallops(16))
     paint(made, box, warm, scallops(0))
@@ -77,24 +77,23 @@ def _window(made, box: tuple, warm) -> None:
     arch(made, box, warm)
     arch(made, box, CREAM, 26)
     arch(made, box, warm, 29)
-    _sprig(made, None, PAGE[0] / 2, 410, CREAM, 190)
+    _sprig(made, None, made.width / 2, box[1] + (box[2] - box[0]) * 0.2, CREAM, 190)
 
 
-def _print(made, photo) -> None:
-    """The whole photo with a cream edge and a soft shadow, as large as its room allows."""
-    front = resized(photo, PHOTO_WIDTH - 2 * MAT, PHOTO_BOTTOM - PHOTO_TOP - 2 * MAT)
-    size = (front.width + 2 * MAT, front.height + 2 * MAT)
-    at = ((PAGE[0] - size[0]) // 2, PHOTO_TOP + (PHOTO_BOTTOM - PHOTO_TOP - size[1]) // 2)
-    box = (at[0], at[1], at[0] + size[0], at[1] + size[1])
-    shadow(made, box, 26)
-    paint(made, box, CREAM, lambda pen, p: pen.rounded_rectangle(p(*box), 26 * 3, fill=255))
-    rounded(made, front, (at[0] + MAT, at[1] + MAT), 16)
+def _print(made, photo, box: tuple) -> None:
+    """The whole photo with a cream edge and a soft shadow, as large as ``box`` allows."""
+    front, at = whole(photo, (box[0] + MAT, box[1] + MAT, box[2] - MAT, box[3] - MAT))
+    edge = (at[0] - MAT, at[1] - MAT, at[0] + front.width + MAT, at[1] + front.height + MAT)
+    shadow(made, edge, 26)
+    paint(made, edge, CREAM, lambda pen, p: pen.rounded_rectangle(p(*edge), 26 * 3, fill=255))
+    rounded(made, front, at, 16)
 
 
 def page(pg: Page) -> None:
     warm, deep, accent = TONES[pg.tone]
-    pg.art = made = Image.new("RGB", PAGE, deep)
+    pg.art = made = Image.new("RGB", pg.size, deep)
     photo = pg.photo
+    left, right = pg.column(0.58, 110)
     height, put = block(
         pg,
         "caption",
@@ -104,33 +103,43 @@ def page(pg: Page) -> None:
         under=164,
         foot=80,
         rows=3 if photo else 4,
-        widest=900 if photo else 740,
+        widest=min(900 if photo else 700, right - left),
+        middle=(left + right) / 2 if photo else None,
         spacing=1,
-        tall=320 if photo else 800,
+        tall=pg.room if photo else None,
     )
     if photo is None:
-        _window(made, (90, 230, 990, 1520), warm)
-        put(made, 960 - height / 2, CREAM, CREAM, _sprig)
+        half = min(450, (pg.w - 180) // 2)
+        _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, pg.h - pg.top), warm)
+        put(made, pg.h * 0.52 - height / 2, CREAM, CREAM, _sprig)
+        return
+    box, top = pg.zones(height, 0.58, gap=130)
+    if pg.wide:  # the awning stands on its side: drawn lying down, then turned
+        turned = Image.new("RGB", (pg.h, pg.w), deep)
+        _awning(turned, warm, deep, box[2] + 30)
+        pg.art = made = turned.transpose(Image.TRANSPOSE)
     else:
-        _awning(made, warm, deep)
-        _print(made, opened(photo, CREAM))
-        put(made, 1190 + max(0, 270 - height) * 0.4, CREAM, accent, _sprig)
+        _awning(made, warm, deep, box[3] + 40)
+    _print(made, opened(photo, CREAM), box)
+    put(made, top, CREAM, accent, _sprig)
 
 
 def closing(pg: Page) -> None:
     warm, deep, accent = TONES[pg.tone]
-    pg.art = made = Image.new("RGB", PAGE, deep)
-    _window(made, (90, 230, 990, 1370), warm)
+    pg.art = made = Image.new("RGB", pg.size, deep)
+    half = min(450, (pg.w - 180) // 2)
+    low = pg.bottom - 80 if pg.story else pg.h - 190  # the window's foot
+    _window(made, (pg.w // 2 - half, pg.top, pg.w // 2 + half, low), warm)
     closing_words(
         pg,
         made,
         CREAM,
         CREAM,
-        size=120,
-        middle=900,
-        widest=740,
+        size=110,
+        middle=0.45,
+        widest=2 * half - 140,
         mark=lambda *_: None,
-        address_at=1486,
+        address_at=(low + 110) / pg.h,
         address_ink=accent,
     )
 

@@ -7,7 +7,7 @@ import math
 
 from PIL import Image
 
-from .base import PAGE, Page, Theme, block, closing_words, dots, opened, paint, resized
+from .base import Page, Theme, block, closing_words, dots, opened, paint, placed, whole
 
 FREDOKA = "Fredoka-SemiBold.ttf"
 INK, WHITE = (48, 24, 64), (255, 253, 248)
@@ -42,18 +42,23 @@ def _blob(made, middle: tuple, radius: float, colour) -> None:
     paint(made, box, colour, lambda pen, p: pen.ellipse(p(*box), fill=255))
 
 
-def _stickers(made, first, second) -> None:
-    """Round the top and bottom, clear of the photo's middle and of the words."""
-    _star(made, (130, 210), 74, first, -1.4)
-    _blob(made, (965, 190), 46, second)
-    _star(made, (940, 1640), 90, second, -1.8)
-    _blob(made, (140, 1660), 60, first)
+def _stickers(made, first, second, above: float | None = None) -> None:
+    """In the four corners, clear of the photo's middle and of the words: ``above`` lifts the lower pair over words that
+    reach the foot of the page."""
+    w, h = made.size
+    deep = 210 if h > w * 1.6 else 100
+    _star(made, (130, deep), 74, first, -1.4)
+    _blob(made, (w - 115, deep - 20), 46, second)
+    low = h - deep - 60 if above is None else above - 80
+    _star(made, (w - 100, low), 80, second, -1.8)
+    _blob(made, (100, low + 20), 54, first)
 
 
 def page(pg: Page) -> None:
     ground, first, second = TONES[pg.tone]
-    pg.art = made = Image.new("RGB", PAGE, ground)
+    pg.art = made = Image.new("RGB", pg.size, ground)
     photo = pg.photo
+    left, right = pg.column(0.55)
     height, put = block(
         pg,
         "caption",
@@ -65,27 +70,32 @@ def page(pg: Page) -> None:
         foot=60,
         rows=3 if photo else 5,
         spacing=2,
-        tall=370 if photo else 900,
+        widest=min(860, right - left),
+        middle=(left + right) / 2 if photo else None,
+        tall=pg.room if photo else None,
     )
-    _stickers(made, first, second)
     if photo is None:
-        put(made, 920 - height / 2, INK, INK, dots)
-    else:
-        front = resized(opened(photo), 780, 760)
-        card = Image.new("RGBA", (front.width + 44, front.height + 44), (*WHITE, 255))
-        card.paste(front, (22, 22))
-        # it leans one way or the other with the words, so that pages in a row do not all lean alike
-        lean = 3 if len(pg.lines.get("caption", ("", ""))[1]) % 2 else -3
-        turned = card.rotate(lean, resample=Image.BICUBIC, expand=True)
-        at = ((PAGE[0] - turned.width) // 2, 240 + (820 - turned.height) // 2)
-        made.paste(tuple(int(band * 0.7) for band in ground), (at[0] + 14, at[1] + 20), turned.getchannel("A"))
-        made.paste(turned, at, turned)
-        put(made, 1140, INK, INK, dots)
+        _stickers(made, first, second)
+        put(made, pg.h * 0.48 - height / 2, INK, INK, dots)
+        return
+    box, top = pg.zones(height, 0.55, gap=50)
+    inner = (box[0] + 100, box[1] + 50, box[2] - 100, box[3] - 40)
+    front, _ = whole(opened(photo), inner)
+    card = Image.new("RGBA", (front.width + 44, front.height + 44), (*WHITE, 255))
+    card.paste(front, (22, 22))
+    # it leans one way or the other with the words, so that pages in a row do not all lean alike
+    lean = 4 if len(pg.lines.get("caption", ("", ""))[1]) % 2 else -4
+    turned = card.rotate(lean, resample=Image.BICUBIC, expand=True)
+    at = placed(turned, box)
+    made.paste(tuple(int(band * 0.7) for band in ground), (at[0] + 14, at[1] + 20), turned.getchannel("A"))
+    made.paste(turned, at, turned)
+    _stickers(made, first, second, None if pg.wide or pg.story else top)
+    put(made, top, INK, INK, dots)
 
 
 def closing(pg: Page) -> None:
     ground, first, second = TONES[pg.tone]
-    pg.art = made = Image.new("RGB", PAGE, ground)
+    pg.art = made = Image.new("RGB", pg.size, ground)
     _stickers(made, first, second)
     closing_words(pg, made, INK, INK, font=FREDOKA, size=130, mark=dots)
 

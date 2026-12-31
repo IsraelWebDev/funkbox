@@ -1136,9 +1136,11 @@ def _check_theme(reel: "Reel", errs: list[str]) -> None:
             errs.append(f"{w}.product: a theme page has no product overlay; make the product the shot's image")
     if reel.theme is None:
         return
+    from .themes import NARROWEST, WIDEST_PAGE
+
     st = reel.settings
-    if st.width * 16 != st.height * 9 or reel.formats:
-        errs.append("theme: themes are drawn for 9:16 only (no other size, no formats)")
+    if not NARROWEST - 0.001 <= st.width / st.height <= WIDEST_PAGE + 0.001:
+        errs.append("theme: themes are drawn for shapes from 9:16 to 16:9")
     if reel.hook:
         errs.append("hook: a theme page has its own title; leave hook off")
     if reel.end_card:

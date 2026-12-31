@@ -307,16 +307,17 @@ def _check_theme_fit(reel: Reel, rep: Report, fonts, errs_before: int) -> None:
 
     if len(rep.errors) != errs_before or any(c not in rep.deck.lines for _, c in copydeck.used_ids(reel)):
         return
+    size = themes.page_size(reel.settings.width, reel.settings.height)
     for i, sh in enumerate(reel.shots):
         if not themes.themed(reel, sh):
             continue
         try:
-            themes.shot_page(reel, sh, rep.deck, fonts, lambda p: _res(p, reel))
+            themes.shot_page(reel, sh, rep.deck, fonts, lambda p: _res(p, reel), size)
         except (ValueError, OSError) as e:  # CaptionFitError and GlyphError are ValueErrors
             rep.errors.append(f"shots[{i}] ({sh.id}).theme: {e}")
     if reel.end_card:
         try:
-            themes.closing_page(reel, rep.deck, fonts)
+            themes.closing_page(reel, rep.deck, fonts, size)
         except (ValueError, OSError) as e:
             rep.errors.append(f"end_card: {e}")
 

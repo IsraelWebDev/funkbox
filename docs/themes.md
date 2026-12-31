@@ -30,6 +30,23 @@ track in the project's `music/`, the theme's own score is copied to the project'
 
 `auto_reel` does not pair pictures for you: set `theme_before` in the reel file.
 
-**What a theme does not do.** It is 9:16 only (no `formats`), with no `hook` title and no product overlay on its pages
-or end card. The caption's style, anchor and reveal do not apply. Video, funk2 and grid shots render as usual. Words
-are drawn exactly as approved: no automatic capitals. A line too long for the page is a `validate` error.
+**Shapes.** A themed reel can be any shape from 9:16 to 16:9 (`settings` size or `formats`). Each shape is laid out
+for itself: tall and square pages put the photo over the words, wide ones beside them.
+
+**Still pictures.** `funkbox reel pictures X.reel.json` (or `--project <name>`, or the `reel_pictures` tool) writes a
+PNG of every themed shot and the end card as a story, a 4:5 portrait, a square and a landscape. `--sizes square,1200x1500`
+picks your own. Words are the approved lines, as in the video.
+
+**Shapes.** A themed reel can be any shape from 9:16 to 16:9 (`settings` size or `formats`). Each shape is laid out
+for itself: tall and square pages put the photo over the words, wide ones beside them.
+
+**Still pictures.** `funkbox reel pictures X.reel.json` (or `--project <name>`, or the `reel_pictures` tool) writes a
+PNG of every themed shot and the end card as a story, a 4:5 portrait, a square and a landscape. `--sizes square,1200x1500`
+picks your own. Words are the approved lines, as in the video.
+
+**What a theme does not do.** There is no `hook` title and no product overlay on its pages or end card. The caption's
+style, anchor and reveal do not apply. Video, funk2 and grid shots render as usual. Words are drawn exactly as approved:
+no automatic capitals. A line too long for the page is a `validate` error.
+
+**Cropping.** `soft` (its arched window) and `drive` (full bleed) trim the photo's edges to fill their shape; the other
+themes show it whole, `proof` included, so a before and after are compared entire.

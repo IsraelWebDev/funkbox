@@ -135,7 +135,14 @@ class Renderer:
         """A themed shot: its page, moved in and out by turns, with its words noted for the audit."""
         hit = self._cache.get((span.index, "theme"))
         if hit is None:
-            page = themes.shot_page(self.reel, self.reel.shots[span.index], self.deck, self.fonts(), self._res)
+            page = themes.shot_page(
+                self.reel,
+                self.reel.shots[span.index],
+                self.deck,
+                self.fonts(),
+                self._res,
+                themes.page_size(self.w, self.h),
+            )
             hit = self._cache[(span.index, "theme")] = (_page_array(page, self.w, self.h), page.words)
         frame, words = hit
         for slot, said in words:
@@ -363,7 +370,7 @@ class Renderer:
 
     def endcard(self) -> endcard_mod.EndCardRenderer | _ThemeEndCard:
         if self._endcard is None and self.reel.theme:
-            page = themes.closing_page(self.reel, self.deck, self.fonts())
+            page = themes.closing_page(self.reel, self.deck, self.fonts(), themes.page_size(self.w, self.h))
             self._endcard = _ThemeEndCard(page, self.w, self.h)
         if self._endcard is None:
             self._endcard = endcard_mod.EndCardRenderer(self.reel, self.deck, self.w, self.h, self.fonts(), self._res)

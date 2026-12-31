@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 import synth
-from funkbox.reel import autoreel, render, themes
+from funkbox.reel import autoreel, pictures, render, themes
 from funkbox.reel.schema import ReelError, parse_reel
 from funkbox.reel.themes.base import split_price
 from funkbox.reel.validate import validate
@@ -86,7 +86,7 @@ def test_split_price(text, price):
     "changes, message",
     [
         ({"theme": "nope"}, "no such theme"),
-        ({"settings": {"width": 1080, "height": 1080}}, "9:16"),
+        ({"settings": {"width": 1920, "height": 480}}, "9:16 to 16:9"),
         ({"hook": True}, "hook"),
         ({"end_card": {"copy": {"sub": "sub"}}}, "headline"),
     ],
@@ -121,3 +121,38 @@ def test_auto_reel_with_a_theme(penv):
     assert reel.theme == "warm" and res.reel["theme_tone"] in (0, 1, 2)
     assert not any(s.product for s in reel.shots if themes.themed(reel, s))
     assert reel.end_card.product is None
+
+
+SHAPES = [(1080, 1920), (1080, 1350), (1080, 1080), (1920, 1080)]
+
+
+@pytest.mark.parametrize("theme", sorted(themes.THEMES))
+def test_every_theme_makes_pictures_at_every_shape(work, gl, theme):
+    (work / "t.reel.json").write_text(json.dumps(make(work, theme)), encoding="utf-8")
+    plan = render.prepare(str(work / "t.reel.json"))
+    made = pictures.export(plan, work / "out", "story,portrait,square,landscape")
+    assert len(made) == 4 * (len(plan.reel.shots) + 1)
+    for w, h in SHAPES:
+        assert Image.open(work / "out" / f"s1-{w}x{h}.png").size == (w, h)
+
+
+def test_a_themed_reel_of_another_shape_is_valid(work):
+    reel = make(work, "soft", settings={"width": 1080, "height": 1080})
+    report = validate(reel, str(work))
+    assert report.ok, report.text()
+
+
+@pytest.mark.parametrize(
+    "sizes, message", [("banner", "WIDTHxHEIGHT"), ("4000x1000", "9:16 to 16:9"), ("10x10", "sides")]
+)
+def test_picture_sizes_that_are_refused(sizes, message):
+    with pytest.raises(ValueError, match=message):
+        pictures.parse_sizes(sizes)
+
+
+def test_pictures_need_a_theme(work, gl):
+    reel = make(work, "soft")
+    del reel["theme"]
+    (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
+    with pytest.raises(ValueError, match="themed"):
+        pictures.export(render.prepare(str(work / "t.reel.json")), work / "out")

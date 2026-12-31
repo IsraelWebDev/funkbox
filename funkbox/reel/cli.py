@@ -95,6 +95,18 @@ def cmd_still(a) -> int:
     return 0
 
 
+def cmd_pictures(a) -> int:
+    from funkbox.config import funk_out
+    from funkbox.reel import pictures, render
+
+    src = _reel_arg(a)
+    name = a.project or Path(src).name.removesuffix(".json").removesuffix(".reel")
+    out = Path(a.output) if a.output else funk_out() / "pictures" / name
+    for path in pictures.export(render.prepare(src), out, a.sizes):
+        print(path)
+    return 0
+
+
 def cmd_storyboard(a) -> int:
     import time
 
@@ -640,6 +652,14 @@ def add_cli(sub) -> None:
     p.add_argument("--format", help="one of the reel's formats (e.g. 16x9)")
     p.add_argument("--ora", action="store_true", help="write an OpenRaster file, one layer per visible element")
     p.set_defaults(fn=cmd_still)
+    p = rsub.add_parser("pictures", help="still pictures from a themed reel, laid out for each size")
+    p.add_argument("reel", nargs="?")
+    p.add_argument("--project")
+    p.add_argument(
+        "--sizes", default="", help="story,portrait,square,landscape or WxH, comma separated (default: all four)"
+    )
+    p.add_argument("-o", "--output", help="the folder to write into")
+    p.set_defaults(fn=cmd_pictures)
     p = rsub.add_parser("storyboard", help="contact sheet: one frame per shot + the end card")
     p.add_argument("reel", nargs="?")
     p.add_argument("--project")
