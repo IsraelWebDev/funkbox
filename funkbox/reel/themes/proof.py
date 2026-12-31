@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from PIL import Image, ImageDraw
 
-from .base import SANS, Page, Theme, block, closing_words, contrast, opened, whole
+from .base import SANS, Page, Theme, block, closer, closing_words, contrast, opened, whole
 
 WHITE, INK = (250, 250, 249), (30, 33, 36)
 ACCENTS = ((18, 122, 96), (28, 92, 180), (172, 74, 32))  # taking turns from video to video
@@ -24,9 +24,9 @@ def _corners(made, box: tuple, colour, out: int = 16, long: int = 70, thick: int
 
 
 def _shown(pg: Page, photo, box: tuple, slot: str, fill) -> None:
-    """The whole photo in ``box`` with brackets round it, the line of ``slot`` (when there is one) as a tag on its bottom
-    left. Nothing is cut off: a comparison has to show both pictures entire."""
-    front, at = whole(photo, box)
+    """The photo in ``box`` with brackets round it, the line of ``slot`` (when there is one) as a tag on its bottom
+    left. In a before and after nothing is cut off: a comparison has to show both pictures entire."""
+    front, at = whole(photo if pg.before else closer(pg, photo, box), box)
     pg.art.paste(front, at)
     box = (at[0], at[1], at[0] + front.width, at[1] + front.height)
     _corners(pg.art, box, fill)

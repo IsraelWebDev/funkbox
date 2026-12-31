@@ -8,7 +8,22 @@ import math
 
 from PIL import Image
 
-from .base import SERIF, Page, Theme, arch, block, closing_words, mix, opened, paint, rgb, rounded, shadow, whole
+from .base import (
+    SERIF,
+    Page,
+    Theme,
+    arch,
+    block,
+    closer,
+    closing_words,
+    mix,
+    opened,
+    paint,
+    rgb,
+    rounded,
+    shadow,
+    whole,
+)
 
 CREAM = (252, 242, 224)
 # Colours that take turns from video to video: (warm, deep, accent). Words are cream on either; the price is the accent.
@@ -81,7 +96,7 @@ def _window(made, box: tuple, warm, cream) -> None:
 
 
 def _print(made, photo, box: tuple) -> None:
-    """The whole photo with a cream edge and a soft shadow, as large as ``box`` allows."""
+    """The photo with a cream edge and a soft shadow, as large as ``box`` allows."""
     front, at = whole(photo, (box[0] + MAT, box[1] + MAT, box[2] - MAT, box[3] - MAT))
     edge = (at[0] - MAT, at[1] - MAT, at[0] + front.width + MAT, at[1] + front.height + MAT)
     shadow(made, edge, 26)
@@ -132,7 +147,7 @@ def page(pg: Page) -> None:
         pg.art = made = turned.transpose(Image.TRANSPOSE)
     else:
         _awning(made, warm, deep, box[3] + 40)
-    _print(made, opened(photo, CREAM), box)
+    _print(made, closer(pg, opened(photo, CREAM), box), box)
     put(made, top, ink, accent, _sprig)
 
 

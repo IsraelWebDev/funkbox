@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from .base import STUDIO, Page, Theme, block, border, closing_words, contrast, opened, rule, whole
+from .base import STUDIO, Page, Theme, block, border, closer, closing_words, contrast, opened, rule, whole
 
 # Page tones that take turns from video to video: (paper, ink, gold).
 TONES = (
@@ -18,10 +18,11 @@ PALE = 150  # a border lighter than this on average becomes the page's own colou
 FRAME = 34  # the gold keyline's distance from the page's edge
 
 
-def _placed(photo, paper, size: tuple, box: tuple):
+def _placed(pg: Page, photo, paper, box: tuple):
     """(page, the colour the words stand on, whether that is light) with the photo in ``box`` of a page of ``size``. A
     white background disappears into the paper, the piece shown at a like size whatever room its photo left round it; any
     other photo fades, whole, into the colour of its own edges, deepened where that is dark."""
+    size = pg.size
     edge = border(photo)
     studio = min(edge) >= STUDIO
     if studio:
@@ -43,7 +44,7 @@ def _placed(photo, paper, size: tuple, box: tuple):
                     min(photo.height, piece[3] + room),
                 )
             )
-    front, at = whole(photo, box, 2.6 if studio else 100)
+    front, at = whole(photo if studio else closer(pg, photo, box), box, 2.6 if studio else 100)
     if studio:
         layer = Image.new("RGB", size, (255, 255, 255))
         layer.paste(front, at)
@@ -82,11 +83,11 @@ def page(pg: Page) -> None:
         box, top = pg.zones(height, gap=60)
         box = (box[0] + 30, box[1], box[2] - 30, box[3])  # the mount: room between the picture and the frame
         if "background" in pg.style:  # the colour asked for, not one taken from the photo
-            front, at = whole(opened(pg.photo), box, 100)
+            front, at = whole(closer(pg, opened(pg.photo), box), box, 100)
             pg.art, tone, light = Image.new("RGB", pg.size, paper), paper, True
             pg.art.paste(front, at)
         else:
-            pg.art, tone, light = _placed(opened(pg.photo), paper, pg.size, box)
+            pg.art, tone, light = _placed(pg, opened(pg.photo), paper, box)
         # the gold is made for the paper: on a backdrop it would fade into, the price is in ink
         if pg.style:
             _, ink, gold = pg.colours(tone, ink if light else LIGHT, gold if light else PALE_GOLD)
