@@ -210,6 +210,8 @@ def _check_files(reel: Reel, rep: Report) -> None:
             need(f"{w}.product.image", sh.product.image)
         if sh.before:
             need(f"{w}.theme_before.image", sh.before.image)
+        for n, image in enumerate(sh.more):
+            need(f"{w}.theme_images[{n}]", image)
     if reel.end_card and reel.end_card.product:
         need("end_card.product", reel.end_card.product)
 

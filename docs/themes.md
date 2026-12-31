@@ -12,6 +12,10 @@ picture with a boxed caption, with a matching end card and its own songs.
 | `drive` | gyms, sport, fitness classes, coaching and training |
 | `playful` | pets, toys, parties, classes and treats for children |
 | `proof` | before and after: cleaning, gardens, detailing, renovation |
+| `menu` | a price list: menu, treatments, classes and what each costs |
+| `event` | an invitation: opening, class, workshop, sale, with date, time and place |
+| `cover` | a magazine cover: fashion, portraits, a new product or a feature story |
+| `collage` | several photos a page: portfolio, a week's work, a collection |
 
 **From a project.** `funkbox project auto <name> --theme warm`, or `project_auto_reel(project, theme="warm")`. With no
 track in the project's `music/`, the theme's own score is copied to the project's `theme/` folder and used.
@@ -29,6 +33,17 @@ track in the project's `music/`, the theme's own score is copied to the project'
 ```
 
 `auto_reel` does not pair pictures for you: set `theme_before` in the reel file.
+
+- A `menu` shot takes up to six rows and an `event` shot up to three (date, time, place), each a copy id. A row ending
+  in a price (`Coffee ₪12`) has it set at the far side.
+- A `cover` image shot may carry a masthead (`theme_tag`). A `collage` image shot takes up to three more photos.
+
+```json
+{"source": {"color": "#000000"}, "caption": {"copy_id": "heading"}, "theme_items": ["loaf", "coffee"]}
+{"source": {"image": "a.jpg"}, "theme_images": ["b.jpg", "c.jpg"], "caption": {"copy_id": "this_week"}}
+```
+
+`auto_reel` fills neither rows nor extra photos: add them in the reel file.
 
 **Shapes.** A themed reel can be any shape from 9:16 to 16:9 (`settings` size or `formats`). Each shape is laid out
 for itself: tall and square pages put the photo over the words, wide ones beside them.
@@ -48,5 +63,5 @@ picks your own. Words are the approved lines, as in the video.
 style, anchor and reveal do not apply. Video, funk2 and grid shots render as usual. Words are drawn exactly as approved:
 no automatic capitals. A line too long for the page is a `validate` error.
 
-**Cropping.** `soft` (its arched window) and `drive` (full bleed) trim the photo's edges to fill their shape; the other
-themes show it whole, `proof` included, so a before and after are compared entire.
+**Cropping.** `soft`, `drive`, `menu`, `event`, `cover` and `collage` trim photos to fill their shape. `elegant`,
+`warm`, `listing`, `playful` and `proof` show them whole, so a before and after are compared entire.

@@ -858,7 +858,10 @@ def add_cli(sub) -> None:
     p.add_argument("--product-every", type=int, default=2, help="product in every Nth shot (0 = end card only)")
     p.add_argument("--formats", nargs="*", help="output formats, e.g. 9x16 16x9")
     p.add_argument("--bpm", type=float, default=None, help="fixed beat grid for the cuts")
-    p.add_argument("--theme", help="video theme: elegant, warm, soft, listing, drive, playful or proof (9:16)")
+    p.add_argument(
+        "--theme",
+        help="video theme: elegant, warm, soft, listing, drive, playful, proof, menu, event, cover or collage",
+    )
     p.set_defaults(fn=cmd_project_auto)
     p = psub.add_parser("render", help="render a project's reel (draft unless --full)")
     p.add_argument("project")

@@ -1984,7 +1984,11 @@
               "listing",
               "drive",
               "playful",
-              "proof"
+              "proof",
+              "menu",
+              "event",
+              "cover",
+              "collage"
             ],
             "type": "string"
           }

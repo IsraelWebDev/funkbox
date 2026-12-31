@@ -103,6 +103,7 @@ def used_ids(reel: Reel) -> list[tuple[str, str]]:
             out.append((f"shots[{i}] ({sh.id}).caption.copy_id", sh.caption.copy_id))
         if sh.tag:
             out.append((f"shots[{i}] ({sh.id}).theme_tag", sh.tag))
+        out.extend((f"shots[{i}] ({sh.id}).theme_items[{n}]", cid) for n, cid in enumerate(sh.items))
         if sh.before:
             out.append((f"shots[{i}] ({sh.id}).theme_before.tag", sh.before.tag))
         if sh.source.mask_copy_id:
