@@ -80,3 +80,10 @@ def test_a_recipe_needs_exactly_one_text_mask(demo):
     src = {"funk2": write_recipe(demo, "two.json", d), "mask_copy_id": "end_head"}
     rep = validate(mask_reel(src), demo)
     assert any("exactly one text-masked layer (found 2)" in e for e in rep.errors), rep.errors
+
+
+def test_a_recipe_that_draws_text_through_a_shader_channel_is_refused(demo):
+    d = recipe_dict()
+    d["layers"] = [{"type": "shader", "shader": "shaders/plasma.frag", "channels": [{"text": "MY OWN WORDS"}]}]
+    rep = validate(mask_reel({"funk2": write_recipe(demo, "channel.json", d)}), demo)
+    assert any("shader channel" in e and "copy deck" in e for e in rep.errors), rep.errors

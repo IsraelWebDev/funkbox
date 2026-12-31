@@ -187,7 +187,7 @@ def loop_list() -> str:
         "== LAYER TYPES == "
         + ", ".join(LAYER_TYPES)
         + "  (shader: shader|source; image: path, fit cover|contain|stretch, uv_warp; "
-        "v1: effect (legacy, becomes a shader layer); all: blend, opacity; shader layers may list `channels` images -> iChannel1..3; "
+        'v1: effect (legacy, becomes a shader layer); all: blend, opacity; shader layers may list `channels` (image paths, or typed text {"text", "font", "size", "align"} read with textAt(iChannel1, p): x coverage, y distance to the edge) -> iChannel1..3; '
         "iChannel0 = everything below)"
     )
     lines.append("== PALETTES == " + ", ".join(PALETTES))

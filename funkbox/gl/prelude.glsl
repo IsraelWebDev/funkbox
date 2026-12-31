@@ -34,6 +34,8 @@ vec2 toTex(vec2 p) {
 }
 // sample iChannel0 at centred coords p
 vec4 src0(vec2 p) { return texture(iChannel0, toTex(p)); }
+// A text channel at centred coords: x = coverage 0..1, y = distance to the letters' edge in uv() units (negative inside).
+vec2 textAt(sampler2D ch, vec2 p) { return texture(ch, toTex(p)).rg; }
 
 // Inigo Quilez cosine palette
 vec3 pal(float x, vec3 a, vec3 b, vec3 c, vec3 d) {

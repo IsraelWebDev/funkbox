@@ -78,7 +78,7 @@ class Layer:
     fit: str = "cover"
     uv_warp: float = 0.0
     effect: str | None = None  # legacy: type "v1" with an effect name is converted to a shader layer
-    channels: list[str] = field(default_factory=list)  # image paths -> iChannel1..3
+    channels: list[str | dict] = field(default_factory=list)  # image paths or {"text": ...} -> iChannel1..3
     mask: str | dict | None = None  # an image path (its alpha scales the layer) or {"text": ...} (typed text)
     mask_fit: str = "cover"  # how an image mask is fitted to the frame: cover | contain | stretch
     bevel: dict | None = None  # {"width": px, "strength": 0..1, "angle": deg}: lights the masked shape's edges
@@ -114,7 +114,7 @@ class Layer:
             if self.uv_warp:
                 d["uv_warp"] = self.uv_warp
         if self.channels:
-            d["channels"] = list(self.channels)
+            d["channels"] = copy.deepcopy(self.channels)
         if self.mask is not None:
             d["mask_fit"] = self.mask_fit
         d["blend"] = self.blend
@@ -378,6 +378,7 @@ def resolve_recipe(recipe: Recipe2) -> Recipe2:
         if lay.bevel is not None:
             _check_bevel(lay)
         if lay.type == "shader":
+            _check_text_channels(lay, r)
             src = layer_source(lay, r.base_dir)
             sh = ShaderSource(src)
             lay.source = src
@@ -392,20 +393,36 @@ def resolve_recipe(recipe: Recipe2) -> Recipe2:
     return r
 
 
-_TEXT_MASK_KEYS = {"text", "font", "size", "align"}
+_TEXT_KEYS = {"text", "font", "size", "align"}
 _BEVEL_KEYS = {"width", "strength", "angle"}
+
+
+def _check_text(spec: dict, what: str) -> None:
+    """Typed text drawn by the poster pipeline: a layer's mask, or one of a shader layer's channels."""
+    bad = sorted(set(spec) - _TEXT_KEYS)
+    if bad:
+        raise ValueError(f"unknown {what} key(s) {bad}; have {sorted(_TEXT_KEYS)}")
+    if not isinstance(spec.get("text"), str) or not spec["text"].strip():
+        raise ValueError(f"{what} needs a non-empty text")
+    size = spec.get("size", 0.2)
+    if not isinstance(size, (int, float)) or isinstance(size, bool) or not 0.01 <= size <= 0.5:
+        raise ValueError(f"{what} size must be a fraction of the frame height, 0.01 to 0.5 (as for a poster)")
+
+
+def _check_text_channels(lay: Layer, rec: Recipe2) -> None:
+    for i, c in enumerate(lay.channels, start=1):
+        if not isinstance(c, dict):
+            continue
+        if i > 3:
+            raise ValueError("a shader layer has three channels (iChannel1..3); the text would never be drawn")
+        if i == 3 and rec.settings.audio:
+            raise ValueError("with audio, iChannel3 is the sound's spectrum: put the text in the first two channels")
+        _check_text(c, "text channel")
 
 
 def _check_mask(lay: Layer, base_dir) -> None:
     if isinstance(lay.mask, dict):
-        bad = sorted(set(lay.mask) - _TEXT_MASK_KEYS)
-        if bad:
-            raise ValueError(f"unknown text mask key(s) {bad}; have {sorted(_TEXT_MASK_KEYS)}")
-        if not isinstance(lay.mask.get("text"), str) or not lay.mask["text"].strip():
-            raise ValueError("text mask needs a non-empty text")
-        size = lay.mask.get("size", 0.2)
-        if not isinstance(size, (int, float)) or isinstance(size, bool) or not 0.01 <= size <= 0.5:
-            raise ValueError("text mask size must be a fraction of the frame height, 0.01 to 0.5 (as for a poster)")
+        _check_text(lay.mask, "text mask")
         return
     if not isinstance(lay.mask, str):
         raise ValueError('mask must be an image path or {"text": ...}')
@@ -475,7 +492,7 @@ def save_recipe(
             if isinstance(lay.get(k), str):
                 lay[k] = Path(lay[k]).as_posix()
         if "channels" in lay:
-            lay["channels"] = [Path(c).as_posix() for c in lay["channels"]]
+            lay["channels"] = [c if isinstance(c, dict) else Path(c).as_posix() for c in lay["channels"]]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(d, indent=2), encoding="utf-8")
     return r
