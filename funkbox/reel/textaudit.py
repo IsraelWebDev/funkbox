@@ -106,6 +106,7 @@ def _expected(r, reel) -> set[str]:
             out.add(f"{sh.id}/caption/main")
         if sh.tag:
             out.add(f"{sh.id}/tag/main")
+        out.update(f"{sh.id}/item{n}/main" for n in range(len(sh.items)))
         if sh.before:
             out.add(f"{sh.id}/before_tag/main")
         if getattr(sh, "countdown", None):

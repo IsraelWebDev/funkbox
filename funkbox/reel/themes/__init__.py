@@ -13,10 +13,12 @@ from typing import Callable
 from funkbox.config import ROOT
 
 from .. import captions as C
-from . import drive, elegant, listing, playful, proof, soft, warm
+from . import collage, cover, drive, elegant, event, listing, menu, playful, proof, soft, warm
 from .base import NARROWEST, PAGE, WIDEST_PAGE, Page, Theme, page_size
 
-THEMES: dict[str, Theme] = {m.THEME.name: m.THEME for m in (elegant, warm, soft, listing, drive, playful, proof)}
+THEMES: dict[str, Theme] = {
+    m.THEME.name: m.THEME for m in (elegant, warm, soft, listing, drive, playful, proof, menu, event, cover, collage)
+}
 SONGS_DIR = ROOT / "templates" / "themes" / "music"
 TONES = 3  # colour sets per theme, numbered 0..2
 
@@ -50,11 +52,13 @@ def shot_page(reel, shot, deck, fonts: C.Fonts, resolve: Callable[[str], Path], 
         lines["tag"] = shot.tag
     if shot.before:
         lines["before_tag"] = shot.before.tag
+    lines.update({f"item{n}": cid for n, cid in enumerate(shot.items)})
     page = Page(
         fonts,
         tone=reel.theme_tone,
         photo=resolve(shot.source.value) if shot.source.kind == "image" else None,
         before=resolve(shot.before.image) if shot.before else None,
+        more=[resolve(image) for image in shot.more],
         lines={slot: (cid, deck.text(cid)) for slot, cid in lines.items()},
         size=size,
     )

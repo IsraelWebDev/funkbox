@@ -156,3 +156,54 @@ def test_pictures_need_a_theme(work, gl):
     (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
     with pytest.raises(ValueError, match="themed"):
         pictures.export(render.prepare(str(work / "t.reel.json")), work / "out")
+
+
+def rows_reel(work, kind: str, **shot) -> str:
+    """A one-shot reel of ``kind`` with further rows or photos; its path."""
+    reel = make(work, kind)
+    reel["shots"] = [reel["shots"][0] | shot]
+    (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
+    return str(work / "t.reel.json")
+
+
+@pytest.mark.parametrize(
+    "kind, shot, extra",
+    [
+        ("menu", {"theme_items": ["hook", "heb", "plain"]}, {"item0", "item1", "item2"}),
+        ("event", {"theme_items": ["af", "heb"]}, {"item0", "item1"}),
+        ("cover", {"theme_tag": "bf"}, {"tag"}),
+        ("collage", {"theme_images": ["b.png", "a.png", "b.png"]}, set()),
+    ],
+)
+def test_further_rows_and_photos_are_drawn_exactly(work, gl, kind, shot, extra):
+    plan = render.prepare(rows_reel(work, kind, **shot))
+    r = render.Renderer(plan.reel, plan.deck, plan.spans, width=270, height=480)
+    r.audit = {}
+    r.frame(r.spans[0].start_frame + r.spans[0].frames // 2)
+    drawn = r.audit_report()
+    r.release()
+    assert all(e["text_exact"] for e in drawn)
+    assert {e["slot"] for e in drawn} == {"caption"} | extra
+    for size in pictures.SIZES:
+        assert pictures.export(plan, work / "out", size)
+
+
+@pytest.mark.parametrize(
+    "kind, shot, message",
+    [
+        ("warm", {"theme_items": ["plain"]}, '"menu" or "event"'),
+        ("event", {"theme_items": ["plain"] * 4}, "at most 3 rows"),
+        ("menu", {"theme_items": "plain"}, "list of names"),
+        ("menu", {"theme_images": ["b.png"]}, '"collage"'),
+        ("collage", {"theme_images": ["b.png"] * 4}, "at most 3 more"),
+        ("warm", {"theme_tag": "bf"}, '"proof" or "cover"'),
+    ],
+)
+def test_further_keys_belong_to_their_theme(work, kind, shot, message):
+    with pytest.raises(ReelError, match=message):
+        render.prepare(rows_reel(work, kind, **shot))
+
+
+def test_a_row_that_is_not_in_the_copy_is_an_error(work):
+    with pytest.raises(ReelError, match="nothing_here"):
+        render.prepare(rows_reel(work, "menu", theme_items=["nothing_here"]))

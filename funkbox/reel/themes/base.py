@@ -84,6 +84,7 @@ class Page:
     photo: Path | None = None
     lines: dict[str, tuple[str, str]] = field(default_factory=dict)  # slot -> (copy id, text)
     before: Path | None = None
+    more: list[Path] = field(default_factory=list)  # further photos
     art: Image.Image | None = None
     words: list[tuple[str, Words]] = field(default_factory=list)
 
@@ -150,6 +151,11 @@ class Page:
 
     def text(self, slot: str) -> str:
         return self.lines[slot][1]
+
+    @property
+    def items(self) -> list[str]:
+        """The slots of the further rows, in order."""
+        return sorted((s for s in self.lines if s.startswith("item")), key=lambda s: int(s[4:]))
 
     def face(self, name: str, size: int, text: str) -> ImageFont.FreeTypeFont:
         """The theme's font ``name``, or the brand's fallback when it lacks a character of ``text``."""

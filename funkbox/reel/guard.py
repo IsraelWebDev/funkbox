@@ -173,6 +173,8 @@ def omit_errors(reel, deck, intake: dict | None) -> list[str]:
             copy_ids.append(sh.vo)
         if sh.tag:
             copy_ids.append(sh.tag)
+        copy_ids.extend(sh.items)
+        fields.extend(Path(image).name for image in sh.more)
         if sh.before:
             copy_ids.append(sh.before.tag)
             fields.append(Path(sh.before.image).name)

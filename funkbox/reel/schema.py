@@ -274,8 +274,10 @@ class Shot:
     transition_in: str = "cut"
     edge_in: tuple | None = None  # "in": seconds or a mark of a recorded clip (see marks.py); resolved into trim
     edge_out: tuple | None = None  # "out": likewise
-    tag: str | None = None  # "theme_tag": copy id of the photo's tag (theme "proof")
+    tag: str | None = None  # "theme_tag": copy id of a photo tag ("proof") or masthead ("cover")
     before: "ThemeBefore | None" = None  # "theme_before": the photo shown above this one (theme "proof")
+    items: tuple[str, ...] = ()  # "theme_items": copy ids of further rows (themes "menu", "event")
+    more: tuple[str, ...] = ()  # "theme_images": further photos of the page (theme "collage")
 
 
 @dataclass(frozen=True)
@@ -972,6 +974,8 @@ def _parse_shot(r: _R, idx: int) -> Shot:
         image, tag = b.s("image", "", required=True) or "", b.s("tag", "", required=True) or ""
         b.finish()
         sh.before = ThemeBefore(image, tag)
+    sh.items = _strings(r, "theme_items")
+    sh.more = _strings(r, "theme_images")
     if r.has("formats"):
         _check_shot_formats(r.raw("formats"), f"{r.path}.formats", r.errs)
     if sh.source.kind != "image" and sh.motion.type == "parallax":
@@ -1121,6 +1125,17 @@ def apply_theme(d: Any) -> Any:
     return out
 
 
+def _strings(r: "_R", key: str) -> tuple[str, ...]:
+    """An optional list of non-empty strings."""
+    if not r.has(key):
+        return ()
+    v = r.raw(key)
+    if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
+        r.errs.append(f"{r._p(key)}: give a list of names")
+        return ()
+    return tuple(v)
+
+
 def _check_theme(reel: "Reel", errs: list[str]) -> None:
     """What a theme cannot be combined with."""
     from .themes import THEMES, themed
@@ -1130,8 +1145,22 @@ def _check_theme(reel: "Reel", errs: list[str]) -> None:
         return
     for i, sh in enumerate(reel.shots):
         w = f"shots[{i}] ({sh.id})"
-        if (sh.tag or sh.before) and not (reel.theme == "proof" and themed(reel, sh) and sh.source.kind == "image"):
-            errs.append(f'{w}: theme_tag and theme_before belong to an image shot of theme "proof"')
+        picture = themed(reel, sh) and sh.source.kind == "image"
+        if sh.tag and not (picture and reel.theme in ("proof", "cover")):
+            errs.append(f'{w}.theme_tag: belongs to an image shot of theme "proof" or "cover"')
+        if sh.before and not (picture and reel.theme == "proof"):
+            errs.append(f'{w}.theme_before: belongs to an image shot of theme "proof"')
+        if sh.items:
+            most = {"menu": 6, "event": 3}.get(reel.theme or "", 0)
+            if not (themed(reel, sh) and most):
+                errs.append(f'{w}.theme_items: belongs to theme "menu" or "event"')
+            elif len(sh.items) > most:
+                errs.append(f"{w}.theme_items: theme {reel.theme!r} holds at most {most} rows")
+        if sh.more:
+            if not (picture and reel.theme == "collage"):
+                errs.append(f'{w}.theme_images: belongs to an image shot of theme "collage"')
+            elif len(sh.more) > 3:
+                errs.append(f"{w}.theme_images: at most 3 more photos (4 on a page)")
         if sh.product and themed(reel, sh):
             errs.append(f"{w}.product: a theme page has no product overlay; make the product the shot's image")
     if reel.theme is None:

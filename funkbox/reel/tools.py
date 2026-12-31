@@ -150,9 +150,11 @@ def reel_templates() -> str:
         lines.append(f"end card {t!r}: slots {endcard.load_template(t)['slots']}")
     lines += themes.describe()
     lines.append(
-        'theme (reel "theme": name, "theme_tone": 0-2): a designed page per image/colour shot and the end card, 9:16 '
-        'only; a price at the end of a line is set apart. "proof" shots take "theme_before": {"image", "tag"} and '
-        '"theme_tag" (both tags are copy ids)'
+        'theme (reel "theme": name, "theme_tone": 0-2): a designed page per image/colour shot and the end card, shapes 9:16 '
+        'to 16:9; a price at the end of a line is set apart. "proof" shots take "theme_before": {"image", "tag"} and '
+        '"theme_tag" (both tags are copy ids). "menu" and "event" shots take "theme_items": [copy ids] (menu up to 6 '
+        'rows "name price", event up to 3 of date, time, place); "cover" takes "theme_tag" as its masthead; "collage" '
+        'takes "theme_images": up to 3 more photos'
     )
     return "\n".join(lines)
 
