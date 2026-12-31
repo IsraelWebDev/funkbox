@@ -498,6 +498,36 @@ def whole(photo, box: tuple, most: float = 2.6):
     return front, placed(front, box)
 
 
+KEPT = 0.65  # the least of a wide photo's width that a tall page keeps
+
+
+def closer(pg: Page, photo, box: tuple):
+    """On a tall page, ``photo`` with its sides trimmed so that it stands larger in ``box``: towards the box's shape, but
+    never keeping less than KEPT of the width, and keeping the stretch with the most detail in it, colourful detail
+    counting for more. Elsewhere, and when
+    the photo is not much wider than the box, the photo as it is."""
+    if pg.h < pg.w * 1.2:
+        return photo
+    shape = photo.width / photo.height
+    want = max((box[2] - box[0]) / (box[3] - box[1]), shape * KEPT)
+    if want >= shape * 0.98:
+        return photo
+    wide = round(photo.height * want)
+    across = 200
+    small = photo.convert("RGB").resize((across, max(8, round(across / shape))))
+    inside = (1, 1, across - 1, small.height - 1)  # the rim is not detail
+    edges = small.convert("L").filter(ImageFilter.FIND_EDGES).crop(inside)
+    _, saturation, value = small.convert("HSV").crop(inside).split()
+    vivid = ImageChops.multiply(saturation, value).point(lambda v: min(255, v + 40))  # grey detail still counts
+    detail = list(ImageChops.multiply(edges, vivid).convert("F").resize((across - 2, 1), Image.BOX).getdata())
+    span = max(1, round((across - 2) * wide / photo.width))
+    starts = range(across - 2 - span + 1)
+    middle = (across - 2 - span) / 2
+    best = max(starts, key=lambda at: (sum(detail[at : at + span]), -abs(at - middle)))
+    left = min(photo.width - wide, round(best * photo.width / (across - 2)))
+    return photo.crop((left, 0, left + wide, photo.height))
+
+
 def filling(photo, box: tuple):
     """The photo cut to fill ``box``, its middle kept."""
     return ImageOps.fit(photo, (box[2] - box[0], box[3] - box[1]), Image.LANCZOS)

@@ -63,8 +63,10 @@ picks your own. Words are the approved lines, as in the video.
 style, anchor and reveal do not apply. Video, funk2 and grid shots render as usual. Words are drawn exactly as approved:
 no automatic capitals. A line too long for the page is a `validate` error.
 
-**Cropping.** `soft`, `drive`, `menu`, `event`, `cover` and `collage` trim photos to fill their shape. `elegant`,
-`warm`, `listing`, `playful` and `proof` show them whole, so a before and after are compared entire.
+**Cropping.** `soft`, `drive`, `menu`, `event`, `cover` and `collage` trim photos to fill their shape. `listing`
+shows them whole. So do `elegant`, `warm`, `playful` and `proof` on square and wide pages; on a tall page they trim the
+sides of a wide photo so that it stands larger, keeping at least 65% of its width and the part with the most colourful detail. A
+`proof` before and after is never trimmed, so the two are compared entire.
 
 ## Own colours and font
 

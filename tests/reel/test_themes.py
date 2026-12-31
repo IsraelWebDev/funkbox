@@ -285,3 +285,20 @@ def test_a_colour_is_only_moved_as_far_as_it_must_be(surface):
         assert base.contrast(made, surface) >= base.VISIBLE
         if base.contrast(colour, surface) >= base.VISIBLE:
             assert made == colour
+
+
+def test_a_tall_page_trims_a_wide_photo_towards_its_detail():
+    from PIL import Image, ImageDraw
+
+    photo = Image.new("RGB", (1600, 900), (90, 90, 90))
+    draw = ImageDraw.Draw(photo)
+    for x in range(900, 1500, 40):
+        draw.rectangle((x, 100, x + 18, 800), fill=(240, 240, 240))
+    box = (0, 0, 900, 1100)
+    tall = base.Page(None, size=(1080, 1920))
+    made = base.closer(tall, photo, box)
+    assert made.height == 900 and made.width == round(900 * (1600 / 900) * base.KEPT)
+    assert made.convert("L").getextrema()[1] == 240
+    assert sum(v > 200 for v in made.convert("L").crop((0, 450, made.width, 451)).getdata()) >= 15 * 18
+    assert base.closer(base.Page(None, size=(1080, 1080)), photo, box) is photo
+    assert base.closer(tall, photo.crop((0, 0, 700, 900)), box).size == (700, 900)

@@ -7,7 +7,7 @@ import math
 
 from PIL import Image
 
-from .base import Page, Theme, block, closing_words, dots, opened, paint, placed, whole
+from .base import Page, Theme, block, closer, closing_words, dots, opened, paint, placed, whole
 
 FREDOKA = "Fredoka-SemiBold.ttf"
 INK, WHITE = (48, 24, 64), (255, 253, 248)
@@ -81,7 +81,7 @@ def page(pg: Page) -> None:
         return
     box, top = pg.zones(height, 0.55, gap=50)
     inner = (box[0] + 100, box[1] + 50, box[2] - 100, box[3] - 40)
-    front, _ = whole(opened(photo), inner)
+    front, _ = whole(closer(pg, opened(photo), inner), inner)
     card = Image.new("RGBA", (front.width + 44, front.height + 44), (*WHITE, 255))
     card.paste(front, (22, 22))
     # it leans one way or the other with the words, so that pages in a row do not all lean alike
