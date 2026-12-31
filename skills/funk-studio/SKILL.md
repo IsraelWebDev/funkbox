@@ -77,6 +77,10 @@ Shape: `{"audience": "...", "length_s": 20, "omit": [...], "sources": ["footage"
      and `reel_templates`. Run `reel_validate` (it checks every format) and `reel_storyboard(format=...)`.
    - **Options** (details in `docs/reel.md` and `docs/music.md`): `"type": "explainer"` or `"tech"` for a type preset; `"hook": true` for a title on shot 1; `shots[].callouts` for labels and `shots[].annotations` for drawn arrows and marks; `end_card.template: "bottom-banner"` for a headline typed at the bottom. Music sets: `funkbox music vary SCORE.music.json --brief brief.json --seed N`.
    - Framing only crops and scales; never promise or attempt to alter what a recording shows.
+   - **Themes** (9:16 to 16:9, `docs/themes.md`): `theme="warm"` (food), `"soft"` (beauty), `"elegant"`, `"listing"`,
+     `"drive"` (fitness), `"playful"` (kids, pets), `"proof"` (before and after). Offer the one that fits the
+     business. It brings its own music when the project has none. For still posts from a themed reel call
+     `reel_pictures` (story, portrait, square, landscape).
    - **Recorded clips with marks** (a live app): `funkbox reel record <scene>.json --record` drives the page in
      Chromium and writes `inputs/<scene>.webm` and `<scene>.marks.json`. Only run it with the user's go-ahead (it
      needs Playwright). A shot then cuts on a mark: `"in": {"mark": "name-entered"}`, `"out": {"mark": "result",

@@ -14,6 +14,7 @@ from . import callouts, collision, copydeck, project, timeline
 from . import grid as grid_mod
 from .copydeck import CopyDeck
 from .schema import Reel, ReelError, format_ids, materialize, parse_reel
+from .themes import themed
 
 
 @dataclass
@@ -207,6 +208,8 @@ def _check_files(reel: Reel, rep: Report) -> None:
             _check_funk2_mask(reel, sh.source.value, sh.source.mask_copy_id, w, rep)
         if sh.product:
             need(f"{w}.product.image", sh.product.image)
+        if sh.before:
+            need(f"{w}.theme_before.image", sh.before.image)
     if reel.end_card and reel.end_card.product:
         need("end_card.product", reel.end_card.product)
 
@@ -281,6 +284,9 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
     _check_hook(reel, rep, fonts)
     _check_grid_labels(reel, rep, fonts)
     _check_product_overlap(reel, rep, fonts)
+    if reel.theme:
+        _check_theme_fit(reel, rep, fonts, errs_before)
+        return
     rep.errors += endcard.check(reel)
     if (
         reel.end_card
@@ -295,6 +301,27 @@ def _check_templates_and_fit(reel: Reel, rep: Report) -> None:
             rep.errors.append(f"end_card: {e}")
 
 
+def _check_theme_fit(reel: Reel, rep: Report, fonts, errs_before: int) -> None:
+    """Every themed page composes: its photos open and its words fit. Skipped while something is already wrong."""
+    from . import themes
+
+    if len(rep.errors) != errs_before or any(c not in rep.deck.lines for _, c in copydeck.used_ids(reel)):
+        return
+    size = themes.page_size(reel.settings.width, reel.settings.height)
+    for i, sh in enumerate(reel.shots):
+        if not themes.themed(reel, sh):
+            continue
+        try:
+            themes.shot_page(reel, sh, rep.deck, fonts, lambda p: _res(p, reel), size)
+        except (ValueError, OSError) as e:  # CaptionFitError and GlyphError are ValueErrors
+            rep.errors.append(f"shots[{i}] ({sh.id}).theme: {e}")
+    if reel.end_card:
+        try:
+            themes.closing_page(reel, rep.deck, fonts, size)
+        except (ValueError, OSError) as e:
+            rep.errors.append(f"end_card: {e}")
+
+
 def _check_captions(reel: Reel, rep: Report, fonts) -> None:
     from . import captions
     from .. import fonts as fontsmod
@@ -302,7 +329,7 @@ def _check_captions(reel: Reel, rep: Report, fonts) -> None:
     W, H = reel.settings.width, reel.settings.height
     for i, sh in enumerate(reel.shots):
         c = sh.caption
-        if c is None or c.copy_id not in rep.deck.lines:
+        if c is None or c.copy_id not in rep.deck.lines or themed(reel, sh):
             continue
         err = captions.check_caption(
             c.copy_id, rep.deck.text(c.copy_id), c.style, c.anchor, fonts, reel.brand, W, H, reel.settings.safe_area
@@ -721,7 +748,7 @@ def _check_reveal_timing(reel: Reel, rep: Report) -> None:
             continue
         sh = reel.shots[sp.index]
         c = sh.caption
-        if c is None or c.reveal not in ("typewriter", "words"):
+        if c is None or c.reveal not in ("typewriter", "words") or themed(reel, sh):
             continue
         try:
             lay = _layout(reel, fonts, c.copy_id, rep.deck.text(c.copy_id), captions.load_style(c.style), c.anchor)

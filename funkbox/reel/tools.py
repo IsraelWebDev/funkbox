@@ -31,7 +31,9 @@ from funkbox.reel import (
 )
 from funkbox.reel import project as projmod
 from funkbox.reel.schema import ANCHORS, MOTION_TYPES, REVEALS, TRANSITIONS
-from funkbox.tool_options import CaptionStyle, Pace, TimelineAction
+from funkbox.reel import themes
+from funkbox.reel import pictures
+from funkbox.tool_options import CaptionStyle, Pace, ThemeName, TimelineAction
 from funkbox.reel.beataudit import report_line as _beat_line
 from funkbox.reel.storyboard import ALL_FORMATS
 from funkbox.reel.storyboard import formats_storyboard as _formats_storyboard
@@ -146,6 +148,12 @@ def reel_templates() -> str:
     ]
     for t in endcard.list_templates():
         lines.append(f"end card {t!r}: slots {endcard.load_template(t)['slots']}")
+    lines += themes.describe()
+    lines.append(
+        'theme (reel "theme": name, "theme_tone": 0-2): a designed page per image/colour shot and the end card, 9:16 '
+        'only; a price at the end of a line is set apart. "proof" shots take "theme_before": {"image", "tag"} and '
+        '"theme_tag" (both tags are copy ids)'
+    )
     return "\n".join(lines)
 
 
@@ -189,6 +197,20 @@ def reel_storyboard(reel: dict | str | None = None, project: str = "", format: s
 
     img, plan, where = on_gl(go)
     return [f"{len(plan.spans)} tiles, total {plan.spans[-1].end:.2f}s; saved {where}", _png(img, 1400)]
+
+
+@safe
+def reel_pictures(reel: dict | str | None = None, project: str = "", sizes: str = "", name: str = "") -> list:
+    """Still pictures (PNG) from a themed reel: every themed shot and the end card, laid out for each size. sizes is a
+    comma list of story, portrait, square, landscape or WIDTHxHEIGHT (9:16 to 16:9); empty means the four named ones.
+    Writes to out/pictures/<name> (the project name when name is empty)."""
+    out = funk_out() / "pictures" / _out_name(name or ("" if project else "reel"), project)
+
+    def go():
+        return pictures.export(_plan(reel, project or None), out, sizes)
+
+    made = on_gl(go)
+    return [f"{len(made)} pictures in {out}:\n" + "\n".join(p.name for p in made), _png(PILImage.open(made[0]), 720)]
 
 
 @safe
@@ -505,6 +527,7 @@ def project_auto_reel(
     product_every: int = 2,
     formats: list[str] | None = None,
     bpm: float | None = None,
+    theme: ThemeName = "",
 ) -> list:
     """Build a FIRST DRAFT <project>.reel.json from the ingested assets and the APPROVED copy (it refuses an
     unapproved or modified copy.json): hook first, body lines, a branded end card (lines named end_* plus url),
@@ -512,6 +535,9 @@ def project_auto_reel(
     clip_share: fraction of shots that are video clips (default: follows the assets, e.g. mostly screen
     recordings -> mostly clips). product_every: product in every Nth shot (0 = only on the end card).
     formats: e.g. ["9x16", "16x9"] to render both from one edit. bpm: fixed beat grid for the cuts.
+    theme: a designed page per still and end card
+    (reel_templates says what each is for; 9:16 only), with the theme's transitions and, when the project has no
+    music, one of its songs.
     For a brief with exact timings, framing or push-ins, edit the returned JSON (or write the shot list) and
     check it with reel_validate. Returns the reel JSON, the validate report and a storyboard."""
 
@@ -527,6 +553,7 @@ def project_auto_reel(
             product_every=product_every,
             formats=formats,
             bpm=bpm,
+            theme=theme,
         )
         plan = render.prepare(str(res.path))
         res.storyboard = projmod.project_dir(project) / "out" / f"{project}-storyboard.png"
@@ -587,6 +614,7 @@ TOOLS = [
     reel_validate,
     reel_storyboard,
     reel_still,
+    reel_pictures,
     reel_render,
     reel_variants,
     reel_timeline,

@@ -39,6 +39,7 @@ FitTo = Literal["canvas", "content"]
 CompareFit = Literal["cover", "stretch"]
 #: a caption style, one of the files in the caption templates
 CaptionStyle = Literal[tuple(list_styles())]  # type: ignore[valid-type]
+ThemeName = Literal["", "elegant", "warm", "soft", "listing", "drive", "playful", "proof"]
 #: where burned-in subtitles sit
 SubtitleAnchor = Literal["auto", "top", "center", "bottom"]  # auto: the least busy place that no face covers
 #: the cut pace of an auto reel

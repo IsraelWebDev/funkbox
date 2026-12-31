@@ -1,0 +1,6 @@
+{"bpm": 112, "meter": 4, "key": "C", "scale": "major", "bars": 8, "swing": 0.15, "reverb": 0.2, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "marimba", "program": 12, "velocity": 70, "notes": "E5/8 G5 r G5 E5 C5 r C5 | F5/8 A5 r A5 F5 C5 r C5 | D5/8 G5 r G5 D5 B4 r B4 | C5/8 E5 G5 E5 C6/4 r/4 | E5/8 G5 r G5 E5 C5 r C5 | F5/8 A5 r A5 F5 C5 r C5 | D5/8 G5 r G5 D5 B4 r B4 | C5/8 E5 G5 E5 C6/4 r/4"},
+  {"name": "pizzicato", "program": 45, "velocity": 56, "notes": "C3/4 [E4 G4] G2 [E4 G4] | F3/4 [A4 C5] C3 [A4 C5] | G3/4 [B4 D5] D3 [B4 D5] | C3/4 [E4 G4] G2 [E4 G4] | C3/4 [E4 G4] G2 [E4 G4] | F3/4 [A4 C5] C3 [A4 C5] | G3/4 [B4 D5] D3 [B4 D5] | C3/4 [E4 G4] G2 [E4 G4]"},
+  {"name": "drums", "drums": true, "velocity": 48, "pattern": {"clap": "....x.......x...", "shaker": "x.o.x.o.x.o.x.o.", "kick": "x.......x......."}}
+ ]}

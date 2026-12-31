@@ -1,0 +1,6 @@
+{"bpm": 124, "meter": 4, "key": "E", "scale": "minor", "bars": 8, "swing": 0.0, "reverb": 0.25, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "synth bass", "program": 39, "velocity": 76, "notes": "r/8 E2/8 r/8 E2/8 r/8 E2/8 r/8 E2/8 | r/8 C2/8 r/8 C2/8 r/8 C2/8 r/8 C2/8 | r/8 G1/8 r/8 G1/8 r/8 G1/8 r/8 G1/8 | r/8 D2/8 r/8 D2/8 r/8 D2/8 r/8 D2/8 | r/8 E2/8 r/8 E2/8 r/8 E2/8 r/8 E2/8 | r/8 C2/8 r/8 C2/8 r/8 C2/8 r/8 C2/8 | r/8 G1/8 r/8 G1/8 r/8 G1/8 r/8 G1/8 | r/8 D2/8 r/8 D2/8 r/8 D2/8 r/8 D2/8"},
+  {"name": "brass", "program": 62, "velocity": 52, "notes": "[E4 G4 B4]/4. [E4 G4 B4]/8 r/2 | [E4 G4 C5]/4. [E4 G4 C5]/8 r/2 | [D4 G4 B4]/4. [D4 G4 B4]/8 r/2 | [D4 F#4 A4]/4. [D4 F#4 A4]/8 r/4 [D4 F#4 A4]/4 | [E4 G4 B4]/4. [E4 G4 B4]/8 r/2 | [E4 G4 C5]/4. [E4 G4 C5]/8 r/2 | [D4 G4 B4]/4. [D4 G4 B4]/8 r/2 | [D4 F#4 A4]/4. [D4 F#4 A4]/8 r/4 [D4 F#4 A4]/4"},
+  {"name": "drums", "drums": true, "velocity": 76, "pattern": {"kick": "x...x...x...x...", "snare": "....x.......x...", "openhat": "..x...x...x...x."}}
+ ]}

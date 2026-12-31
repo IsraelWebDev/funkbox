@@ -119,7 +119,7 @@ what the engine can't do yet (real motion of people needs an NVIDIA GPU; drop in
 
 ### What is in the box
 
-One package (`funkbox/`), one command line (`python -m funkbox`) and one MCP server (`funkbox`, 59 tools).
+One package (`funkbox/`), one command line (`python -m funkbox`) and one MCP server (`funkbox`, 60 tools).
 
 | area | what | command / tools |
 |---|---|---|
@@ -171,6 +171,7 @@ plus `ruff check .` and `ruff format --check .`.
 
 - [docs/loops.md](docs/loops.md): loops, shader contract, recipes, presets, adding an effect
 - [docs/reel.md](docs/reel.md): the ad engine, the projects flow, the copy lock, FCPXML export
+- [docs/themes.md](docs/themes.md): seven ready-made video looks (food, beauty, listings, fitness, kids, before and after)
 - [docs/stills.md](docs/stills.md): posters, edits, typography, variations, sizes, motion, SVG/PDF, OpenRaster, tracing
 - [docs/music.md](docs/music.md): scores, instruments, music for reels, and music variety
 - [docs/video.md](docs/video.md): video files: info, scene cuts, trims, subtitles

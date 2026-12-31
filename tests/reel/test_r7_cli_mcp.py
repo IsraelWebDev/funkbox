@@ -145,7 +145,7 @@ def test_project_storyboard_prints_the_same_beat_grid_as_reel_storyboard(demo, g
     reel_out = capsys.readouterr().out.splitlines()
     args = SimpleNamespace(
         project="demo", length=None, style=None, pace=None, cta=None, music=None, clip_share=None,
-        product_every=None, formats=None, bpm=None,
+        product_every=None, formats=None, bpm=None, theme="",
     )  # fmt: skip
     cli.cmd_project_auto(args)
     project_out = capsys.readouterr().out.splitlines()

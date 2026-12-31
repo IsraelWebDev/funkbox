@@ -40,7 +40,7 @@ python -m funkbox reel still examples/reel_demo/demo.reel.json --shot s3 --t 1.0
 - Each overlay's alpha is recovered from 8-bit renders, so `mergedimage.png` matches the still within 1 to 2 levels per channel (tests: mean difference at most 0.05, largest at most 3).
 - Not covered: reading an edited ORA back into a reel, the MCP `reel_still` tool (PNG only), and `--width` scaling is the same as for PNG stills.
 
-The MCP tools are `reel_copy_lines`, `reel_templates`, `reel_validate`, `reel_storyboard`, `reel_still`, `reel_render`
+The MCP tools are `reel_copy_lines`, `reel_templates`, `reel_validate`, `reel_storyboard`, `reel_still`, `reel_pictures` (themed reels, see [themes.md](themes.md)), `reel_render`
 (registered with everything else by `python install.py --register ...`). On Linux without a
 display set `FUNK_GL_BACKEND=egl`. Without the depth model `parallax` degrades to Ken Burns; without a voice
 `voiceover: true` is an error (the sine-burst stub exists for tests only: `REEL_TTS=stub`).
@@ -371,7 +371,8 @@ per format: `"formats": {"16x9": {"caption": {"anchor": "bottom"}, "motion": {..
 prefixes problems with `[16x9]`. Safe areas: `reels` (keeps captions clear of the 9:16 app UI), `landscape`, `none`.
 
 **`project_auto_reel` options.** `clip_share` (default: follows the assets, so mostly recordings gives mostly clips),
-`product_every` (2 = every other shot, 0 = only on the end card), `formats`, `bpm`.
+`product_every` (2 = every other shot, 0 = only on the end card), `formats`, `bpm`, `theme` (a designed page per
+shot with matching music: [themes.md](themes.md)).
 
 
 ## Recorded clips with marks, the PII guard, intake and frame review

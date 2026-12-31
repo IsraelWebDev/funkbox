@@ -104,6 +104,10 @@ def _expected(r, reel) -> set[str]:
             out.add(f"{sh.id}/voiceover/{sh.vo}")
         if sh.caption:
             out.add(f"{sh.id}/caption/main")
+        if sh.tag:
+            out.add(f"{sh.id}/tag/main")
+        if sh.before:
+            out.add(f"{sh.id}/before_tag/main")
         if getattr(sh, "countdown", None):
             out.update(f"{sh.id}/countdown/{i}" for i in range(len(sh.countdown.values)))
         for i, co in enumerate(getattr(sh, "callouts", ())):

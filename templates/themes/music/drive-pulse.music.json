@@ -1,0 +1,6 @@
+{"bpm": 128, "meter": 4, "key": "A", "scale": "minor", "bars": 8, "swing": 0.0, "reverb": 0.2, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "synth bass", "program": 38, "velocity": 78, "notes": "r/8 A1/8 r/8 A1/8 r/8 A1/8 r/8 A1/8 | r/8 A1/8 r/8 A1/8 r/8 A1/8 r/8 A1/8 | r/8 F1/8 r/8 F1/8 r/8 F1/8 r/8 F1/8 | r/8 G1/8 r/8 G1/8 r/8 G1/8 r/8 G1/8 | r/8 A1/8 r/8 A1/8 r/8 A1/8 r/8 A1/8 | r/8 A1/8 r/8 A1/8 r/8 A1/8 r/8 A1/8 | r/8 F1/8 r/8 F1/8 r/8 F1/8 r/8 F1/8 | r/8 G1/8 r/8 G1/8 r/8 G1/8 r/8 G1/8"},
+  {"name": "saw lead", "program": 81, "velocity": 46, "pan": 0.2, "notes": "A4/8 C5 E5 C5 A4 C5 E5 C5 | A4/8 C5 E5 C5 A4 C5 E5 C5 | F4/8 A4 C5 A4 F4 A4 C5 A4 | G4/8 B4 D5 B4 G4 B4 D5 B4 | A4/8 C5 E5 C5 A4 C5 E5 C5 | A4/8 C5 E5 C5 A4 C5 E5 C5 | F4/8 A4 C5 A4 F4 A4 C5 A4 | G4/8 B4 D5 B4 G4 B4 D5 B4"},
+  {"name": "drums", "drums": true, "velocity": 78, "pattern": {"kick": "x...x...x...x...", "clap": "....x.......x...", "hat": "..x...x...x...x."}}
+ ]}

@@ -1,0 +1,6 @@
+{"bpm": 72, "meter": 3, "key": "G", "scale": "major", "bars": 8, "swing": 0.0, "reverb": 0.5, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "harp", "program": 46, "velocity": 52, "notes": "G3/8 D4 G4 B4 G4 D4 | E3 B3 E4 G4 E4 B3 | C3 G3 C4 E4 C4 G3 | D3 A3 D4 F#4 D4 A3"},
+  {"name": "flute", "program": 73, "velocity": 44, "pan": -0.15, "notes": "D5/2. | B4/2 G4/4 | E5/2. | D5/2 A4/4 | B4/2 D5/4 | G5/2 E5/4 | C5/2 E5/4 | D5/2."},
+  {"name": "strings", "program": 48, "velocity": 24, "notes": "[G2 D3 B3]/2. | [E2 B2 G3]/2. | [C3 G3 E4]/2. | [D3 A3 F#4]/2."}
+ ]}
