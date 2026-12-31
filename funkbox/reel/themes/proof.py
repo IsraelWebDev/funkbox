@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from PIL import Image, ImageDraw
 
-from .base import SANS, Page, Theme, block, closing_words, opened, whole
+from .base import SANS, Page, Theme, block, closing_words, contrast, opened, whole
 
 WHITE, INK = (250, 250, 249), (30, 33, 36)
 ACCENTS = ((18, 122, 96), (28, 92, 180), (172, 74, 32))  # taking turns from video to video
@@ -39,7 +39,13 @@ def _shown(pg: Page, photo, box: tuple, slot: str, fill) -> None:
         raise ValueError(f"copy {pg.lines[slot][0]!r}: a photo tag must be short; this one is wider than its photo")
     x, y = box[0], box[3] - tall
     ImageDraw.Draw(pg.art).rectangle((x, y, x + wide, y + tall), fill=fill)
-    ImageDraw.Draw(pg.ink).text((x + 32, y + tall / 2), pg.shown(text), font=font, fill=(255,) * 4, anchor="lm")
+    ImageDraw.Draw(pg.ink).text(
+        (x + 32, y + tall / 2),
+        pg.shown(text),
+        font=font,
+        fill=(*max((WHITE, INK), key=lambda c: contrast(c, fill)), 255),
+        anchor="lm",
+    )
     pg.wrote(slot, [(0, len(text))])
 
 
@@ -55,8 +61,8 @@ def _bar(left: float):
 
 
 def page(pg: Page) -> None:
-    accent = ACCENTS[pg.tone]
-    pg.art = Image.new("RGB", pg.size, WHITE)
+    ground, ink, accent = pg.colours(WHITE, INK, ACCENTS[pg.tone])
+    pg.art = Image.new("RGB", pg.size, ground)
     _stripe(pg.art, accent)
     photo = pg.photo
     left, right = pg.column(0.64) if photo else (90, pg.w - 90)
@@ -73,7 +79,7 @@ def page(pg: Page) -> None:
         tall=pg.room if photo else None,
     )
     if photo is None:
-        put(pg.art, pg.h * 0.47 - height / 2, INK, accent, _bar(left))
+        put(pg.art, pg.h * 0.47 - height / 2, ink, accent, _bar(left))
         return
     box, top = pg.zones(height, 0.64, gap=60)
     box = (box[0] + 20, box[1] + 10, box[2] - 20, box[3])
@@ -91,17 +97,17 @@ def page(pg: Page) -> None:
         _shown(pg, opened(photo), second, "tag", accent)
     else:
         _shown(pg, opened(photo), box, "tag", accent)
-    put(pg.art, top, INK, accent, _bar(left))
+    put(pg.art, top, ink, accent, _bar(left))
 
 
 def closing(pg: Page) -> None:
-    accent = ACCENTS[pg.tone]
-    pg.art = Image.new("RGB", pg.size, WHITE)
+    ground, ink, accent = pg.colours(WHITE, INK, ACCENTS[pg.tone])
+    pg.art = Image.new("RGB", pg.size, ground)
     _stripe(pg.art, accent)
     closing_words(
         pg,
         pg.art,
-        INK,
+        ink,
         accent,
         font=SANS,
         size=92,

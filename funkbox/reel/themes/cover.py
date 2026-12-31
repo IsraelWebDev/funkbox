@@ -22,8 +22,9 @@ def _shade(made, top: int, bottom: int, rising: bool) -> None:
 
 
 def page(pg: Page) -> None:
-    accent = ACCENTS[pg.tone]
-    pg.art = made = Image.new("RGB", pg.size, GROUNDS[pg.tone])
+    on = DARK if pg.photo else None  # over a photo the words stand on the shade
+    ground, ink, accent = pg.colours(GROUNDS[pg.tone], WHITE, ACCENTS[pg.tone], on=on)
+    pg.art = made = Image.new("RGB", pg.size, ground)
     if pg.photo:
         made.paste(filling(opened(pg.photo), (0, 0, pg.w, pg.h)), (0, 0))
     left = 90
@@ -53,17 +54,17 @@ def page(pg: Page) -> None:
         pen = ImageDraw.Draw(pg.ink)
         for n, (a, b) in enumerate(rows):
             at = (pg.middle, pg.top + size + n * step)
-            pen.text(at, pg.shown(text[a:b]), font=font, fill=(*WHITE, 255), anchor="ms")
+            pen.text(at, pg.shown(text[a:b]), font=font, fill=(*ink, 255), anchor="ms")
         pg.wrote("tag", rows)
     ImageDraw.Draw(made).rectangle((34, 34, pg.w - 35, pg.h - 35), outline=WHITE, width=3)
-    put(made, top, WHITE, accent, bar)
+    put(made, top, ink, accent, bar)
 
 
 def closing(pg: Page) -> None:
-    accent = ACCENTS[pg.tone]
-    pg.art = made = Image.new("RGB", pg.size, GROUNDS[pg.tone])
+    ground, ink, accent = pg.colours(GROUNDS[pg.tone], WHITE, ACCENTS[pg.tone])
+    pg.art = made = Image.new("RGB", pg.size, ground)
     ImageDraw.Draw(made).rectangle((34, 34, pg.w - 35, pg.h - 35), outline=WHITE, width=3)
-    closing_words(pg, made, WHITE, accent, size=130, address_ink=accent)
+    closing_words(pg, made, ink, accent, size=130, address_ink=accent)
 
 
 THEME = Theme(

@@ -154,7 +154,8 @@ def reel_templates() -> str:
         'to 16:9; a price at the end of a line is set apart. "proof" shots take "theme_before": {"image", "tag"} and '
         '"theme_tag" (both tags are copy ids). "menu" and "event" shots take "theme_items": [copy ids] (menu up to 6 '
         'rows "name price", event up to 3 of date, time, place); "cover" takes "theme_tag" as its masthead; "collage" '
-        'takes "theme_images": up to 3 more photos'
+        'takes "theme_images": up to 3 more photos. "theme_style": {"background","ink" (the words),"accent": "#rrggbb", "font": '
+        '"serif|sans|rounded|friendly|condensed|modern"} gives the pages the person\'s own colours and face'
     )
     return "\n".join(lines)
 

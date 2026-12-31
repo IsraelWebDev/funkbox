@@ -65,3 +65,34 @@ no automatic capitals. A line too long for the page is a `validate` error.
 
 **Cropping.** `soft`, `drive`, `menu`, `event`, `cover` and `collage` trim photos to fill their shape. `elegant`,
 `warm`, `listing`, `playful` and `proof` show them whole, so a before and after are compared entire.
+
+## Own colours and font
+
+A reel may give its theme other colours and another face:
+
+```json
+{"theme": "menu", "theme_style": {"background": "#14213d", "ink": "#ffffff", "accent": "#ffd400", "font": "rounded"}}
+```
+
+Every key is optional. `ink` is the colour of the words. `font` is one of `serif`, `sans`, `rounded`, `friendly`,
+`condensed` or `modern`.
+
+A colour keeps its hue and is made lighter or darker only as far as it must be to read where it lands. When only a
+background is given, the words turn light or dark to suit it. An `ink` and a `background` given together that cannot be
+read one on the other are refused, with the reason. A few surfaces are the theme's own whatever the background: an
+`event` ticket stays white, and a `cover` photo keeps its dark shade.
+
+## An app's own themes
+
+An app that embeds the engine can add a theme, or put its own in the place of one by giving it the same name. Set
+`FUNK_THEMES_MODULE` to a module on the engine's path that does so when imported:
+
+```python
+from funkbox.reel import themes
+
+themes.register(themes.Theme("warm", my_page, my_closing, songs=("warm-bossa",), description="our own warm look"))
+```
+
+`my_page` and `my_closing` take a `themes.Page`; its `colours()` applies the reel's `theme_style`, and every line drawn
+must be reported with `wrote()` so that the text audit sees it. The variable is the operator's setting: never fill it
+from a visitor's input.

@@ -26,6 +26,7 @@ def _bar_from(left: float):
 
 def page(pg: Page) -> None:
     ground, panel, accent = TONES[pg.tone]
+    panel, ink, accent = pg.colours(panel, WHITE, accent)
     photo = pg.photo
     edge = round(pg.w * 0.62) + 60 if photo and pg.wide else 90  # the words' left edge
     height, put = block(
@@ -45,7 +46,7 @@ def page(pg: Page) -> None:
     )
     if photo is None:
         pg.art = Image.new("RGB", pg.size, panel)
-        put(pg.art, pg.h * 0.46 - height / 2, WHITE, accent, _bar_from(edge))
+        put(pg.art, pg.h * 0.46 - height / 2, ink, accent, _bar_from(edge))
         return
     pg.art = made = Image.new("RGB", pg.size, ground)
     draw = ImageDraw.Draw(made)
@@ -62,16 +63,17 @@ def page(pg: Page) -> None:
         draw.rectangle((0, split, pg.w, pg.h), fill=panel)
     shadow(made, (at[0], at[1], at[0] + front.width, at[1] + front.height), 28, depth=70)
     rounded(made, front, at, 28)
-    put(made, top, WHITE, accent, _bar_from(edge))
+    put(made, top, ink, accent, _bar_from(edge))
 
 
 def closing(pg: Page) -> None:
     _, panel, accent = TONES[pg.tone]
+    panel, ink, accent = pg.colours(panel, WHITE, accent)
     pg.art = Image.new("RGB", pg.size, panel)
     closing_words(
         pg,
         pg.art,
-        WHITE,
+        ink,
         accent,
         font=GROTESK,
         size=96,

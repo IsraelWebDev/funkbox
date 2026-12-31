@@ -50,7 +50,7 @@ def _tiles(box: tuple, count: int) -> list[tuple]:
 
 
 def page(pg: Page) -> None:
-    paper, ink, accent = TONES[pg.tone]
+    paper, ink, accent = pg.colours(*TONES[pg.tone])
     pg.art = made = Image.new("RGB", pg.size, paper)
     left, right = pg.column(0.64)
     height, put = block(
@@ -76,7 +76,7 @@ def page(pg: Page) -> None:
 
 
 def closing(pg: Page) -> None:
-    paper, ink, accent = TONES[pg.tone]
+    paper, ink, accent = pg.colours(*TONES[pg.tone])
     pg.art = made = Image.new("RGB", pg.size, paper)
     closing_words(pg, made, ink, accent, font=ROUND, size=96, mark=rule(60, 8), address_ink=accent)
 

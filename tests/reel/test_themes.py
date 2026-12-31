@@ -1,6 +1,7 @@
 """Video themes: every theme draws every approved line, and says no to what it cannot draw."""
 
 import json
+import shutil
 
 import pytest
 from PIL import Image
@@ -8,6 +9,7 @@ from PIL import Image
 import synth
 from funkbox.reel import autoreel, pictures, render, themes
 from funkbox.reel.schema import ReelError, parse_reel
+from funkbox.reel.themes import base
 from funkbox.reel.themes.base import split_price
 from funkbox.reel.validate import validate
 
@@ -207,3 +209,79 @@ def test_further_keys_belong_to_their_theme(work, kind, shot, message):
 def test_a_row_that_is_not_in_the_copy_is_an_error(work):
     with pytest.raises(ReelError, match="nothing_here"):
         render.prepare(rows_reel(work, "menu", theme_items=["nothing_here"]))
+
+
+def styled(work, kind: str, style, **extra) -> str:
+    reel = make(work, kind, theme_style=style, **extra)
+    (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
+    return str(work / "t.reel.json")
+
+
+def pages(work, path) -> list[bytes]:
+    plan = render.prepare(path)
+    out = work / "styled"
+    shutil.rmtree(out, ignore_errors=True)
+    return [p.read_bytes() for p in sorted(pictures.export(plan, out, "square"))]
+
+
+@pytest.mark.parametrize("kind", sorted(themes.THEMES))
+@pytest.mark.parametrize(
+    "style",
+    [
+        {"background": "#102040"},
+        {"background": "#fdf6e3"},
+        {"accent": "#c2410c", "font": "friendly"},
+        {"background": "#000000", "ink": "#ffffff", "accent": "#ffd400", "font": "modern"},
+    ],
+)
+def test_every_theme_takes_a_style(work, kind, style):
+    if kind == "event" and style.get("ink") == "#ffffff":
+        pytest.skip("an event's words stand on a white ticket")
+    styled_pages = pages(work, styled(work, kind, style))
+    assert styled_pages != pages(work, styled(work, kind, {}))
+
+
+@pytest.mark.parametrize(
+    "style, message",
+    [
+        ({"background": "navy"}, "#rrggbb"),
+        ({"font": "Comic Sans"}, "choose one of"),
+        ({"colour": "#000000"}, "unknown"),
+        ("#000000", "give an object"),
+        ({"background": "#ffffff", "ink": "#eeeeee"}, "hard to read"),
+    ],
+)
+def test_a_style_that_cannot_be_used_says_why(work, style, message):
+    with pytest.raises(ReelError, match=message):
+        render.prepare(styled(work, "menu", style))
+
+
+def test_a_style_needs_a_theme(work):
+    reel = make(work, "warm", theme_style={"font": "sans"})
+    del reel["theme"]
+    (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
+    with pytest.raises(ReelError, match='needs a "theme"'):
+        render.prepare(str(work / "t.reel.json"))
+
+
+def test_an_app_can_put_its_own_theme_in_place(work, monkeypatch, tmp_path):
+    (tmp_path / "my_app_themes.py").write_text(
+        "import dataclasses\n"
+        "from funkbox.reel import themes\n"
+        "themes.register(dataclasses.replace(themes.THEMES['warm'], name='house', description='ours'))\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("FUNK_THEMES_MODULE", "my_app_themes")
+    monkeypatch.setattr(themes, "THEMES", dict(themes.THEMES))
+    themes.load_app_themes()
+    assert render.prepare(str(styled(work, "warm", {}))) and "house" in themes.THEMES
+
+
+@pytest.mark.parametrize("surface", [(255, 255, 255), (0, 0, 0), (124, 120, 118), (174, 78, 47)])
+def test_a_colour_is_only_moved_as_far_as_it_must_be(surface):
+    for colour in ((154, 52, 18), (255, 212, 0), surface):
+        made = base.readable(colour, surface, base.VISIBLE)
+        assert base.contrast(made, surface) >= base.VISIBLE
+        if base.contrast(colour, surface) >= base.VISIBLE:
+            assert made == colour

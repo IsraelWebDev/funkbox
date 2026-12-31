@@ -14,7 +14,7 @@ TICKET, INK = (253, 250, 244), (34, 28, 44)
 TONES = (((92, 50, 140), (222, 84, 60)), ((16, 98, 96), (206, 104, 26)), ((168, 40, 72), (40, 96, 160)))
 
 
-def _set_detail(pg: Page, slot: str, size: int, width: float):
+def _set_detail(pg: Page, slot: str, size: int, width: float, ink: tuple):
     text = pg.text(slot)
     font, rows, size = fitted_rows(pg, SANS, text, size, 2, width - 50)
     step = round(size * 1.2)
@@ -28,7 +28,7 @@ def _set_detail(pg: Page, slot: str, size: int, width: float):
         art.rectangle((mark, top + size - 24, mark + 18, top + size - 6), fill=accent)
         for n, (a, b) in enumerate(rows):
             at = (x - 46 if rtl else x + 46, top + size + n * step)
-            pen.text(at, pg.shown(text[a:b]), font=font, fill=(*INK, 255), anchor="rs" if rtl else "ls")
+            pen.text(at, pg.shown(text[a:b]), font=font, fill=(*ink, 255), anchor="rs" if rtl else "ls")
         pg.wrote(slot, rows)
 
     return height, put
@@ -50,8 +50,14 @@ def _tear(made, card: tuple, at: int, ground, vertical: bool) -> None:
         draw.rectangle((x, at - 2, x + 18, at + 2), fill=(190, 182, 170))
 
 
-def page(pg: Page) -> None:
+def _colours(pg: Page) -> tuple:
+    """(ground round the ticket, text, accent): the words stand on the ticket, whatever the ground."""
     ground, accent = TONES[pg.tone]
+    return pg.colours(ground, INK, accent, on=TICKET)
+
+
+def page(pg: Page) -> None:
+    ground, ink, accent = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, ground)
     card = (50, pg.top - 30, pg.w - 50, pg.bottom + 30) if pg.story else (50, 50, pg.w - 50, pg.h - 50)
     ImageDraw.Draw(made).rounded_rectangle(card, 36, fill=TICKET)
@@ -77,7 +83,7 @@ def page(pg: Page) -> None:
             rows=3,
             tall=room * 0.3,
         )
-        rows = [_set_detail(pg, slot, size, width) for slot in pg.items]
+        rows = [_set_detail(pg, slot, size, width, ink) for slot in pg.items]
         total = head + 36 + sum(h + 18 for h, _ in rows)
         if total <= most or (size <= pg.min_px and total <= hard):
             break
@@ -100,7 +106,7 @@ def page(pg: Page) -> None:
             box = (card[0] + 30, card[1] + 30, split - 40, card[3] - 30)
             rounded(made, filling(opened(photo), box), box[:2], 22)
             _tear(made, card, split, ground, True)
-    put_head(made, top, INK, accent, bar)
+    put_head(made, top, ink, accent, bar)
     y = top + head + 36
     for height, put in rows:
         put(made, left, y, accent)
@@ -108,11 +114,11 @@ def page(pg: Page) -> None:
 
 
 def closing(pg: Page) -> None:
-    ground, accent = TONES[pg.tone]
+    ground, ink, accent = _colours(pg)
     pg.art = made = Image.new("RGB", pg.size, ground)
     card = (50, pg.top - 30, pg.w - 50, pg.bottom + 30) if pg.story else (50, 50, pg.w - 50, pg.h - 50)
     ImageDraw.Draw(made).rounded_rectangle(card, 36, fill=TICKET)
-    closing_words(pg, made, INK, accent, font=HEAD, size=96, widest=min(820, pg.w - 220), address_ink=accent)
+    closing_words(pg, made, ink, accent, font=HEAD, size=96, widest=min(820, pg.w - 220), address_ink=accent)
 
 
 THEME = Theme(

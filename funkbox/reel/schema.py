@@ -318,6 +318,7 @@ class Reel:
     format_id: str | None = None  # set when this Reel is one format's variant
     preset: str | None = None  # the templates/types preset this reel was built with, if any
     theme: str | None = None  # a designed page per still shot and end card (reel.themes)
+    theme_style: dict = field(default_factory=dict)  # own colours and font for the theme's pages
     theme_tone: int = 0  # which of the theme's colour sets
     hook: bool = False  # shot 1's caption is a large title box for the first HOOK_SECONDS
     shot_target_s: float | None = None  # pacing: the target length of auto shots, in seconds
@@ -1143,6 +1144,8 @@ def _check_theme(reel: "Reel", errs: list[str]) -> None:
     if reel.theme is not None and reel.theme not in THEMES:
         errs.append(f"theme: no such theme {reel.theme!r}; have {sorted(THEMES)}")
         return
+    if reel.theme_style and reel.theme is None:
+        errs.append('theme_style: needs a "theme"')
     for i, sh in enumerate(reel.shots):
         w = f"shots[{i}] ({sh.id})"
         picture = themed(reel, sh) and sh.source.kind == "image"
@@ -1191,6 +1194,13 @@ def parse_reel(d: Any, base_dir: str | None = None) -> Reel:
     reel.theme = r.s("theme", None, pattern=ID_RE)
     if r.has("theme_tone"):
         reel.theme_tone = int(r.num("theme_tone", 0, 0, 2, integer=True))
+    if r.has("theme_style"):
+        from .themes import style_errors
+
+        style = r.raw("theme_style")
+        wrong = style_errors(style)
+        errs.extend(wrong)
+        reel.theme_style = {} if wrong else dict(style)
     reel.hook = r.b("hook", False) if r.raw("hook", None) is not None else False
     if r.raw("shot_target_s", None) is not None:
         reel.shot_target_s = r.num("shot_target_s", 3.0, 0.5, 10.0)
