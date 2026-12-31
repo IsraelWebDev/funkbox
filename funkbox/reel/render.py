@@ -21,6 +21,7 @@ from . import collision
 from . import endcard as endcard_mod
 from . import product as product_mod
 from . import textaudit
+from . import themes
 from . import timeline as timeline_mod
 from .copydeck import CopyDeck
 from .drawon import draw_on
@@ -119,13 +120,31 @@ class Renderer:
         """Composed frame of a shot (source + product + caption), without its transition."""
         if span.kind == "end":
             return self._end_frame(span, local)
-        fr = self.sources.frame(span, local, note=True)
-        fr = self._overlay_product(fr, span, local)
-        fr = self._overlay_caption(fr, span, local)
+        if themes.themed(self.reel, self.reel.shots[span.index]):
+            fr = self._theme_frame(span, local)
+        else:
+            fr = self.sources.frame(span, local, note=True)
+            fr = self._overlay_product(fr, span, local)
+            fr = self._overlay_caption(fr, span, local)
         fr = self._overlay_countdown(fr, span, local)
         fr = self._overlay_callouts(fr, span, local)
         fr = self._overlay_annotations(fr, span, local)
         return fr
+
+    def _theme_frame(self, span: ShotSpan, local: int) -> np.ndarray:
+        """A themed shot: its page, moved in and out by turns, with its words noted for the audit."""
+        hit = self._cache.get((span.index, "theme"))
+        if hit is None:
+            page = themes.shot_page(self.reel, self.reel.shots[span.index], self.deck, self.fonts(), self._res)
+            hit = self._cache[(span.index, "theme")] = (_page_array(page, self.w, self.h), page.words)
+        frame, words = hit
+        for slot, said in words:
+            self._note("caption", span, slot, "main", said.copy_id, local, said, _Shown(said))
+        a, b = themes.THEMES[self.reel.theme].zoom
+        if span.index % 2:
+            a, b = b, a
+        s = a + (b - a) * local / max(1, span.end_frame - span.start_frame - 1)
+        return frame if s <= 1.0 else _zoom_about_center(frame, s)
 
     def product(self, span: ShotSpan) -> product_mod.ProductCompositor | None:
         sh = self.reel.shots[span.index]
@@ -342,7 +361,10 @@ class Renderer:
         self._note("caption", span, slot, "main", copy_id, local, lay, spr)
         return spr.over(fr)
 
-    def endcard(self) -> endcard_mod.EndCardRenderer:
+    def endcard(self) -> endcard_mod.EndCardRenderer | _ThemeEndCard:
+        if self._endcard is None and self.reel.theme:
+            page = themes.closing_page(self.reel, self.deck, self.fonts())
+            self._endcard = _ThemeEndCard(page, self.w, self.h)
         if self._endcard is None:
             self._endcard = endcard_mod.EndCardRenderer(self.reel, self.deck, self.w, self.h, self.fonts(), self._res)
         return self._endcard
@@ -444,6 +466,8 @@ class Renderer:
         opaque = lambda fr: np.dstack([fr, np.full(fr.shape[:2], 255, np.uint8)])  # noqa: E731
         if span.kind == "end":
             return [("end_card", opaque(self._end_frame(span, local)))]
+        if themes.themed(self.reel, self.reel.shots[span.index]):  # a theme page is one picture
+            return [("theme", opaque(self.shot_frame(span, local)))]
         src = self.sources.frame(span, local, note=True)
         out = [("source", opaque(src))]
         passes = (
@@ -495,6 +519,37 @@ class Renderer:
     def release(self) -> None:
         self._cache.clear()
         self.sources.release()
+
+
+def _page_array(page: themes.Page, width: int, height: int) -> np.ndarray:
+    """A composed theme page, words on, as a frame of ``width`` x ``height``."""
+    made = page.art.convert("RGB")
+    made.paste(page.ink, (0, 0), page.ink)
+    if made.size != (width, height):
+        made = made.resize((width, height), Image.LANCZOS)
+    return np.array(made)
+
+
+class _Shown:
+    """What the text audit reads of a sprite, for words that are part of a page."""
+
+    def __init__(self, said) -> None:
+        self.drawn = said.drawn
+        self.n = len(said.text)
+
+
+class _ThemeEndCard:
+    """A themed closing page, answering as endcard.EndCardRenderer does: ``items`` and ``frame(t, note)``."""
+
+    def __init__(self, page: themes.Page, width: int, height: int) -> None:
+        self.still = _page_array(page, width, height)
+        self.items = [endcard_mod.Item(slot, "main", said.copy_id, said, "none", 0.0) for slot, said in page.words]
+
+    def frame(self, t: float, note=None) -> np.ndarray:
+        if note is not None:
+            for item in self.items:
+                note(item, _Shown(item.lay))
+        return self.still.copy()
 
 
 def _zoom_about_center(fr: np.ndarray, s: float) -> np.ndarray:

@@ -171,6 +171,11 @@ def omit_errors(reel, deck, intake: dict | None) -> list[str]:
             copy_ids.append(sh.caption.copy_id)
         if sh.vo:
             copy_ids.append(sh.vo)
+        if sh.tag:
+            copy_ids.append(sh.tag)
+        if sh.before:
+            copy_ids.append(sh.before.tag)
+            fields.append(Path(sh.before.image).name)
         for cid in copy_ids:
             if deck is not None and cid in deck.lines:
                 fields += [deck.lines[cid].text] + ([deck.lines[cid].say] if deck.lines[cid].say else [])

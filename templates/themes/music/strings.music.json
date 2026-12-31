@@ -1,0 +1,6 @@
+{"bpm": 60, "meter": 4, "key": "A", "scale": "major", "bars": 8, "swing": 0.0, "reverb": 0.5, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "cello", "program": 42, "velocity": 52, "notes": "C#4/2 E4/2 | A3/1 | D4/2 F#4/2 | E4/1 | A4/2 G#4/4 F#4/4 | F#4/2 E4/2 | D4/2 B3/2 | C#4/1"},
+  {"name": "piano", "program": 0, "velocity": 36, "notes": "A2/4 E3 A3 E3 | F#2 C#3 A3 C#3 | D2 A2 F#3 A2 | E2 B2 G#3 B2"},
+  {"name": "strings", "program": 48, "velocity": 28, "notes": "[A3 C#4 E4]/1 | [F#3 A3 C#4]/1 | [D3 F#3 A3]/1 | [E3 G#3 B3]/1"}
+ ]}

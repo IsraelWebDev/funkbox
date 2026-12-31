@@ -7,6 +7,7 @@ Only APPROVED, locked copy is used (project.copy_lock_error); shots reference co
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import random
 import re
@@ -20,6 +21,7 @@ from funkbox.media import ffmpeg_info, info_seconds
 
 from . import audio, brand as brandmod, captions, collision, copydeck, depth
 from . import project as P
+from . import themes
 from .schema import FORMAT_PRESETS, Brand, ReelError
 from .timeline import VO_LEAD, VO_TAIL
 
@@ -178,6 +180,7 @@ class _Plan:
     formats: list[str] | None
     bpm: float | None
     rng: random.Random
+    theme: str | None = None
     notes: list[str] = field(default_factory=list)
     # _read_project
     brand: dict = field(default_factory=dict)
@@ -230,17 +233,32 @@ def auto_reel(
     product_every: int = 2,
     formats: list[str] | None = None,
     bpm: float | None = None,
+    theme: str | None = None,
 ) -> AutoResult:
     """``clip_share``: fraction of shots that use video clips (None = follow the assets: the share of clips among
     the supplied visuals, at least 40%). ``product_every``: the product goes in every Nth shot and the last
     (0 = never). ``formats``: extra output formats, e.g. ["9x16", "16x9"]. ``bpm``: a fixed beat grid for the cuts
-    (no music analysis needed)."""
+    (no music analysis needed). ``theme``: a video theme (reel.themes) for the stills and the end card; without music
+    of the project's own, one of the theme's songs plays."""
     d = P.project_dir(slug)
     _check_project(slug, d)
-    p = _Plan(slug, d, length_s, style, pace, clip_share, product_every, formats, bpm, random.Random(slug))
+    p = _Plan(
+        slug,
+        d,
+        length_s,
+        style,
+        pace,
+        clip_share,
+        product_every,
+        formats,
+        bpm,
+        random.Random(slug),
+        theme=theme or None,
+    )
     _check_options(p)
     _read_project(p, cta_ids)
     _gather_assets(p, music)
+    _theme_music(p)
     _time_lines(p)
     _assign_visuals(p)
     _build_shots(p)
@@ -280,6 +298,10 @@ def _check_options(p: _Plan) -> None:
         raise ReelError(["product_every must be 0 (never) or a whole number of shots (1 = every shot)"])
     if p.bpm is not None and not 30 <= float(p.bpm) <= 300:
         raise ReelError(["bpm must be between 30 and 300"])
+    if p.theme and p.theme not in themes.THEMES:
+        raise ReelError([f"unknown theme {p.theme!r}; have {sorted(themes.THEMES)}"])
+    if p.theme and p.formats:
+        raise ReelError(["themes are drawn for 9:16 only: leave formats out"])
     if p.formats:
         bad = [f for f in p.formats if f not in FORMAT_PRESETS]
         if bad:
@@ -324,8 +346,10 @@ def _gather_assets(p: _Plan, music: str | None) -> None:
     p.clips = [f for f in P.files_in(d / "clips") if f.suffix.lower() in VID_EXT]
     p.n_stills = len(stills)
     p.visuals = [{"kind": "image", "path": f.relative_to(d).as_posix()} for f in stills]
-    n_real = len(stills) + len(p.clips)
-    p.n_filler = max(0, FILLER_MIN_VISUALS - n_real)
+    if p.theme and p.has_product:  # a theme shows photos, the product's among them, and no overlay
+        p.visuals.append({"kind": "image", "path": PRODUCT_IMAGE})
+    n_real = len(p.visuals) + len(p.clips)
+    p.n_filler = 0 if p.theme and n_real else max(0, FILLER_MIN_VISUALS - n_real)
     if p.n_filler:
         p.visuals += [{"kind": "funk2", "path": f} for f in make_fillers(d, p.brand, p.n_filler, p.rng)]
         p.notes.append(
@@ -344,6 +368,23 @@ def _gather_assets(p: _Plan, music: str | None) -> None:
             p.notes.append(f"{len(mus)} music files: using the longest, {p.music.name} (pick another with music=)")
 
 
+def _theme_turn(slug: str) -> int:
+    """Which of a theme's colour sets and songs this project gets: the same every time for one project."""
+    return int.from_bytes(hashlib.sha256(slug.encode("utf-8")).digest()[:4], "big")
+
+
+def _theme_music(p: _Plan) -> None:
+    """Without music of its own, a themed reel plays one of the theme's songs, copied into theme/ so that the reel
+    stays self-contained."""
+    if not p.theme or p.music:
+        return
+    score = themes.song(p.theme, _theme_turn(p.slug))
+    p.music = p.dir / "theme" / score.name
+    p.music.parent.mkdir(exist_ok=True)
+    p.music.write_bytes(score.read_bytes())
+    p.notes.append(f"music: the {p.theme} theme's {score.name[: -len('.music.json')]!r} (your own: music= )")
+
+
 def _time_lines(p: _Plan) -> None:
     """How long every copy line needs (caption reveal and voice-over), and how many shots without a line fill the
     rest of the length."""
@@ -356,6 +397,8 @@ def _time_lines(p: _Plan) -> None:
     p.reveal = {hook: "typewriter"}
     for j, cid in enumerate(body):
         p.reveal[cid] = "words" if j % 2 == 0 else "typewriter"
+    if p.theme:  # a page's words are part of it: up from its first frame
+        p.reveal = dict.fromkeys(cap_ids, "none")
     vo_len = {cid: audio.wav_duration(audio.synthesize(p.deck, cid)) for cid in cap_ids} if p.vo_on else {}
     for cid in cap_ids:
         lay = _caption_layout(cid, p.deck, captions.load_style(p.style), p.fonts, p.colours, "bottom")
@@ -478,7 +521,7 @@ def _build_shots(p: _Plan) -> None:
     cap_at: dict[int, str] = {0: p.roles["hook"]}
     for j, cid in enumerate(body):
         cap_at[1 + (j * (n - 1)) // len(body)] = cid
-    if p.has_product and p.product_every == 0:
+    if p.has_product and p.product_every == 0 and not p.theme:
         p.notes.append("product_every=0: the product appears only on the end card")
     asp = collision.image_aspect(p.dir / PRODUCT_IMAGE) if p.has_product else 1.0
     parallax = depth.available()
@@ -489,12 +532,15 @@ def _build_shots(p: _Plan) -> None:
     sgn = 1  # the side a parallax still orbits to: it changes each time
     for i, vis in enumerate(p.seq):
         sh: dict = {"id": f"s{i + 1}", "source": {vis["kind"]: vis["path"]}, "motion": {"type": "none"}}
-        if vis["kind"] == "image":
+        themed = bool(p.theme) and vis["kind"] == "image"  # the theme frames and moves it
+        if themed:
+            del sh["motion"]
+        elif vis["kind"] == "image":
             sh["motion"] = _still_motion(i, parallax)
             if sh["motion"].get("orbit_deg"):
                 sgn = -sgn
                 sh["motion"]["orbit_deg"] *= sgn
-        if p.has_product and p.product_every > 0 and (i % p.product_every == 0 or i == n - 1):
+        if p.has_product and not themed and p.product_every > 0 and (i % p.product_every == 0 or i == n - 1):
             sh["product"] = _product_at(placed, asp)
             placed += 1
         cid = cap_at.get(i)
@@ -505,7 +551,9 @@ def _build_shots(p: _Plan) -> None:
                 _resolve_collision(sh, p.deck, p.style, p.fonts, p.colours, asp)
             if p.vo_on:
                 sh["vo"] = cid
-        if i == 0:
+        if p.theme:
+            pass  # the theme's transitions apply
+        elif i == 0:
             sh["transition_in"] = "cut"
         elif p.pace == "calm":
             sh["transition_in"] = "crossfade"
@@ -583,9 +631,12 @@ def _reel_dict(p: _Plan, snap: bool) -> dict:
             "copy": p.end["copy"],
             "headline_reveal": "typewriter",
         }
-        if p.has_product:
+        if p.has_product and not p.theme:
             ec["product"] = PRODUCT_IMAGE
         reel["end_card"] = ec
+    if p.theme:
+        reel["theme"] = p.theme
+        reel["theme_tone"] = _theme_turn(p.slug) % themes.TONES
     return reel
 
 

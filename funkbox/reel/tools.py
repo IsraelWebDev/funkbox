@@ -31,7 +31,8 @@ from funkbox.reel import (
 )
 from funkbox.reel import project as projmod
 from funkbox.reel.schema import ANCHORS, MOTION_TYPES, REVEALS, TRANSITIONS
-from funkbox.tool_options import CaptionStyle, Pace, TimelineAction
+from funkbox.reel import themes
+from funkbox.tool_options import CaptionStyle, Pace, ThemeName, TimelineAction
 from funkbox.reel.beataudit import report_line as _beat_line
 from funkbox.reel.storyboard import ALL_FORMATS
 from funkbox.reel.storyboard import formats_storyboard as _formats_storyboard
@@ -146,6 +147,12 @@ def reel_templates() -> str:
     ]
     for t in endcard.list_templates():
         lines.append(f"end card {t!r}: slots {endcard.load_template(t)['slots']}")
+    lines += themes.describe()
+    lines.append(
+        'theme (reel "theme": name, "theme_tone": 0-2): a designed page per image/colour shot and the end card, 9:16 '
+        'only; a price at the end of a line is set apart. "proof" shots take "theme_before": {"image", "tag"} and '
+        '"theme_tag" (both tags are copy ids)'
+    )
     return "\n".join(lines)
 
 
@@ -505,6 +512,7 @@ def project_auto_reel(
     product_every: int = 2,
     formats: list[str] | None = None,
     bpm: float | None = None,
+    theme: ThemeName = "",
 ) -> list:
     """Build a FIRST DRAFT <project>.reel.json from the ingested assets and the APPROVED copy (it refuses an
     unapproved or modified copy.json): hook first, body lines, a branded end card (lines named end_* plus url),
@@ -512,6 +520,9 @@ def project_auto_reel(
     clip_share: fraction of shots that are video clips (default: follows the assets, e.g. mostly screen
     recordings -> mostly clips). product_every: product in every Nth shot (0 = only on the end card).
     formats: e.g. ["9x16", "16x9"] to render both from one edit. bpm: fixed beat grid for the cuts.
+    theme: a designed page per still and end card
+    (reel_templates says what each is for; 9:16 only), with the theme's transitions and, when the project has no
+    music, one of its songs.
     For a brief with exact timings, framing or push-ins, edit the returned JSON (or write the shot list) and
     check it with reel_validate. Returns the reel JSON, the validate report and a storyboard."""
 
@@ -527,6 +538,7 @@ def project_auto_reel(
             product_every=product_every,
             formats=formats,
             bpm=bpm,
+            theme=theme,
         )
         plan = render.prepare(str(res.path))
         res.storyboard = projmod.project_dir(project) / "out" / f"{project}-storyboard.png"

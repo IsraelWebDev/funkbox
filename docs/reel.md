@@ -371,7 +371,8 @@ per format: `"formats": {"16x9": {"caption": {"anchor": "bottom"}, "motion": {..
 prefixes problems with `[16x9]`. Safe areas: `reels` (keeps captions clear of the 9:16 app UI), `landscape`, `none`.
 
 **`project_auto_reel` options.** `clip_share` (default: follows the assets, so mostly recordings gives mostly clips),
-`product_every` (2 = every other shot, 0 = only on the end card), `formats`, `bpm`.
+`product_every` (2 = every other shot, 0 = only on the end card), `formats`, `bpm`, `theme` (a designed page per
+shot with matching music: [themes.md](themes.md)).
 
 
 ## Recorded clips with marks, the PII guard, intake and frame review

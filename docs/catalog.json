@@ -1878,7 +1878,7 @@
     },
     {
       "area": "project",
-      "description": "Build a FIRST DRAFT <project>.reel.json from the ingested assets and the APPROVED copy (it refuses an\nunapproved or modified copy.json): hook first, body lines, a branded end card (lines named end_* plus url),\ncaption anchors that avoid the product, funk2 brand-colour filler when there are fewer than 4 visuals.\nclip_share: fraction of shots that are video clips (default: follows the assets, e.g. mostly screen\nrecordings -> mostly clips). product_every: product in every Nth shot (0 = only on the end card).\nformats: e.g. [\"9x16\", \"16x9\"] to render both from one edit. bpm: fixed beat grid for the cuts.\nFor a brief with exact timings, framing or push-ins, edit the returned JSON (or write the shot list) and\ncheck it with reel_validate. Returns the reel JSON, the validate report and a storyboard.",
+      "description": "Build a FIRST DRAFT <project>.reel.json from the ingested assets and the APPROVED copy (it refuses an\nunapproved or modified copy.json): hook first, body lines, a branded end card (lines named end_* plus url),\ncaption anchors that avoid the product, funk2 brand-colour filler when there are fewer than 4 visuals.\nclip_share: fraction of shots that are video clips (default: follows the assets, e.g. mostly screen\nrecordings -> mostly clips). product_every: product in every Nth shot (0 = only on the end card).\nformats: e.g. [\"9x16\", \"16x9\"] to render both from one edit. bpm: fixed beat grid for the cuts.\ntheme: a designed page per still and end card\n(reel_templates says what each is for; 9:16 only), with the theme's transitions and, when the project has no\nmusic, one of its songs.\nFor a brief with exact timings, framing or push-ins, edit the returned JSON (or write the shot list) and\ncheck it with reel_validate. Returns the reel JSON, the validate report and a storyboard.",
       "input_schema": {
         "properties": {
           "bpm": {
@@ -1971,6 +1971,20 @@
               "label",
               "lower-third",
               "red-box"
+            ],
+            "type": "string"
+          },
+          "theme": {
+            "default": "",
+            "enum": [
+              "",
+              "elegant",
+              "warm",
+              "soft",
+              "listing",
+              "drive",
+              "playful",
+              "proof"
             ],
             "type": "string"
           }

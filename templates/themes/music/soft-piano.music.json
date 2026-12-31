@@ -1,0 +1,6 @@
+{"bpm": 66, "meter": 4, "key": "D", "scale": "major", "bars": 8, "swing": 0.0, "reverb": 0.45, "soundfont": "GeneralUser GS",
+ "tracks": [
+  {"name": "piano", "program": 0, "velocity": 46, "notes": "D3/8 A3 C#4 F#4 A4 F#4 C#4 A3 | B2 F#3 A3 D4 F#4 D4 A3 F#3 | G2 D3 F#3 B3 D4 B3 F#3 D3 | A2 E3 A3 C#4 E4 C#4 A3 E3"},
+  {"name": "melody", "program": 0, "velocity": 58, "pan": 0.15, "notes": "F#5/2 E5/4 D5/4 | D5/2. C#5/4 | B4/2 D5/2 | C#5/1 | A5/2 F#5/2 | D5/2 E5/2 | G5/2 F#5/4 E5/4 | E5/1"},
+  {"name": "strings", "program": 48, "velocity": 26, "notes": "[D3 A3 F#4]/1 | [B2 F#3 D4]/1 | [G2 D3 B3]/1 | [A2 E3 C#4]/1"}
+ ]}

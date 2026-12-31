@@ -274,6 +274,14 @@ class Shot:
     transition_in: str = "cut"
     edge_in: tuple | None = None  # "in": seconds or a mark of a recorded clip (see marks.py); resolved into trim
     edge_out: tuple | None = None  # "out": likewise
+    tag: str | None = None  # "theme_tag": copy id of the photo's tag (theme "proof")
+    before: "ThemeBefore | None" = None  # "theme_before": the photo shown above this one (theme "proof")
+
+
+@dataclass(frozen=True)
+class ThemeBefore:
+    image: str
+    tag: str  # copy id of its tag
 
 
 @dataclass
@@ -307,6 +315,8 @@ class Reel:
     formats: list[Format] = field(default_factory=list)  # extra output formats (see materialize)
     format_id: str | None = None  # set when this Reel is one format's variant
     preset: str | None = None  # the templates/types preset this reel was built with, if any
+    theme: str | None = None  # a designed page per still shot and end card (reel.themes)
+    theme_tone: int = 0  # which of the theme's colour sets
     hook: bool = False  # shot 1's caption is a large title box for the first HOOK_SECONDS
     shot_target_s: float | None = None  # pacing: the target length of auto shots, in seconds
     warnings: list[str] = field(default_factory=list)  # non-fatal notes from parsing (e.g. brand.from fallback)
@@ -956,6 +966,12 @@ def _parse_shot(r: _R, idx: int) -> Shot:
 
         sh.edge_in = parse_edge(r.raw("in"), r._p("in"), r.errs)
         sh.edge_out = parse_edge(r.raw("out"), r._p("out"), r.errs)
+    sh.tag = r.s("theme_tag", None)
+    if r.has("theme_before"):
+        b = r.sub("theme_before")
+        image, tag = b.s("image", "", required=True) or "", b.s("tag", "", required=True) or ""
+        b.finish()
+        sh.before = ThemeBefore(image, tag)
     if r.has("formats"):
         _check_shot_formats(r.raw("formats"), f"{r.path}.formats", r.errs)
     if sh.source.kind != "image" and sh.motion.type == "parallax":
@@ -1091,14 +1107,59 @@ def apply_type(d: Any, errs: list[str]) -> Any:
     return out
 
 
+def apply_theme(d: Any) -> Any:
+    """The reel with its theme's transitions on every later shot that names none. The input is copied, never modified."""
+    from .themes import THEMES
+
+    if not isinstance(d, dict) or d.get("theme") not in THEMES or not isinstance(d.get("shots"), list):
+        return d
+    out = copy.deepcopy(d)
+    transitions = THEMES[d["theme"]].transitions
+    for i, sh in enumerate(out["shots"][1:]):
+        if isinstance(sh, dict):
+            sh.setdefault("transition_in", transitions[i % len(transitions)])
+    return out
+
+
+def _check_theme(reel: "Reel", errs: list[str]) -> None:
+    """What a theme cannot be combined with."""
+    from .themes import THEMES, themed
+
+    if reel.theme is not None and reel.theme not in THEMES:
+        errs.append(f"theme: no such theme {reel.theme!r}; have {sorted(THEMES)}")
+        return
+    for i, sh in enumerate(reel.shots):
+        w = f"shots[{i}] ({sh.id})"
+        if (sh.tag or sh.before) and not (reel.theme == "proof" and themed(reel, sh) and sh.source.kind == "image"):
+            errs.append(f'{w}: theme_tag and theme_before belong to an image shot of theme "proof"')
+        if sh.product and themed(reel, sh):
+            errs.append(f"{w}.product: a theme page has no product overlay; make the product the shot's image")
+    if reel.theme is None:
+        return
+    st = reel.settings
+    if st.width * 16 != st.height * 9 or reel.formats:
+        errs.append("theme: themes are drawn for 9:16 only (no other size, no formats)")
+    if reel.hook:
+        errs.append("hook: a theme page has its own title; leave hook off")
+    if reel.end_card:
+        ec = reel.end_card
+        if "headline" not in ec.copy or set(ec.copy) - {"headline", "sub", "url"}:
+            errs.append('end_card.copy: a themed end card takes "headline", and optionally "sub" and "url"')
+        if ec.product:
+            errs.append("end_card.product: a themed end card has no product overlay")
+
+
 def parse_reel(d: Any, base_dir: str | None = None) -> Reel:
     """Parse a reel dict. Raises ReelError listing every problem."""
     errs: list[str] = []
-    d = apply_type(d, errs)
+    d = apply_theme(apply_type(d, errs))
     errs += scan_forbidden(d)
     r = _R(d, "", errs)
     reel = Reel(base_dir=base_dir)
     reel.preset = r.s("type", None, pattern=ID_RE)
+    reel.theme = r.s("theme", None, pattern=ID_RE)
+    if r.has("theme_tone"):
+        reel.theme_tone = int(r.num("theme_tone", 0, 0, 2, integer=True))
     reel.hook = r.b("hook", False) if r.raw("hook", None) is not None else False
     if r.raw("shot_target_s", None) is not None:
         reel.shot_target_s = r.num("shot_target_s", 3.0, 0.5, 10.0)
@@ -1174,6 +1235,7 @@ def parse_reel(d: Any, base_dir: str | None = None) -> Reel:
             if fid not in known:
                 errs.append(f"shots[{i}].formats.{fid}: no such format (reel formats: {sorted(known) or 'none'})")
     r.finish()
+    _check_theme(reel, errs)
     if errs:
         raise ReelError(sorted(set(errs), key=errs.index))
     return reel
