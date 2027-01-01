@@ -203,16 +203,31 @@ def reel_storyboard(reel: dict | str | None = None, project: str = "", format: s
 
 
 @safe
-def reel_pictures(reel: dict | str | None = None, project: str = "", sizes: str = "", name: str = "") -> list:
+def reel_pictures(
+    reel: dict | str | None = None, project: str = "", sizes: str = "", name: str = "", themes: str = ""
+) -> list:
     """Still pictures (PNG) from a themed reel: every themed shot and the end card, laid out for each size. sizes is a
     comma list of story, portrait, square, landscape or WIDTHxHEIGHT (9:16 to 16:9); empty means the four named ones.
-    Writes to out/pictures/<name> (the project name when name is empty)."""
+    Writes to out/pictures/<name> (the project name when name is empty).
+    To choose a theme, set themes to "all" or a comma list: instead of the pictures it draws the reel's first still
+    page in each of those themes on one labelled sheet. The reel needs no theme for that; sizes then takes one size."""
     out = funk_out() / "pictures" / _out_name(name or ("" if project else "reel"), project)
 
     def go():
-        return pictures.export(_plan(reel, project or None), out, sizes)
+        plan = _plan(reel, project or None)
+        return (
+            pictures.theme_sheet(plan, out / "themes.png", themes, sizes)
+            if themes
+            else pictures.export(plan, out, sizes)
+        )
 
     made = on_gl(go)
+    if themes:
+        sheet, left_off = made
+        return [
+            "\n".join([f"themes sheet: {sheet}", *(f"left off: {x}" for x in left_off)]),
+            _png(PILImage.open(sheet), 1400),
+        ]
     return [f"{len(made)} pictures in {out}:\n" + "\n".join(p.name for p in made), _png(PILImage.open(made[0]), 720)]
 
 

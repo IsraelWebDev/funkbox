@@ -2439,7 +2439,7 @@
     },
     {
       "area": "reel",
-      "description": "Still pictures (PNG) from a themed reel: every themed shot and the end card, laid out for each size. sizes is a\ncomma list of story, portrait, square, landscape or WIDTHxHEIGHT (9:16 to 16:9); empty means the four named ones.\nWrites to out/pictures/<name> (the project name when name is empty).",
+      "description": "Still pictures (PNG) from a themed reel: every themed shot and the end card, laid out for each size. sizes is a\ncomma list of story, portrait, square, landscape or WIDTHxHEIGHT (9:16 to 16:9); empty means the four named ones.\nWrites to out/pictures/<name> (the project name when name is empty).\nTo choose a theme, set themes to \"all\" or a comma list: instead of the pictures it draws the reel's first still\npage in each of those themes on one labelled sheet. The reel needs no theme for that; sizes then takes one size.",
       "input_schema": {
         "properties": {
           "name": {
@@ -2466,6 +2466,10 @@
             "default": null
           },
           "sizes": {
+            "default": "",
+            "type": "string"
+          },
+          "themes": {
             "default": "",
             "type": "string"
           }

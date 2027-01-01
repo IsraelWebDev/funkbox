@@ -59,6 +59,12 @@ for itself: tall and square pages put the photo over the words, wide ones beside
 PNG of every themed shot and the end card as a story, a 4:5 portrait, a square and a landscape. `--sizes square,1200x1500`
 picks your own. Words are the approved lines, as in the video.
 
+**Choosing a theme.** `funkbox reel pictures X.reel.json --themes all` (or `--themes menu,event,cover`; the `themes`
+argument of `reel_pictures`) draws the reel's first still or colour shot that has a caption in every theme, on one
+labelled sheet, `themes.png`. The reel needs no `"theme"` yet. `--sizes square` shows another shape. Rows, tags and
+further photos appear only in the themes that have a place for them, and a theme that cannot draw the page is left off
+and named.
+
 **What a theme does not do.** There is no `hook` title and no product overlay on its pages or end card. The caption's
 style, anchor and reveal do not apply. Video, funk2 and grid shots render as usual. Words are drawn exactly as approved:
 no automatic capitals. A line too long for the page is a `validate` error.
