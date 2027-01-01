@@ -102,6 +102,12 @@ def cmd_pictures(a) -> int:
     src = _reel_arg(a)
     name = a.project or Path(src).name.removesuffix(".json").removesuffix(".reel")
     out = Path(a.output) if a.output else funk_out() / "pictures" / name
+    if a.themes:
+        path, left_off = pictures.theme_sheet(render.prepare(src), out / "themes.png", a.themes, a.sizes)
+        print(path)
+        for line in left_off:
+            print(f"left off: {line}")
+        return 0
     for path in pictures.export(render.prepare(src), out, a.sizes):
         print(path)
     return 0
@@ -657,6 +663,11 @@ def add_cli(sub) -> None:
     p.add_argument("--project")
     p.add_argument(
         "--sizes", default="", help="story,portrait,square,landscape or WxH, comma separated (default: all four)"
+    )
+    p.add_argument(
+        "--themes",
+        default="",
+        help="all, or names, comma separated: one sheet (themes.png) of the first page in each theme, to choose from",
     )
     p.add_argument("-o", "--output", help="the folder to write into")
     p.set_defaults(fn=cmd_pictures)

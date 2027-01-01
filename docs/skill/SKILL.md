@@ -84,6 +84,7 @@ Shape: `{"audience": "...", "length_s": 20, "omit": [...], "sources": ["footage"
      `"theme_style": {"background", "ink", "accent": "#rrggbb", "font": "rounded"}`. Offer the one that fits the
      business. It brings its own music when the project has none. For still posts from a themed reel call
      `reel_pictures` (story, portrait, square, landscape).
+     To let the person choose by eye, `reel_pictures(reel, themes="all")` shows their own first page in every theme.
    - **Recorded clips with marks** (a live app): `funkbox reel record <scene>.json --record` drives the page in
      Chromium and writes `inputs/<scene>.webm` and `<scene>.marks.json`. Only run it with the user's go-ahead (it
      needs Playwright). A shot then cuts on a mark: `"in": {"mark": "name-entered"}`, `"out": {"mark": "result",

@@ -160,6 +160,71 @@ def test_pictures_need_a_theme(work, gl):
         pictures.export(render.prepare(str(work / "t.reel.json")), work / "out")
 
 
+def test_a_sheet_shows_the_first_page_in_every_theme(work, gl, monkeypatch):
+    from funkbox.stills import sheet as sheets
+
+    seen = []
+    real = sheets.contact_sheet
+    monkeypatch.setattr(
+        sheets, "contact_sheet", lambda ims, labels, **k: seen.append((ims, labels)) or real(ims, labels, **k)
+    )
+    reel = make(work, "soft")
+    del reel["theme"]  # choosing comes before having one
+    del reel["end_card"]
+    (work / "t.reel.json").write_text(json.dumps(reel), encoding="utf-8")
+    path, left_off = pictures.theme_sheet(render.prepare(str(work / "t.reel.json")), work / "out" / "themes.png")
+    ((pages, labels),) = seen
+    assert labels == list(themes.THEMES) and not left_off
+    assert len({p.tobytes() for p in pages}) == len(labels), "two themes drew the same page"
+    assert Image.open(path).size == real(pages, labels, tile=480).size
+
+
+@pytest.mark.parametrize(
+    "kind, shot", [("menu", {"theme_items": ["hook", "heb", "plain", "bf"]}), ("cover", {"theme_tag": "bf"})]
+)
+def test_a_sheet_leaves_off_what_another_theme_has_no_place_for(work, gl, kind, shot):
+    plan = render.prepare(rows_reel(work, kind, **shot))
+    path, left_off = pictures.theme_sheet(plan, work / "out" / "themes.png", "event, warm,cover", "square")
+    assert path.is_file() and not left_off
+    assert plan.reel.theme == kind and (plan.reel.shots[0].items or plan.reel.shots[0].tag), "the reel was changed"
+
+
+def test_a_theme_that_cannot_draw_the_page_is_named(work, gl, monkeypatch):
+    def refuse(page):
+        raise ValueError("too long")
+
+    plan = render.prepare(rows_reel(work, "soft"))
+    monkeypatch.setitem(themes.THEMES, "warm", themes.Theme("warm", refuse, refuse, songs=(), description=""))
+    _, left_off = pictures.theme_sheet(plan, work / "out" / "themes.png", "warm,drive")
+    assert left_off == ["warm: too long"]
+    with pytest.raises(ValueError, match="no theme can draw"):
+        pictures.theme_sheet(plan, work / "out" / "none.png", "warm")
+
+
+def test_what_a_sheet_of_themes_refuses(work, gl):
+    plan = render.prepare(rows_reel(work, "soft"))
+    with pytest.raises(ValueError, match="got 'neon'"):
+        pictures.theme_sheet(plan, work / "out" / "themes.png", "warm,neon")
+    with pytest.raises(ValueError, match="one size"):
+        pictures.theme_sheet(plan, work / "out" / "themes.png", "all", "square,story")
+    for shot in plan.reel.shots:
+        shot.caption = None
+    with pytest.raises(ValueError, match="this reel has none"):
+        pictures.theme_sheet(plan, work / "out" / "themes.png")
+
+
+def test_the_tool_and_the_command_write_the_sheet(work, gl, monkeypatch):
+    from funkbox import cli
+    from funkbox.reel import tools
+
+    monkeypatch.setattr(tools, "on_gl", lambda fn: fn())  # the test's own context is on this thread
+    path = rows_reel(work, "soft")
+    text, png = tools.reel_pictures(path, name="sheet_test", themes="warm,menu", sizes="square")
+    assert text.startswith("themes sheet: ") and Image.open(text.split(": ", 1)[1]).width > 900
+    assert cli.main(["reel", "pictures", path, "--themes", "warm,menu", "-o", str(work / "cli")]) == 0
+    assert (work / "cli" / "themes.png").is_file()
+
+
 def rows_reel(work, kind: str, **shot) -> str:
     """A one-shot reel of ``kind`` with further rows or photos; its path."""
     reel = make(work, kind)
